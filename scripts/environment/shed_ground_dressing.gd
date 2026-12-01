@@ -237,6 +237,7 @@ func _plant(batches: Dictionary, kind: String, at: Vector2, bigger: float = 1.0)
 	if kind == "leaves":
 		# A flat mesh has no height to size it by: the scale the shelter's own leaf sheets had.
 		s = _rng.randf_range(0.12, 0.19)
+	@warning_ignore("shadowed_variable_base_class")
 	var basis: Basis = Basis(Vector3.UP, _rng.randf() * TAU) * Basis(Vector3.RIGHT, deg_to_rad(_rng.randf_range(-6.0, 6.0))) * Basis.from_scale(Vector3(s, s * _rng.randf_range(0.9, 1.1), s))
 	if not batches.has(kind):
 		batches[kind] = Batch.new()
@@ -399,6 +400,7 @@ func _soft_texture(kind: String) -> ImageTexture:
 ## the patches before it (`render_priority` is its number: patches that overlap are blended in the same order from every side, never re-sorted by the camera's distance, which made them change as the player moved).
 func _ground_patch(kind: String, center: Vector2, size: float, lift: float, turn: float) -> void:
 	var cells: int = clampi(int(ceil(size / 0.4)), 4, 16)
+	@warning_ignore("shadowed_variable_base_class")
 	var rotation: Basis = Basis(Vector3.UP, turn)
 	var tool: SurfaceTool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -416,6 +418,7 @@ func _ground_patch(kind: String, center: Vector2, size: float, lift: float, turn
 			for index: int in [0, 1, 2, 1, 3, 2]:
 				var corner: int = corners[index]
 				var column: int = corner % (cells + 1)
+				@warning_ignore("integer_division")
 				var row: int = corner / (cells + 1)
 				tool.set_uv(Vector2(float(column) / float(cells), float(row) / float(cells)))
 				tool.add_vertex(points[corner])

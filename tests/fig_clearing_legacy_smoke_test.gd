@@ -15,7 +15,7 @@ const TEST_SAVE_DIRECTORY: String = "res://.godot/codex_fig_clearing_legacy_smok
 const TEST_SCENE_PATH: String = "res://tests/fig_clearing_test.tscn"
 const SELF_SCENE_PATH: String = "res://tests/fig_clearing_legacy_smoke_test.tscn"
 const TIME_SCALE: float = 6.0
-const STORY_PHOTOS: Array[String] = ["photo_adolescence", "photo_childhood", "photo_recent"]
+const STORY_PHOTOS: Array[String] = ["photo_evening", "photo_sophia", "photo_tower"]
 
 var test_failed: bool = false
 var level: Node = null
@@ -84,18 +84,17 @@ func _run() -> void:
 	again.queue_free()
 	await get_tree().process_frame
 
-	# The box is open, whatever the old save said, with Rain at the Station in it and no key.
+	# The box saved shut is shut (the North Trail's 0412, with the tower's key in it); Sophia's photograph lies beside it on Table B.
 	var dressing: FigClearingProps = clearing.get_node("CampDressing") as FigClearingProps
 	var lockbox: JSLockbox = dressing.lockbox
-	_expect(lockbox.is_unlocked and not lockbox.can_interact(player), "the J & S box saved shut stands open, with no dial to work")
-	var rain: Collectible = lockbox.find_child("Photo", true, false) as Collectible
-	_expect(rain != null and rain.is_inside_tree() and rain.item_id == "photo_adolescence" and rain.can_interact(player), "Rain at the Station lies in it, in reach")
-	_expect(lockbox.find_child("Key", true, false) == null, "and no second key is put there")
+	_expect(not lockbox.is_unlocked and lockbox.can_interact(player), "the J & S box saved shut stays shut, its dial to work")
+	var photo: Collectible = dressing.sophia_photo as Collectible
+	_expect(photo != null and photo.is_inside_tree() and photo.item_id == "photo_sophia" and photo.can_interact(player) and not lockbox.is_ancestor_of(photo), "Sophia's photograph lies on Table B, in reach")
+	_expect(lockbox.find_child("Key", true, false) == null, "and the key is out of reach until the box is opened")
 
-	# The tower's door saved locked is let go, and it does not take the old key.
+	# The tower's door saved locked stays locked (the brass key opens it).
 	var door: DoorController = tower.lower_door
-	_expect(not door.is_locked and not door.is_open, "the tower's door saved locked is not locked, and still shut as it was")
-	_expect(not bool((SaveManager.get_state_value(&"doors", &"signal_tower_front_door", {}) as Dictionary).get("is_locked", true)), "and it is saved unlocked from now on")
+	_expect(door.is_locked and not door.is_open and door.required_key_id == "brass_signal_key", "the tower's door saved locked stays locked, for the brass key")
 	# A door of another kind still keeps its lock.
 	var other: DoorController = (load("res://scenes/objects/door_interactable.tscn") as PackedScene).instantiate() as DoorController
 	other.starts_locked = true
@@ -113,13 +112,15 @@ func _run() -> void:
 	# HQ first: the door, the Scraped Knee; then the camp.
 	DoorController.approach_enabled = false
 	door.animate_player_interaction = false
-	_expect(door.get_prompt_text_for_player(player) == "PROMPT_OPEN", "the tower's door offers [E] Open")
+	_expect(door.get_prompt_text_for_player(player) == "PROMPT_UNLOCK", "the old save's brass key: the tower's door offers [E] Unlock")
 	door.interact(player)
-	_expect(door.is_open, "and opens")
-	_expect(_count("brass_signal_key") == 1, "the old key stays in the hands")
-	await _pick_up(tower.props.photos["photo_childhood"] as Collectible)
-	await _pick_up(rain)
-	await _pick_up(clearing.get_node("Props/PhotoRecent") as Collectible)
+	_expect(not door.is_locked and not door.is_open and _count("brass_signal_key") == 0, "it unlocks (the key stays in the lock) and stays shut")
+	door.interact(player)
+	_expect(door.is_open, "and then opens")
+	_expect(tower.props.photos.is_empty(), "no photograph lies in the HQ any more")
+	_expect(clearing.album.give_back(player, "photo_tower"), "the window photograph is given as the tower memory will give it")
+	await _pick_up(photo)
+	await _pick_up(clearing.get_node("Props/PhotoEvening") as Collectible)
 	for item_id: String in STORY_PHOTOS:
 		_expect(_count(item_id) == 1, item_id + " is in the hands")
 
@@ -132,12 +133,19 @@ func _run() -> void:
 			tray_ids.append((card as PhotoCardUI).item_id)
 	tray_ids.sort()
 	_expect(tray_ids == STORY_PHOTOS, "the tray offers the three story photographs and none of the old ones (%s)" % str(tray_ids))
-	view.drop_on_slot(0, {"item_id": "photo_childhood", "from_slot": -1})
-	view.drop_on_slot(1, {"item_id": "photo_adolescence", "from_slot": -1})
-	view.drop_on_slot(2, {"item_id": "photo_recent", "from_slot": -1})
+	view.drop_on_slot(0, {"item_id": "photo_evening", "from_slot": -1})
+	view.drop_on_slot(1, {"item_id": "photo_sophia", "from_slot": -1})
+	view.drop_on_slot(2, {"item_id": "photo_tower", "from_slot": -1})
 	_expect(album.locked, "the right order solves the album")
-	await _until(func() -> bool: return clearing.stage == FigClearingSequence.Stage.DONE, 90.0)
-	_expect(_count("photo_workshop") == 1 and _count("photo_broken_lever") == 1 and _count("brass_signal_key") == 1, "the old photographs and the key are left in the hands")
+	await _until(func() -> bool:
+		if clearing.stage == FigClearingSequence.Stage.SHADOW:
+			# (The old save left her far off; a player stands at the album to solve it.)
+			if player.global_position.distance_to(clearing.album.global_position) > 4.0:
+				player.global_position = clearing.album.global_position + Vector3(0.0, 0.2, 1.0)
+				player.velocity = Vector3.ZERO
+			clearing.point_view_at_shadow(player)
+		return clearing.stage == FigClearingSequence.Stage.DONE, 90.0)
+	_expect(_count("photo_workshop") == 1 and _count("photo_broken_lever") == 1 , "the old photographs are left in the hands")
 	_expect(not bool(SaveManager.get_state_value(&"collectibles", &"photo_foggy_platform", false)), "and nothing the player never took is marked as taken")
 	_expect(clearing._ficha != null, "the Ficha lies on Table B")
 
@@ -147,7 +155,7 @@ func _run() -> void:
 	_expect(CaptionManager._active_run.is_empty() and CaptionManager._runs.is_empty(), "nothing is said again")
 	_expect(not clearing.fire.is_lit, "the fire is cold ash")
 	dressing = clearing.get_node("CampDressing") as FigClearingProps
-	_expect(dressing.lights_out and not dressing.lantern_light.visible and not dressing.radio_static.playing, "the camp's lights stay out (the lantern and the radio)")
+	_expect(dressing.lights_out and not dressing.lantern_light.visible, "the camp's lights stay out (the lantern; the radio was taken out of the camp)")
 	var fichas: Array[Collectible] = _fichas_in_world()
 	_expect(fichas.size() == 1, "one Ficha lies in the clearing (%d)" % fichas.size())
 	if fichas.size() == 1:

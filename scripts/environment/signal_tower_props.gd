@@ -11,7 +11,7 @@ class_name SignalTowerProps
 ##         1. the HQ desk, back left (a makeshift table of two crates and a plank with a drawer under it, two stools, a desk
 ##            lamp): Scraped Knee lies flat in the middle of the plank, and in the drawer (`DeskDrawer`, which slides out when it
 ##            is used) lies the note Juliana wrote;
-##         2. the wooden bench on the right wall (a daybed with a cushion): Sophia's folded letter on graph paper;
+##         2. the railway workbench on the right wall (1.86 m by 0.86 m, with a dark, boarded space under it): Sophia's folded letter on graph paper;
 ##         3. the low shelf on the back wall: an open tin, with a few of a child's things on the lower board.
 ##       Also a relay cabinet, pipes, crates and a barrel, all kept out of the aisle.
 ##   Control cabin (upper level, floor at y 3.006)  the signal box's levers (a model), a stove under the stovepipe, a desk with a telegraph and a bench.
@@ -36,7 +36,7 @@ const JULIANA_NOTE_SCENE_PATH: String = "res://scenes/objects/signal_tower/tower
 const KIND_JULIANA_NOTE: StringName = &"juliana_note"
 const KIND_SOPHIA_NOTE: StringName = &"sophia_note"
 ## The pieces other scripts and the tests look for.
-## The photograph of the relay room, by item id (a Collectible in the game): only `photo_childhood`.
+## The photographs lying in the relay room, by item id (Collectibles in the game): none now (the album's photographs are the camp's and the tower's own memory).
 var photos: Dictionary = {}
 ## The ground floor's other items by key: `juliana_note` (in the desk drawer), `sophia_note` (Inspectables in the game).
 var ground_items: Dictionary = {}
@@ -45,6 +45,8 @@ var desk_lamp: Node3D = null
 var desk_drawer: DeskDrawer = null
 var photo_tin: Node3D = null
 var lever_frame: Node3D = null
+## Sophia's camera on the east window's sill (the tower's cinematic drives it).
+var polaroid: TowerPolaroid = null
 
 var _iron: StandardMaterial3D
 var _rust: StandardMaterial3D
@@ -53,6 +55,21 @@ var _wood_pale: StandardMaterial3D
 var _brass: StandardMaterial3D
 var _glass: StandardMaterial3D
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## The cabin's own light (the only light in it besides the player's torch): a small hurricane lantern burning low on the desk and the moon coming in through the broken east window onto the sill.
+var lantern_light: OmniLight3D = null
+var moonlight: SpotLight3D = null
+var _lantern_noise: FastNoiseLite = null
+var _lantern_clock: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if lantern_light == null or Engine.is_editor_hint():
+		return
+
+	# The lantern is burning low and draughty: a slow, shallow breathing of its light, never a flicker.
+	_lantern_clock += delta
+	var wobble: float = _lantern_noise.get_noise_1d(_lantern_clock * 14.0) if _lantern_noise != null else 0.0
+	lantern_light.light_energy = LANTERN_ENERGY * (1.0 + 0.09 * wobble)
 
 
 func _ready() -> void:
@@ -206,8 +223,8 @@ func _build_relay_room() -> void:
 
 	# A gap in the floorboards by the door: two planks snapped, and black under them.
 	HouseProps.add_box(room, "FloorGap", Vector3(0.5, 0.002, 0.16), Vector3(-0.95, floor_y + 0.0012, 1.2), HouseProps.black_material(), Vector3(0.0, 14.0, 0.0))
-	HouseProps.add_box(room, "BrokenPlankA", Vector3(0.42, 0.025, 0.1), Vector3(-1.27, floor_y + 0.02, 1.32), _wood, Vector3(6.0, 14.0, 8.0))
-	HouseProps.add_box(room, "BrokenPlankB", Vector3(0.3, 0.025, 0.1), Vector3(-0.67, floor_y + 0.012, 1.1), _wood, Vector3(0.0, 24.0, -6.0))
+	HouseProps.add_box(room, "BrokenPlankA", Vector3(0.42, 0.025, 0.1), Vector3(-1.27, floor_y + 0.05, 1.32), _wood, Vector3(6.0, 14.0, 8.0))
+	HouseProps.add_box(room, "BrokenPlankB", Vector3(0.3, 0.025, 0.1), Vector3(-0.67, floor_y + 0.032, 1.1), _wood, Vector3(0.0, 24.0, -6.0))
 
 
 # ============================================================
@@ -219,7 +236,7 @@ func _build_zones() -> void:
 	corner.name = "HeadQuarters"
 	add_child(corner)
 	_build_desk_zone(corner)
-	_build_daybed_zone(corner)
+	_build_workbench_zone(corner)
 	_build_shelf_zone(corner)
 
 	# Days counted in scratches on the wall beside the desk, in fives.
@@ -271,9 +288,8 @@ func _build_desk_zone(corner: Node3D) -> void:
 	desk_lamp.add_child(shade_node)
 	HouseProps.add_box(desk_lamp, "Cord", Vector3(0.004, 0.004, 0.22), Vector3(0.0, 0.004, 0.1), HouseProps.black_material())
 
-	# Photo 1, Scraped Knee, lies flat in the middle of the plank, a little turned (it was leaning against the lamp's base, which looked as if it
-	# were propped on a cup).
-	_place_photo("photo_childhood", "res://scenes/objects/photo_childhood.tscn", table, Vector3(0.0, 0.7435, 0.02), Vector3(-90.0, 7.0, 0.0))
+	# (No photograph lies here any more: the three of the album are the camp's and the tower's own memory, none is carried from the HQ. `_place_photo` stays for
+	# whatever is laid out in the HQ later.)
 
 	# The drawer under the plank, between the crates: its front flush with the plank's front edge. Juliana's note lies in it, near the front, so that it
 	# shows when the drawer is out.
@@ -292,31 +308,91 @@ func _build_desk_zone(corner: Node3D) -> void:
 	_stool(corner, "StoolB", HQ_TABLE + Vector3(-0.45, 0.0, 0.78), -35.0)
 
 
-## Zone 2, the daybed along the right wall: a plank frame with a faded cushion, a bolster at the far end; on the
-## cushion Sophia's folded letter.
-func _build_daybed_zone(corner: Node3D) -> void:
-	var inner: float = SignalTowerBuilder.ROOM_HALF
-	var daybed: Node3D = Node3D.new()
-	daybed.name = "Daybed"
-	daybed.position = Vector3(inner - 0.43, SignalTowerBuilder.FLOOR_TOP, 0.45)
-	corner.add_child(daybed)
-	HouseProps.add_box(daybed, "FrameLeft", Vector3(0.04, 0.12, 1.8), Vector3(-0.34, 0.34, 0.0), _wood)
-	HouseProps.add_box(daybed, "FrameRight", Vector3(0.04, 0.12, 1.8), Vector3(0.34, 0.34, 0.0), _wood)
-	HouseProps.add_box(daybed, "FrameEndBack", Vector3(0.72, 0.12, 0.04), Vector3(0.0, 0.34, -0.9), _wood)
-	HouseProps.add_box(daybed, "FrameEndFront", Vector3(0.72, 0.12, 0.04), Vector3(0.0, 0.34, 0.9), _wood)
-	for leg_x: float in [-0.33, 0.33]:
-		for leg_z: float in [-0.88, 0.88]:
-			HouseProps.add_box(daybed, "Leg", Vector3(0.06, 0.34, 0.06), Vector3(leg_x, 0.17, leg_z), _wood)
-	var fabric: StandardMaterial3D = JunctionProps.weathered(Color(0.4, 0.3, 0.26), 4.0, 1.0)
-	HouseProps.add_box(daybed, "Cushion", Vector3(0.68, 0.09, 1.76), Vector3(0.0, 0.445, 0.0), fabric)
-	var bolster: MeshInstance3D = HouseProps.add_cylinder(daybed, "Bolster", 0.08, 0.64, Vector3(0.0, 0.54, -0.8), fabric, Vector3(0.0, 0.0, 90.0))
-	bolster.name = "Bolster"
-	HouseProps.add_solid(daybed, "Solid", Vector3(0.72, 0.49, 1.8), Vector3(0.0, 0.245, 0.0))
+## Zone 2, the railway workbench along the right wall: a big, old, heavy maintenance bench of the signal box, 1.86 m long and 0.86 m deep, its top 0.93 m over the floor on four square legs, with the dark space under
+## it nearly 0.8 m high and a good deal longer than that: the wall side and the foot end are boarded up (old planks nailed to the legs, against the damp), an old canvas tarpaulin is thrown over the foot half and hangs down
+## the aisle side to 0.12 m over the floor, and only the head end (and the short stretch of the aisle side by it) is open: a black, deep recess a person could crawl into. On the top the tools of the place (a vise, an oil can, a coil
+## of cable, two wrenches) and Sophia's folded letter on graph paper. (The first visit to the room: nobody could think of the bench as a hiding place. After the loop `TowerGroundEncounter` puts her jacket far under it.)
+## The bench's frame: its origin on the floor at the middle, X across (the aisle is -X), Z along (the head end, the open one, is -Z).
+const BENCH_LENGTH: float = 1.86
+const BENCH_DEPTH: float = 0.86
+## The top's surface above the floor, and its thickness (the letter lies on it).
+const BENCH_TOP: float = 0.93
+const BENCH_TOP_THICK: float = 0.07
+## The aisle side's tarpaulin hangs from the bench's underside over this stretch of its length (bench frame, Z), down to `BENCH_TARP_HEM` over the floor.
+const BENCH_TARP_FROM: float = -0.42
+const BENCH_TARP_TO: float = 0.93
+const BENCH_TARP_HEM: float = 0.12
+## Before the tarpaulin, at the head end, the aisle side has a short valance of the same canvas hanging from the apron to this height over the floor: the opening there is a low slot (the eye comes down to it), so that from standing no line
+## of sight passes it to the recess.
+const BENCH_VALANCE_HEM: float = 0.45
+## The clear height under the aprons.
+const BENCH_CLEAR: float = 0.79
 
-	# The cushion's top is at 0.49 above the daybed's origin.
-	var top: float = 0.49
-	# Sophia's folded letter lies on the cushion, a little turned.
-	_place_ground_item(&"sophia_note", "res://scenes/objects/signal_tower/tower_sophia_note.tscn", daybed, Vector3(-0.02, top + 0.0022, -0.37), Vector3(-90.0, 12.0, 0.0))
+
+func _build_workbench_zone(corner: Node3D) -> void:
+	var inner: float = SignalTowerBuilder.ROOM_HALF
+	var bench: Node3D = Node3D.new()
+	bench.name = "Workbench"
+	bench.position = Vector3(inner - 0.07 - BENCH_DEPTH * 0.5, SignalTowerBuilder.FLOOR_TOP, 0.45)
+	corner.add_child(bench)
+	var half_d: float = BENCH_DEPTH * 0.5
+	var half_l: float = BENCH_LENGTH * 0.5
+	var timber: StandardMaterial3D = _wood_pale
+	var skirt_wood: StandardMaterial3D = JunctionProps.weathered(Color(0.075, 0.058, 0.045), 4.0, 1.0)
+	# The top: heavy planks (one slab, with the seams between them), and a lip of oak at the ends.
+	HouseProps.add_box(bench, "Top", Vector3(BENCH_DEPTH, BENCH_TOP_THICK, BENCH_LENGTH), Vector3(0.0, BENCH_TOP - BENCH_TOP_THICK * 0.5, 0.0), timber)
+	for seam_x: float in [-0.14, 0.14]:
+		HouseProps.add_box(bench, "Seam", Vector3(0.006, 0.004, BENCH_LENGTH - 0.02), Vector3(seam_x, BENCH_TOP + 0.001, 0.0), HouseProps.black_material())
+	for end_z: float in [-half_l + 0.04, half_l - 0.04]:
+		HouseProps.add_box(bench, "Cleat", Vector3(BENCH_DEPTH + 0.02, 0.05, 0.08), Vector3(0.0, BENCH_TOP - BENCH_TOP_THICK - 0.025, end_z), _wood)
+	# The legs, square and heavy, and the aprons that tie them under the top (the clear height under them is `BENCH_CLEAR`).
+	# (None on the aisle side at the head end, where the eye comes in: the top is carried there by its apron and the wall side's legs, and a leg beside the lens would fill the view. The aisle side's are under the tarpaulin.)
+	for leg_x: float in [-half_d + 0.06, half_d - 0.06]:
+		for leg_z: float in [-half_l + 0.07, 0.2, half_l - 0.07]:
+			if leg_x < 0.0 and leg_z < -0.5:
+				continue
+
+			HouseProps.add_box(bench, "Leg", Vector3(0.1, BENCH_CLEAR, 0.1), Vector3(leg_x, BENCH_CLEAR * 0.5, leg_z), _wood)
+	var apron_h: float = BENCH_TOP - BENCH_TOP_THICK - BENCH_CLEAR
+	HouseProps.add_box(bench, "ApronAisle", Vector3(0.05, apron_h, BENCH_LENGTH - 0.2), Vector3(-half_d + 0.06, BENCH_CLEAR + apron_h * 0.5, 0.0), _wood)
+	HouseProps.add_box(bench, "ApronHead", Vector3(BENCH_DEPTH - 0.2, apron_h, 0.05), Vector3(0.0, BENCH_CLEAR + apron_h * 0.5, -half_l + 0.07), _wood)
+	# The wall side and the foot end are boarded up to the aprons (planks nailed to the legs' outer faces): from under the bench the far side is dark old wood in shadow, not the lit brick of the tower's wall a hand's
+	# width away, and the space under reads as an enclosed, deep recess.
+	HouseProps.add_box(bench, "SkirtWall", Vector3(0.03, BENCH_CLEAR, BENCH_LENGTH - 0.02), Vector3(half_d - 0.005, BENCH_CLEAR * 0.5, 0.0), skirt_wood)
+	HouseProps.add_box(bench, "SkirtFoot", Vector3(BENCH_DEPTH - 0.02, BENCH_CLEAR, 0.03), Vector3(0.0, BENCH_CLEAR * 0.5, half_l - 0.005), skirt_wood)
+	# The tarpaulin: thrown over the aisle half of the foot end of the top, and hanging down the aisle side to the hem (the underside is not seen through it); a fold gathers at the floor.
+	var tarp: StandardMaterial3D = HouseProps.material(Color(0.07, 0.075, 0.065), 1.0)
+	var tarp_len: float = BENCH_TARP_TO - BENCH_TARP_FROM
+	var tarp_mid: float = (BENCH_TARP_FROM + BENCH_TARP_TO) * 0.5
+	HouseProps.add_box(bench, "TarpTop", Vector3(0.5, 0.02, 0.9), Vector3(-half_d + 0.25, BENCH_TOP + 0.011, 0.45), tarp, Vector3(0.0, 0.0, -1.5))
+	var hang_h: float = BENCH_TOP - BENCH_TARP_HEM
+	HouseProps.add_box(bench, "TarpHang", Vector3(0.025, hang_h, tarp_len), Vector3(-half_d - 0.005, BENCH_TARP_HEM + hang_h * 0.5, tarp_mid), tarp, Vector3(0.0, 0.0, 3.0))
+	var valance_len: float = BENCH_TARP_FROM + half_l
+	HouseProps.add_box(bench, "TarpValance", Vector3(0.025, BENCH_TOP - BENCH_VALANCE_HEM, valance_len), Vector3(-half_d - 0.005, BENCH_VALANCE_HEM + (BENCH_TOP - BENCH_VALANCE_HEM) * 0.5, -half_l + valance_len * 0.5), tarp, Vector3(0.0, 0.0, 2.0))
+	HouseProps.add_box(bench, "TarpFold", Vector3(0.05, 0.22, 0.55), Vector3(-half_d - 0.025, 0.2, 0.45), tarp, Vector3(0.0, 7.0, 6.0))
+	# Things stored under it, against the foot end, in the dark: a crate, a roll of canvas and a bucket, so that the recess is full of shapes (nothing in it but the jacket moves, ever).
+	var stored: StandardMaterial3D = JunctionProps.weathered(Color(0.1, 0.08, 0.06), 3.0, 1.0)
+	HouseProps.add_box(bench, "StoredCrate", Vector3(0.34, 0.26, 0.3), Vector3(0.2, 0.13, 0.72), stored, Vector3(0.0, 14.0, 0.0))
+	HouseProps.add_cylinder(bench, "StoredRoll", 0.07, 0.6, Vector3(-0.1, 0.07, 0.82), tarp, Vector3(0.0, 0.0, 90.0))
+	HouseProps.add_cylinder(bench, "StoredBucket", 0.1, 0.25, Vector3(-0.26, 0.125, 0.6), _rust)
+	# Only the top and the legs are solid: the space under the bench is open (nobody can go under it, and the beam and the eye can).
+	HouseProps.add_solid(bench, "Solid", Vector3(BENCH_DEPTH, 0.3, BENCH_LENGTH), Vector3(0.0, BENCH_TOP - 0.15, 0.0))
+
+	# What lies on the top (the head half; the foot half is under the tarpaulin): an iron bench vise bolted at the wall side, a rusty oil can, a coil of cable, two wrenches, a flat tin.
+	var vise: StandardMaterial3D = HouseProps.material(Color(0.1, 0.1, 0.1), 0.6, 0.5)
+	HouseProps.add_box(bench, "ViseBase", Vector3(0.2, 0.05, 0.24), Vector3(half_d - 0.17, BENCH_TOP + 0.025, -0.6), vise)
+	HouseProps.add_box(bench, "ViseJaw", Vector3(0.16, 0.1, 0.05), Vector3(half_d - 0.17, BENCH_TOP + 0.1, -0.5), vise)
+	HouseProps.add_cylinder(bench, "ViseScrew", 0.014, 0.28, Vector3(half_d - 0.17, BENCH_TOP + 0.07, -0.67), vise, Vector3(90.0, 0.0, 0.0))
+	HouseProps.add_cylinder(bench, "ViseHandle", 0.01, 0.2, Vector3(half_d - 0.17, BENCH_TOP + 0.07, -0.81), vise, Vector3(0.0, 0.0, 90.0))
+	HouseProps.add_cylinder(bench, "OilCan", 0.05, 0.16, Vector3(-0.06, BENCH_TOP + 0.08, -0.28), _rust)
+	HouseProps.add_cylinder(bench, "OilCanSpout", 0.008, 0.14, Vector3(-0.1, BENCH_TOP + 0.19, -0.28), _rust, Vector3(0.0, 0.0, 50.0))
+	HouseProps.add_cylinder(bench, "CableCoil", 0.13, 0.07, Vector3(0.12, BENCH_TOP + 0.035, -0.12), HouseProps.material(Color(0.06, 0.06, 0.06), 0.8))
+	HouseProps.add_box(bench, "WrenchA", Vector3(0.02, 0.008, 0.3), Vector3(-0.2, BENCH_TOP + 0.004, -0.72), _iron, Vector3(0.0, 12.0, 0.0))
+	HouseProps.add_box(bench, "WrenchB", Vector3(0.022, 0.008, 0.24), Vector3(-0.27, BENCH_TOP + 0.004, -0.58), _iron, Vector3(0.0, -18.0, 0.0))
+	HouseProps.add_box(bench, "FlatTin", Vector3(0.14, 0.03, 0.1), Vector3(0.18, BENCH_TOP + 0.015, 0.14), _brass, Vector3(0.0, 20.0, 0.0))
+
+	# Sophia's folded letter lies on the top, a little turned.
+	_place_ground_item(&"sophia_note", "res://scenes/objects/signal_tower/tower_sophia_note.tscn", bench, Vector3(-0.17, BENCH_TOP + 0.0022, -0.46), Vector3(-90.0, 12.0, 0.0))
 
 
 ## Zone 3, the low shelf on the back wall: an open tin, and a few of a child's things on the lower board.
@@ -431,10 +507,131 @@ func _build_cabin() -> void:
 	_build_desk(cabin)
 	_build_bench(cabin)
 	_scatter_glass(cabin)
+	_build_polaroid(cabin)
+	_build_cabin_lighting(cabin)
 
 
 ## The signal box's levers (the model), standing on the floor in front of the windows with the plate towards the room: the file's +X (the operator's
 ## side) is turned to face -Z and its length runs along X.
+## Sophia's instant camera, left on the east window's sill with its lens to the glass.
+func _build_polaroid(cabin: Node3D) -> void:
+	polaroid = TowerPolaroid.new()
+	polaroid.name = "SophiaCamera"
+	cabin.add_child(polaroid)
+	polaroid.stand_on_sill()
+
+
+## Where the lantern stands (on the desk, toward the window end, tower frame), how strong its light is and how far it reaches; where the moon comes from and what it falls on (the sill).
+const LANTERN_AT: Vector3 = Vector3(0.3, SignalTowerBuilder.BASE_HEIGHT + 0.775, -1.84)
+const LANTERN_ENERGY: float = 0.3
+const LANTERN_RANGE: float = 2.9
+const MOON_FROM: Vector3 = Vector3(-0.2, 6.5, -4.7)
+const MOON_AT: Vector3 = Vector3(-0.95, 3.85, -2.03)
+const MOON_ENERGY: float = 2.4
+
+
+## The cabin's light and the traces of the last person who used the camera: all of it small, and all of it within a metre or two of the camera's window.
+func _build_cabin_lighting(cabin: Node3D) -> void:
+	_build_desk_lantern(cabin)
+	_build_window_moonlight(cabin)
+	_build_camera_traces(cabin)
+
+
+## A hurricane lantern on the desk, turned down low, as someone left it: the same design as the camp's (`FigClearingProps`), a smaller light. It is what the room is lit by when the player comes in: a warm pool on the desk
+## and the log book, the telegraph catching it, and the window's end of the room just reached.
+func _build_desk_lantern(cabin: Node3D) -> void:
+	var lantern: Node3D = Node3D.new()
+	lantern.name = "DeskLantern"
+	lantern.position = LANTERN_AT
+	cabin.add_child(lantern)
+	var iron: StandardMaterial3D = HouseProps.material(Color(0.08, 0.08, 0.09), 0.5, 0.6)
+	HouseProps.add_cylinder(lantern, "Base", 0.058, 0.02, Vector3(0.0, 0.01, 0.0), iron)
+	HouseProps.add_cylinder(lantern, "Fuel", 0.04, 0.03, Vector3(0.0, 0.035, 0.0), HouseProps.material(Color(0.55, 0.5, 0.35), 0.5, 0.6))
+	var glass: StandardMaterial3D = HouseProps.material(Color(1.0, 0.8, 0.5), 0.3)
+	glass.emission_enabled = true
+	glass.emission = Color(1.0, 0.66, 0.3)
+	glass.emission_energy_multiplier = 1.5
+	HouseProps.add_cylinder(lantern, "Glass", 0.046, 0.13, Vector3(0.0, 0.115, 0.0), glass)
+	for rib: int in 4:
+		var around: float = deg_to_rad(45.0 + 90.0 * float(rib))
+		HouseProps.add_cylinder(lantern, "Rib", 0.004, 0.14, Vector3(sin(around) * 0.049, 0.115, cos(around) * 0.049), iron)
+	HouseProps.add_cylinder(lantern, "Top", 0.062, 0.022, Vector3(0.0, 0.192, 0.0), iron)
+	HouseProps.add_cylinder(lantern, "Chimney", 0.02, 0.035, Vector3(0.0, 0.22, 0.0), iron)
+	HouseProps.add_ring(lantern, "Bail", 0.052, 0.058, Vector3(0.0, 0.225, 0.0), iron)
+	var flame: StandardMaterial3D = HouseProps.material(Color(1.0, 0.9, 0.6), 0.3)
+	flame.emission_enabled = true
+	flame.emission = Color(1.0, 0.8, 0.45)
+	flame.emission_energy_multiplier = 2.2
+	HouseProps.add_cylinder(lantern, "Flame", 0.008, 0.03, Vector3(0.0, 0.075, 0.0), flame)
+	HouseProps.add_solid(lantern, "Solid", Vector3(0.12, 0.2, 0.12), Vector3(0.0, 0.1, 0.0))
+	lantern_light = OmniLight3D.new()
+	lantern_light.name = "Light"
+	lantern_light.position = Vector3(0.0, 0.12, 0.0)
+	lantern_light.light_color = Color(1.0, 0.68, 0.38)
+	lantern_light.light_energy = LANTERN_ENERGY
+	# No specular: the floorboards are glossy, and seen from the floor (the fall shot, Juliana on her back) the lantern on the desk under the window made a soft bright blob on them that slid across the floor as the camera moved
+	# (a highlight is view dependent: it is not a light that moves). Its diffuse light, the warm pool on the desk, the wall and the floor near it, is unchanged.
+	lantern_light.light_specular = 0.0
+	lantern_light.omni_range = LANTERN_RANGE
+	lantern_light.omni_attenuation = 1.3
+	lantern_light.light_volumetric_fog_energy = 0.0
+	lantern_light.shadow_enabled = false
+	lantern.add_child(lantern_light)
+	_lantern_noise = FastNoiseLite.new()
+	_lantern_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_lantern_noise.seed = 77
+
+
+## The moon, coming in through the broken east window: a narrow cold light from outside and above that falls on the window's sill, the camera on it, and a little of the floor inside; its window is the pattern (the panes'
+## cross, a projected texture), so it is the window's own light and not a spot. No shadows (it reaches only what the window opens on, and what is behind the wall is not lit from this side).
+func _build_window_moonlight(cabin: Node3D) -> void:
+	moonlight = SpotLight3D.new()
+	moonlight.name = "WindowMoonlight"
+	moonlight.light_color = Color(0.62, 0.76, 0.96)
+	moonlight.light_energy = MOON_ENERGY
+	moonlight.light_specular = 0.5
+	moonlight.light_indirect_energy = 0.0
+	moonlight.light_volumetric_fog_energy = 0.0
+	moonlight.spot_range = 8.0
+	moonlight.spot_angle = 15.0
+	moonlight.spot_attenuation = 0.8
+	moonlight.shadow_enabled = false
+	moonlight.light_projector = _window_pattern()
+	cabin.add_child(moonlight)
+	moonlight.transform = Transform3D(Basis.looking_at(MOON_AT - MOON_FROM, Vector3.UP), MOON_FROM)
+
+
+## The pattern the moon is cut into by the window: a rounded pane of light divided by the cross of the frame, soft at the edges (the texture is filtered), black outside the window.
+func _window_pattern() -> ImageTexture:
+	var size: int = 128
+	var image: Image = Image.create(size, size, false, Image.FORMAT_L8)
+	for y: int in size:
+		for x: int in size:
+			var nx: float = (float(x) + 0.5) / float(size) - 0.5
+			var ny: float = (float(y) + 0.5) / float(size) - 0.5
+			var inside: float = smoothstep(0.34, 0.3, absf(nx)) * smoothstep(0.38, 0.34, absf(ny))
+			var bar_v: float = smoothstep(0.012, 0.03, absf(nx - 0.2))
+			var bar_h: float = smoothstep(0.012, 0.03, absf(ny + 0.22))
+			var lit: float = inside * bar_v * bar_h
+			image.set_pixel(x, y, Color(lit, lit, lit, 1.0))
+	return ImageTexture.create_from_image(image)
+
+
+## What is left of the one who used the camera last, within reach of her hand: two scraps of film backing, one on the sill and one that fell, and a clean patch in the dust on the sill where the camera was set down.
+func _build_camera_traces(cabin: Node3D) -> void:
+	var traces: Node3D = Node3D.new()
+	traces.name = "CameraTraces"
+	cabin.add_child(traces)
+	var paper: StandardMaterial3D = HouseProps.material(Color(0.62, 0.6, 0.55), 0.95)
+	var wipe: StandardMaterial3D = HouseProps.material(Color(0.86, 0.85, 0.82), 0.9)
+	wipe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wipe.albedo_color.a = 0.4
+	var sill: float = TowerPolaroid.SILL_AT.y
+	HouseProps.add_box(traces, "Wipe", Vector3(0.21, 0.0006, 0.15), Vector3(TowerPolaroid.SILL_AT.x - 0.005, sill + 0.0008, TowerPolaroid.SILL_AT.z + 0.01), wipe, Vector3(0.0, 8.0, 0.0))
+	HouseProps.add_box(traces, "Scrap0", Vector3(0.05, 0.001, 0.068), Vector3(TowerPolaroid.SILL_AT.x - 0.17, sill + 0.001, TowerPolaroid.SILL_AT.z + 0.03), paper, Vector3(0.0, 34.0, 0.0))
+	HouseProps.add_box(traces, "Scrap1", Vector3(0.048, 0.0012, 0.064), Vector3(TowerPolaroid.SILL_AT.x - 0.03, SignalTowerBuilder.BASE_HEIGHT + 0.0015, TowerPolaroid.SILL_AT.z + 0.46), paper, Vector3(2.0, -52.0, 3.0))
+
+
 func _build_lever_frame(cabin: Node3D) -> void:
 	lever_frame = Node3D.new()
 	lever_frame.name = "LeverFrame"
@@ -498,7 +695,8 @@ func _build_desk(cabin: Node3D) -> void:
 func _build_bench(cabin: Node3D) -> void:
 	var bench: Node3D = Node3D.new()
 	bench.name = "Bench"
-	bench.position = Vector3(SignalTowerBuilder.ROOM_HALF - 0.15, SignalTowerBuilder.BASE_HEIGHT, 0.45)
+	# (Its legs stand 0.03 m off the wall: they used to sink into it.)
+	bench.position = Vector3(SignalTowerBuilder.ROOM_HALF - 0.255, SignalTowerBuilder.BASE_HEIGHT, 0.45)
 	cabin.add_child(bench)
 	HouseProps.add_box(bench, "Seat", Vector3(0.42, 0.04, 1.1), Vector3(0.0, 0.42, 0.0), _wood_pale)
 	for leg_x: float in [-0.17, 0.17]:

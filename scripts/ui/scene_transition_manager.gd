@@ -29,6 +29,12 @@ func cover_next_scene() -> void:
 	_blackout_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
+## Fades the cover out now (after `cover_next_scene`, with no scene change to wait for): the same hold and fade as after a load.
+func reveal_now(fade_seconds: float = -1.0) -> void:
+	_reveal_after_next_scene = false
+	call_deferred("_reveal_scene_when_ready", _transition_token, fade_seconds)
+
+
 func cancel_transition() -> void:
 	_transition_token += 1
 	_reveal_after_next_scene = false
@@ -80,7 +86,7 @@ func _on_scene_changed() -> void:
 	call_deferred("_reveal_scene_when_ready", token)
 
 
-func _reveal_scene_when_ready(token: int) -> void:
+func _reveal_scene_when_ready(token: int, fade_override: float = -1.0) -> void:
 	for _frame_index: int in range(maxi(scene_ready_frame_delay, 0)):
 		await get_tree().process_frame
 		if token != _transition_token:
@@ -92,7 +98,7 @@ func _reveal_scene_when_ready(token: int) -> void:
 		if token != _transition_token:
 			return
 
-	var fade_duration: float = maxf(fade_from_black_duration, 0.0)
+	var fade_duration: float = maxf(fade_from_black_duration if fade_override < 0.0 else fade_override, 0.0)
 	if fade_duration <= 0.0:
 		_finish_reveal(token)
 		return

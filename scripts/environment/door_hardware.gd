@@ -99,6 +99,7 @@ func _build_plate() -> void:
 	var plate: MeshInstance3D = MeshInstance3D.new()
 	plate.name = "Plate"
 	plate.mesh = DoorModel.plate_mesh(face_side > 0)
+	@warning_ignore("shadowed_variable_base_class")
 	var basis: Basis = DoorModel.face_basis(-1, false)
 	var origin_in_file: Vector3 = Vector3(DoorModel.HALF_THICKNESS, DoorModel.HUB_Y, DoorModel.HUB_Z)
 	plate.transform = Transform3D(basis, -(basis * origin_in_file))

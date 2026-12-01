@@ -21,7 +21,8 @@ func _ready() -> void:
 	add_child(level)
 	for i: int in 6:
 		await get_tree().physics_frame
-	await get_tree().create_timer(1.0).timeout
+	# (The terrain gives its tint back to the groups the path and the camp changed: the wind takes them again within a few seconds.)
+	await get_tree().create_timer(3.0).timeout
 
 	_run(level)
 

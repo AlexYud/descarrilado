@@ -41,19 +41,17 @@ func _wall_between(from_xz: Vector2, to_xz: Vector2) -> Dictionary:
 
 
 func _run() -> void:
-	# The bare pocket beside the pad (south west of it), reached from the trail: nothing in the way, east to the plants.
-	for z: float in [-31.0, -30.0, -29.0]:
-		var hit: Dictionary = _wall_between(Vector2(96.0, z), Vector2(99.6, z))
-		_expect(hit.is_empty(), "the ground beside the pad is open from the trail (z %.0f)" % z)
-
-	# The strip along the trail's east side: the wall used to stand a metre or so from the trail; it now stands at the plants' face
-	# (the first wall east of the trail is at least this far from it, and still there).
-	var strip: Dictionary = {-26.0: 99.0, -24.5: 99.8, -23.0: 100.3, -21.5: 100.7}
-	for z: float in strip:
-		var hit: Dictionary = _wall_between(Vector2(96.2, z), Vector2(112.0, z))
+	# The ground beside the pad and the strip along the trail's east side. Milestone 2 polish: the walls follow the leaves (`north_trail_polish_smoke_test` checks that along the whole trail) and the pocket that was
+	# bare ground now has dense foliage of its own, so the first wall east of the trail is at the plants' face: clear of the trail's own half width (at least 0.8 m from its middle: the mouth below the tower is two metres wide) and not out in the open (under 6 m).
+	var middle: Dictionary = {-31.0: 95.14, -30.0: 95.0, -29.0: 95.14, -26.0: 96.29, -24.5: 96.93, -23.0: 97.57, -21.5: 97.93}
+	for z: float in middle:
+		var hit: Dictionary = _wall_between(Vector2(float(middle[z]), z), Vector2(112.0, z))
 		var wall_x: float = float(hit["position"].x) if not hit.is_empty() else INF
-		_expect(wall_x >= float(strip[z]) and wall_x < 105.0, "the bare strip east of the trail is open up to the plants (z %.1f: the wall is at x %.1f)" % [z, wall_x])
+		# Beside the foot of the cabin's stairs (z -31) the ground is open up to the tower (nothing may grow through the stairs, `STRUCTURES` in the build tool): the ring closes it there.
+		var far: float = 8.5 if z == -31.0 else 6.0
+		_expect(wall_x - float(middle[z]) >= 0.8 and wall_x - float(middle[z]) < far, "east of the trail (z %.1f) the wall stands at the plants, %.1f m from its middle" % [z, wall_x - float(middle[z])])
 
+	_expect(_wall_between(Vector2(95.14, -31.0), Vector2(97.0, -32.0)).is_empty(), "the foot of the cabin's stairs is reached from the trail with nothing in the way")
 	_expect(not _wall_between(Vector2(101.5, -33.0), Vector2(101.5, -20.0)).is_empty(), "south of the pad the ring is closed")
 	_expect(not _wall_between(Vector2(101.5, -36.0), Vector2(120.0, -36.0)).is_empty(), "east of the tower the ring is closed")
 	_expect(not _wall_between(Vector2(101.5, -36.0), Vector2(101.5, -52.0)).is_empty(), "north of the tower the ring is closed")

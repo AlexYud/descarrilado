@@ -229,6 +229,10 @@ var _slope_pitch: float = 0.0
 
 # The guided walk: the player is walked to a spot at a slow, natural pace, looking
 # where they will act (used to walk up to a door before pushing it).
+## A guided walk's view turns toward what it looks at at this rate (an exponential follow, per second), drawn in from rest over the first `GUIDED_LOOK_EASE_IN` seconds:
+## starting at full speed, the turn was a jolt in the first frame, and everything that follows the view (the flashlight's beam) jolted with it.
+const GUIDED_LOOK_RATE: float = 5.0
+const GUIDED_LOOK_EASE_IN: float = 0.35
 var _guided_active: bool = false
 var _guided_target: Vector3 = Vector3.ZERO
 var _guided_look: Vector3 = Vector3.ZERO
@@ -1193,6 +1197,11 @@ func is_guided_walking() -> bool:
 	return _guided_active
 
 
+## Changes what a guided walk in progress looks at (the gaze keeps easing toward it, as it does toward the first target): a walk that looks where it is going and turns to the thing it comes for as it arrives.
+func set_guided_look_target(look_target: Vector3) -> void:
+	_guided_look = look_target
+
+
 func cancel_guided_walk() -> void:
 	_finish_guided_walk(false)
 
@@ -1212,7 +1221,7 @@ func _physics_guided_walk(delta: float) -> void:
 	to_target.y = 0.0
 	var distance: float = to_target.length()
 
-	_steer_view_towards(_guided_look, delta)
+	_steer_view_towards(_guided_look, delta, smoothstep(0.0, GUIDED_LOOK_EASE_IN, _guided_time))
 
 	# Done when there, out of time, or stuck against something.
 	if distance < _guided_best_distance - 0.02:
@@ -1237,14 +1246,14 @@ func _physics_guided_walk(delta: float) -> void:
 	player.move_and_slide()
 
 
-## Eases yaw and pitch so the camera looks at `point`.
-func _steer_view_towards(point: Vector3, delta: float) -> void:
+## Eases yaw and pitch so the camera looks at `point`; `ease_in` (0 to 1) scales how hard it is drawn, so a guided walk's turn starts from rest.
+func _steer_view_towards(point: Vector3, delta: float, ease_in: float = 1.0) -> void:
 	var eye: Vector3 = camera.global_position
 	var flat: Vector2 = Vector2(point.x - eye.x, point.z - eye.z)
 	if flat.length() < 0.01:
 		return
 
-	var follow: float = 1.0 - exp(-5.0 * delta)
+	var follow: float = 1.0 - exp(-GUIDED_LOOK_RATE * maxf(ease_in, 0.05) * delta)
 	var wanted_yaw: float = atan2(-flat.x, -flat.y)
 	var yaw: float = lerp_angle(-deg_to_rad(look_yaw), wanted_yaw, follow)
 	look_yaw = -rad_to_deg(yaw)

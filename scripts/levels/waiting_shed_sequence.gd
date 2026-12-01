@@ -2181,7 +2181,7 @@ func _clipping_reveal(run: int) -> void:
 ## Three seconds into the picture (`viewfinder_read_seconds`) a human shadow, the one of the other places, is there beside the pillar and crawls (an animation), and in the middle of it the camera fails and the shadow strobes like a ghost,
 ## and then is gone under a burst of static. It is seen through the lens only (`set_world_state` takes it out of every other look, the exit takes it out at once) and it is not replayed: a second look through the lens
 ## shows the bloodstained shelter alone. It counts as SEEN only once it has been watched for `creature_seen_after_seconds` (or to its end): leaving sooner leaves it to come again at the next look. The reply lies by the pillar where it began, in the real world, once it has been seen.
-func _begin_creature_scene(run: int) -> void:
+func _begin_creature_scene(_run_id: int) -> void:
 	if _flag(KEY_LEAF_REVEALED) or _aux_mode != AuxMode.VIEWFINDER:
 		return
 
@@ -2279,6 +2279,7 @@ func _on_review_requested() -> void:
 func review_counter_text(excerpt_time: float) -> String:
 	var tape: int = int(floorf(maxf(footage.tape_time_of(excerpt_time), 0.0)))
 	var total: int = int(floorf(footage.tape_length()))
+	@warning_ignore("integer_division")
 	return "%02d:%02d / %02d:%02d" % [tape / 60, tape % 60, total / 60, total % 60]
 
 
@@ -2445,7 +2446,7 @@ func _review_cleanup() -> void:
 		camera.make_current()
 	_free_cinema_camera()
 	if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE and _mouse_before != Input.MOUSE_MODE_VISIBLE:
-		Input.mouse_mode = _mouse_before
+		Input.mouse_mode = _mouse_before as Input.MouseMode
 
 
 # ---- Holding the player outside the first cinematic ----

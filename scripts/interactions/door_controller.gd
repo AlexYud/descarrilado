@@ -44,6 +44,8 @@ const KEY_TURN_DEGREES: float = 90.0
 @export var starts_open: bool = false
 @export var starts_locked: bool = false
 @export var required_key_id: String = ""
+## Using the key only unlocks the door: the key is brought to the lock and turned, and the door stays shut (a door that something else still holds shut, like the signal tower's barricaded one, which is then forced by its own scene).
+@export var unlock_only: bool = false
 @export var persistent_id: StringName = &""
 
 @export var closed_prompt_text: String = "PROMPT_OPEN"
@@ -86,6 +88,8 @@ const KEY_TURN_DEGREES: float = 90.0
 @export_range(-1.0, 1.0, 0.05) var approach_handle_fraction: float = -1.0
 ## A long, heavy gate: pushed with both hands (a bigger lean) and slower to swing.
 @export var heavy_gate: bool = false
+## The collision layer a swinging door's solid parts are moved to (layer 20, which no body's mask includes): see `_set_collision_suspended`.
+const SWINGING_LAYER: int = 1 << 19
 ## Door sounds (latch, key, rattle, thud) are off for now; turn them on when real
 ## recordings replace the stand-ins.
 @export var door_sounds_enabled: bool = false
@@ -323,6 +327,13 @@ func interact(player: Node) -> void:
 
 		used_key = true
 		_key_side = side
+		if unlock_only:
+			_remember_persistent_state()
+			if animate_player_interaction and _can_animate():
+				_begin_choreo(&"unlock", player, side, true)
+			else:
+				_show_resting_key()
+			return
 
 	if not is_open:
 		_choose_open_side(player)
@@ -704,6 +715,13 @@ func _start_choreo(kind: StringName, player: Node, side: int, with_key: bool) ->
 			_choreo_total = float(_plan["total"])
 			_busy_seconds = _choreo_total
 			hold_seconds = float(_plan["reach"]) + float(_plan["pull"]) + float(_plan["settle"]) * 0.5
+		&"unlock":
+			# Only the key: brought to the lock, slid in and turned; the door does not move.
+			_target_rotation = _start_rotation
+			_plan = {"lean_side": _rand(-1.0, 1.0)}
+			_choreo_total = _lead
+			_busy_seconds = _choreo_total
+			hold_seconds = _choreo_total
 		_:
 			_target_rotation = _start_rotation
 			_plan = _plan_locked()
@@ -737,6 +755,8 @@ func _step_choreo(delta: float) -> void:
 			_eval_open()
 		&"close":
 			_eval_close()
+		&"unlock":
+			_eval_unlock()
 		_:
 			_eval_locked()
 
@@ -751,8 +771,11 @@ func _finish_choreo() -> void:
 			hinge.rotation_degrees = _target_rotation
 		_:
 			hinge.rotation_degrees = _start_rotation
+	var was_unlock: bool = _choreo == &"unlock"
 
 	_cancel_choreo(true)
+	if was_unlock:
+		_show_resting_key()
 
 
 ## Stops the choreography where it is. `release_view` also lets go of the player's
@@ -1170,6 +1193,14 @@ func _eval_locked() -> void:
 	if t >= last_try + 0.4 and _cue(&"line"):
 		if not locked_line.is_empty():
 			CaptionManager.say(locked_line)
+
+
+## Unlocking only (`unlock_only`): the key brought to the lock and turned, the view bent to it; the handle and the leaf stay as they are.
+func _eval_unlock() -> void:
+	var t: float = _choreo_t
+	_eval_key(t)
+	var key_view: Array = _key_view(t)
+	_set_view(key_view[0] as Vector3, float(key_view[1]), float(key_view[2]))
 
 
 ## The key brought to the lock, slid in, turned against the wards.
@@ -1658,8 +1689,9 @@ func _player_in_sweep() -> bool:
 	return flat.length() < leaf_width + 0.45
 
 
-## While suspended the door's solid parts are on no collision layer, so a swinging
-## door never pushes or drags a player standing in its way.
+## While suspended the door's solid parts are on `SWINGING_LAYER` only, so a swinging door never pushes or drags a player standing in its way (the player's and the
+## props' bodies collide with layer 1), while what only looks (rays: the flashlight's beam, which aims at and dims for what the view's ray meets) still sees the leaf that is
+## there. On no layer at all, the leaf vanished from the beam's ray the moment it began to move: the beam's depth leapt past it and the light flared on the gate.
 func _set_collision_suspended(suspended: bool) -> void:
 	if suspended == _collision_suspended:
 		return
@@ -1672,6 +1704,6 @@ func _set_collision_suspended(suspended: bool) -> void:
 
 		if suspended:
 			_body_layers[body] = body.collision_layer
-			body.collision_layer = 0
+			body.collision_layer = SWINGING_LAYER
 		else:
 			body.collision_layer = int(_body_layers.get(body, 1))

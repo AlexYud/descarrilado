@@ -362,6 +362,7 @@ func _walk_camera(seconds: float, duration: float, start: Marker3D, end: Marker3
 	var at: Vector3 = Vector3(on_strip.x, ground + carry_height + float(gait["up"]), on_strip.z) + side * float(gait["side"])
 	var wander: float = deg_to_rad(walk_wander_degrees) * (sin(seconds * 1.7 + 0.8) * 0.6 + sin(seconds * 0.63 + 2.1) * 0.4)
 	var facing: Vector3 = heading.rotated(Vector3.UP, wander + float(gait["yaw"]))
+	@warning_ignore("shadowed_variable_base_class")
 	var basis: Basis = Basis.looking_at(facing, Vector3.UP)
 	var pitch: float = deg_to_rad(walk_pitch_degrees) + float(gait["nod"])
 	basis = basis * Basis(Vector3.RIGHT, -pitch) * Basis(Vector3.BACK, float(gait["roll"]))
@@ -377,7 +378,6 @@ func _aftermath_camera(seconds: float) -> Dictionary:
 	var first_target: Vector3 = shot_c.target.global_position if shot_c != null and shot_c.target != null else base.origin + (-base.basis.z) * 4.0
 	var last_target: Vector3 = blood_focus.global_position if blood_focus != null else first_target
 	var stop_at: Vector3 = Vector3(creep_end.global_position.x, base.origin.y, creep_end.global_position.z) if creep_end != null else base.origin
-	var duration: float = maxf(cut_walk2_seconds - cut_aftermath_seconds, 0.001)
 	var walking: float = maxf(creep_stop_seconds - creep_start_seconds, 0.001)
 	var ramp: float = clampf(creep_ramp_seconds, 0.01, walking * 0.5)
 	# The distance walked, as a share of the whole way: still, up to a steady pace over `ramp`, steady, down to still over `ramp`, still. (The pace is constant between the ramps.)
@@ -412,6 +412,7 @@ func _aftermath_camera(seconds: float) -> Dictionary:
 	var yaw: float = deg_to_rad(hand_drift_degrees) * (_drift(seconds, 4.7) + 0.25 * _drift(seconds * 2.3, 6.1)) + float(gait["yaw"]) * moving
 	var pitch: float = deg_to_rad(hand_drift_degrees) * 0.8 * (_drift(seconds, 5.9) + 0.2 * _drift(seconds * 2.1, 7.3)) + float(gait["nod"]) * moving
 	var roll: float = deg_to_rad(hand_roll_degrees) * _drift(seconds, 8.3) + float(gait["roll"]) * moving
+	@warning_ignore("shadowed_variable_base_class")
 	var basis: Basis = aim * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)
 	var start_fov: float = shot_c.fov if shot_c != null else 60.0
 	var fov: float = lerpf(start_fov, creep_closest_fov, aim_share)
@@ -452,6 +453,7 @@ func _rear_camera(seconds: float) -> Dictionary:
 	var yaw: float = deg_to_rad(hand_drift_degrees) * (_drift(seconds, 14.7) + 0.25 * _drift(seconds * 2.3, 16.1)) + float(gait["yaw"]) * moving
 	var pitch: float = deg_to_rad(hand_drift_degrees) * 0.8 * (_drift(seconds, 15.9) + 0.2 * _drift(seconds * 2.1, 17.3)) + float(gait["nod"]) * moving
 	var roll: float = deg_to_rad(hand_roll_degrees) * _drift(seconds, 18.3) + float(gait["roll"]) * moving
+	@warning_ignore("shadowed_variable_base_class")
 	var basis: Basis = aim * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, roll)
 	return {"transform": Transform3D(basis, origin), "fov": fov_vector.x}
 

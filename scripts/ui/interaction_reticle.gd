@@ -56,6 +56,8 @@ func set_active(active: bool) -> void:
 
 ## The kind of use shown for `item`: an eye to inspect, a handset for the payphone, a hand otherwise.
 static func kind_of(item: Interactable) -> StringName:
+	if item.icon_kind != &"":
+		return item.icon_kind
 	if item is OrelhaoInteractable:
 		return KIND_PHONE
 	if item is Collectible:
@@ -137,7 +139,7 @@ func _draw() -> void:
 		var at: Vector2 = mark["at"]
 		_draw_ring(at, ring_radius * unit, alpha * (1.0 - icon) * 0.9, unit)
 		if icon > 0.01:
-			_draw_icon(kind_of(item as Interactable), at, icon_radius * unit, alpha * icon, unit)
+			draw_icon(self, kind_of(item as Interactable), at, icon_radius * unit, alpha * icon, unit, line_width)
 
 	if _dot_alpha > 0.01:
 		var centre: Vector2 = (screen * 0.5).round()
@@ -250,22 +252,22 @@ func _draw_ring(at: Vector2, radius: float, alpha: float, unit: float) -> void:
 
 
 ## A small icon of the kind of use, in thin white lines with a faint dark shadow (so it reads over the flashlight's bright circle).
-func _draw_icon(kind: StringName, at: Vector2, radius: float, alpha: float, unit: float) -> void:
+static func draw_icon(canvas: CanvasItem, kind: StringName, at: Vector2, radius: float, alpha: float, unit: float, stroke: float = 1.6) -> void:
 	for pass_index: int in 2:
 		var shadow: bool = pass_index == 0
 		var colour: Color = Color(0.0, 0.0, 0.0, 0.45 * alpha) if shadow else Color(1.0, 1.0, 1.0, 0.95 * alpha)
-		var width: float = line_width * unit + (1.0 if shadow else 0.0)
+		var width: float = stroke * unit + (1.0 if shadow else 0.0)
 		var origin: Vector2 = at + (Vector2(1.0, 1.0) * unit if shadow else Vector2.ZERO)
 		match kind:
 			KIND_EYE:
-				_icon_eye(origin, radius, colour, width)
+				_icon_eye(canvas, origin, radius, colour, width)
 			KIND_PHONE:
-				_icon_phone(origin, radius, colour, width)
+				_icon_phone(canvas, origin, radius, colour, width)
 			_:
-				_icon_hand(origin, radius, colour, width)
+				_icon_hand(canvas, origin, radius, colour, width)
 
 
-func _icon_eye(c: Vector2, r: float, colour: Color, width: float) -> void:
+static func _icon_eye(canvas: CanvasItem, c: Vector2, r: float, colour: Color, width: float) -> void:
 	var upper: PackedVector2Array = PackedVector2Array()
 	var lower: PackedVector2Array = PackedVector2Array()
 	for i: int in 17:
@@ -274,36 +276,36 @@ func _icon_eye(c: Vector2, r: float, colour: Color, width: float) -> void:
 		var bulge: float = sin(PI * t) * r * 0.62
 		upper.append(c + Vector2(x, -bulge))
 		lower.append(c + Vector2(x, bulge))
-	draw_polyline(upper, colour, width, true)
-	draw_polyline(lower, colour, width, true)
-	draw_arc(c, r * 0.34, 0.0, TAU, 20, colour, width, true)
-	draw_circle(c, r * 0.12, colour)
+	canvas.draw_polyline(upper, colour, width, true)
+	canvas.draw_polyline(lower, colour, width, true)
+	canvas.draw_arc(c, r * 0.34, 0.0, TAU, 20, colour, width, true)
+	canvas.draw_circle(c, r * 0.12, colour)
 
 
 ## A telephone handset, a line drawing: a curved grip with the earpiece and the mouthpiece hanging from its ends.
-func _icon_phone(c: Vector2, r: float, colour: Color, width: float) -> void:
+static func _icon_phone(canvas: CanvasItem, c: Vector2, r: float, colour: Color, width: float) -> void:
 	var middle: Vector2 = c + Vector2(0.0, 0.5) * r
 	var from_angle: float = deg_to_rad(-152.0)
 	var to_angle: float = deg_to_rad(-28.0)
-	draw_arc(middle, 0.95 * r, from_angle, to_angle, 20, colour, width, true)
-	draw_arc(middle, 0.55 * r, from_angle, to_angle, 20, colour, width, true)
+	canvas.draw_arc(middle, 0.95 * r, from_angle, to_angle, 20, colour, width, true)
+	canvas.draw_arc(middle, 0.55 * r, from_angle, to_angle, 20, colour, width, true)
 	for angle: float in [from_angle, to_angle]:
 		var outer: Vector2 = middle + Vector2(cos(angle), sin(angle)) * 0.95 * r
 		var inner: Vector2 = middle + Vector2(cos(angle), sin(angle)) * 0.55 * r
 		# The earpiece / mouthpiece: a small block under the end of the grip.
 		var left: float = minf(outer.x, inner.x) - 0.06 * r
 		var right: float = maxf(outer.x, inner.x) + 0.06 * r
-		draw_rect(Rect2(Vector2(left, outer.y - 0.02 * r), Vector2(right - left, 0.5 * r)), colour, false, width)
+		canvas.draw_rect(Rect2(Vector2(left, outer.y - 0.02 * r), Vector2(right - left, 0.5 * r)), colour, false, width)
 
 
 ## An open hand, a line drawing: four fingers on a palm, and the thumb.
-func _icon_hand(c: Vector2, r: float, colour: Color, width: float) -> void:
+static func _icon_hand(canvas: CanvasItem, c: Vector2, r: float, colour: Color, width: float) -> void:
 	var palm: Rect2 = Rect2(c + Vector2(-0.5, -0.05) * r, Vector2(1.0, 0.72) * r)
-	draw_rect(palm, colour, false, width)
+	canvas.draw_rect(palm, colour, false, width)
 	for i: int in 4:
 		var x: float = -0.5 + 0.25 * float(i) + 0.02
 		var top: float = -0.78 + (0.08 if i == 0 or i == 3 else 0.0) - (0.05 if i == 1 else 0.0)
-		draw_rect(Rect2(c + Vector2(x, top) * r, Vector2(0.21, -0.05 - top) * r), colour, false, width)
-	draw_line(c + Vector2(-0.5, 0.3) * r, c + Vector2(-0.8, 0.02) * r, colour, width, true)
-	draw_line(c + Vector2(-0.8, 0.02) * r, c + Vector2(-0.68, -0.12) * r, colour, width, true)
-	draw_line(c + Vector2(-0.68, -0.12) * r, c + Vector2(-0.5, 0.06) * r, colour, width, true)
+		canvas.draw_rect(Rect2(c + Vector2(x, top) * r, Vector2(0.21, -0.05 - top) * r), colour, false, width)
+	canvas.draw_line(c + Vector2(-0.5, 0.3) * r, c + Vector2(-0.8, 0.02) * r, colour, width, true)
+	canvas.draw_line(c + Vector2(-0.8, 0.02) * r, c + Vector2(-0.68, -0.12) * r, colour, width, true)
+	canvas.draw_line(c + Vector2(-0.68, -0.12) * r, c + Vector2(-0.5, 0.06) * r, colour, width, true)

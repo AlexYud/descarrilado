@@ -101,6 +101,12 @@ func _process(delta: float) -> void:
 		_material.set_shader_parameter("radial_strength", radial)
 
 
+## The view has been moved and turned by a script with nothing for the eye to see between the two places (a hidden relocation): the next frame is not a turn of the old one, so it is not smeared and no smear is left over.
+func notify_cut() -> void:
+	_previous_camera = null
+	_smoothed = Vector2.ZERO
+
+
 ## Where the camera's previous direction now appears, relative to the middle of the
 ## screen, in screen fractions (so a turn to the right moves it to the left).
 func _screen_shift(camera: Camera3D, previous_forward: Vector3) -> Vector2:

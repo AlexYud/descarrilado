@@ -201,6 +201,7 @@ func _kept_arrays(surface: int, arrays: Array) -> Array:
 		var key: Vector3i = _key(vertices[corner])
 		if not parent.has(key):
 			parent[key] = key
+	@warning_ignore("integer_division")
 	for t: int in corners.size() / 3:
 		var a: Vector3i = _root(parent, _key(vertices[corners[t * 3]]))
 		for k: int in [1, 2]:
@@ -223,6 +224,7 @@ func _kept_arrays(surface: int, arrays: Array) -> Array:
 			biggest = box
 
 	var kept_triangles: Array[int] = []
+	@warning_ignore("integer_division")
 	for t: int in corners.size() / 3:
 		var piece: Vector3i = _root(parent, _key(vertices[corners[t * 3]]))
 		if _keeps(surface, boxes[piece] as AABB, biggest):

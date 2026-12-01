@@ -13,6 +13,11 @@ extends CanvasLayer
 ##   one after another on an internal clock that stops while the game is paused.
 ##   `say_and_wait()` / `play_scripted_and_wait()` can be awaited.
 ##
+## - A background line (`set_background_caption`): something heard in the world that runs on its own clock, the camp's tape recorder, which the
+##   caller keeps in step with what is heard. It is shown only while nothing else is: any `say()` or scripted run (the player's own present: Juliana's
+##   lines, a scene's dialogue) takes the panel while it lasts, and the background line comes back after it. It never queues and is never queued
+##   behind; `clear()` takes it away too.
+##
 ## Cue data lives in CaptionTracks. A cue may name a `speaker` (localization key)
 ## that is shown before the line; a cue with an empty key shows nothing, which is
 ## how a track keeps its length through a silent stretch.
@@ -37,6 +42,10 @@ var _active_run: Dictionary = {}
 var _clock: float = 0.0
 var _clock_held: bool = false
 var _next_run_id: int = 1
+## The background line (see the top) and whether it is the one on the panel now.
+var _background_key: String = ""
+var _background_speaker: String = ""
+var _background_shown: bool = false
 
 
 func _ready() -> void:
@@ -109,9 +118,29 @@ func play_scripted_and_wait(track_id: StringName) -> void:
 	await _wait_for_run(play_scripted(track_id))
 
 
+## Shows `key` (a localization key; empty: nothing) as the background line, said by `speaker_key`, whenever nothing in the foreground is captioned. Cheap to
+## call again with the same line.
+func set_background_caption(key: String, speaker_key: String = "") -> void:
+	_background_key = key
+	_background_speaker = speaker_key
+	set_process(true)
+
+
+func clear_background_caption() -> void:
+	set_background_caption("")
+
+
+## The background line now (empty: none), for the tests.
+func get_background_caption() -> String:
+	return _background_key
+
+
 ## Stops following the current audio, drops queued runs and hides the caption.
 func clear() -> void:
 	_clock_held = false
+	_background_key = ""
+	_background_speaker = ""
+	_background_shown = false
 	_player = null
 	_cues = []
 	_drop_runs()
@@ -137,6 +166,7 @@ func _process_player_track() -> void:
 func _process_scripted_runs(delta: float) -> void:
 	if _active_run.is_empty():
 		if _runs.is_empty():
+			_show_background()
 			return
 
 		_active_run = _runs.pop_front()
@@ -157,7 +187,20 @@ func _process_scripted_runs(delta: float) -> void:
 	_show_cue_at(cues, _clock)
 
 
+## Nothing in the foreground: the background line, if there is one (or the panel is let go if it was showing it).
+func _show_background() -> void:
+	if _background_key.is_empty() or not GameSettings.get_captions_enabled():
+		if _background_shown:
+			_background_shown = false
+			_hide_caption()
+		return
+
+	_background_shown = true
+	_show_caption(_background_key, _background_speaker)
+
+
 func _show_cue_at(cues: Array, position: float) -> void:
+	_background_shown = false
 	if not GameSettings.get_captions_enabled():
 		_hide_caption()
 		return

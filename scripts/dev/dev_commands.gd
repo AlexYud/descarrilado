@@ -18,6 +18,8 @@ const PLACES: Dictionary = {
 }
 ## How far from a place's origin the player is put by `tp`, towards the train (where the paths come from).
 const DEFAULT_DISTANCE: float = 10.0
+## Where `tp clearing` / `skip_to clearing` stand, in the clearing's own space: open ground in the middle of the camp.
+const CLEARING_CENTER: Vector3 = Vector3(0.5, 0.0, 0.0)
 
 var commands: Dictionary = {}
 
@@ -78,6 +80,7 @@ func _build() -> void:
 	_add("shed_preview", "shed_preview <seconds|tape <seconds>|off>", "Shows the waiting shed's silent recording at one moment of the footage (tape seconds, 0 to 70 s: the hidden camera to 20 s, the carried camera to 32 s, the aftermath seen from outside to 46 s, the carried camera dragging something to 62 s, and the rear segment (CALL ME) to the end; no sound, no captions), through its own camera and picture, without taking the player or touching any save; 'off' puts the view back. Works on a finished save too.", _shed_preview)
 	_add("shed_skip", "shed_skip", "Resolves every stage of the waiting shed's investigation at once (the cinematic is over, the leaves are aside, the letter is read). The token is not touched: it lies in its recess behind the shelter, to be found.", _shed_skip)
 	_add("shed_unstick", "shed_unstick", "Ends the waiting shed's recording scene at once (the player is given back and the camcorder's viewfinder shows the blood trail; the tape becomes reviewable). The rest of the investigation is NOT done by it: see shed_skip.", _shed_unstick)
+	_add("campsite", "campsite <a|b> [altered] | campsite both [original] | campsite forest | campsite view <a|b> | campsite reset", "Previews the North Trail's two camp sites without saving anything: puts the one camp at site A or B (altered: Sophia's things gone, the page, the weak fire) with the other site as forest, or shows both as forest; both: the camp at A as it is AND a look-only copy of it at B, altered (original: not altered), and stands you at A's way in, for a playtest of the walk from one to the other; view stands you at a site's way in, looking at it; reset gives back the story's layout.", _campsite)
 	_add("scene", "scene <res://path.tscn>", "Changes to a scene.", _scene)
 	_add("reload", "reload", "Reloads the current scene.", func(_a: PackedStringArray) -> String:
 		_console.call("close")
@@ -160,6 +163,13 @@ func place_position(place: String, distance: float = DEFAULT_DISTANCE) -> Varian
 			var stand: Vector3 = phone.call("get_standing_spot")
 			stand.y = _ground_height(scene, stand) + 1.2
 			return stand
+
+	if place == "clearing":
+		# The camp's middle, between the memory table and the fire: the way in from the trail is behind the forest's
+		# collision wall, so the usual "towards the train" spot would land outside it.
+		var middle: Vector3 = node.to_global(CLEARING_CENTER)
+		middle.y = _ground_height(scene, middle) + 1.2
+		return middle
 
 	# Outdoors: the given distance from the place, towards the train, on the ground.
 	var train: Node3D = scene.get_node_or_null(str(PLACES["train"])) as Node3D
@@ -420,6 +430,52 @@ func _scene(args: PackedStringArray) -> String:
 # ============================================================
 # HELPERS
 # ============================================================
+
+func _campsite(args: PackedStringArray) -> String:
+	var usage: String = "Usage: campsite <a|b> [altered] | campsite both [original] | campsite forest | campsite view <a|b> | campsite reset | campsite status"
+	if args.is_empty():
+		return usage
+
+	var scene: Node = _console.call("scene_root")
+	var found: Array[Node] = scene.find_children("*", "ClearingSites", true, false) if scene != null else []
+	if found.is_empty():
+		return "[color=%s]There are no camp sites in this scene.[/color]" % _bad_colour()
+
+	var sites: ClearingSites = found[0] as ClearingSites
+	var what: String = args[0].to_lower()
+	var look_at: StringName = &""
+	match what:
+		"a", "b":
+			sites.preview(StringName(what), args.size() > 1 and args[1].to_lower() == "altered")
+			look_at = StringName(what)
+		"both":
+			sites.preview_both(not (args.size() > 1 and args[1].to_lower() == "original"))
+			look_at = &"a"
+		"forest":
+			sites.preview(&"")
+		"reset":
+			sites.preview_reset()
+		"status":
+			pass
+		"view":
+			if args.size() < 2 or not args[1].to_lower() in ["a", "b"]:
+				return usage
+			look_at = StringName(args[1].to_lower())
+		_:
+			return usage
+
+	if look_at != &"":
+		var player: Node3D = _player()
+		if player != null:
+			var view: Transform3D = sites.entrance_view(look_at)
+			move_player(player, view.origin - Vector3(0.0, 1.52 - 0.86, 0.0))
+			var forward: Vector3 = -view.basis.z
+			var movement: Node = player.get("movement_controller") as Node
+			if movement != null:
+				movement.set("look_yaw", rad_to_deg(atan2(forward.x, -forward.z)))
+				movement.set("look_pitch", 0.0)
+	return "Camp sites: camp at %s%s, preview %s (nothing saved). Story: %s." % [String(sites.camp_site) if sites.camp_site != &"" else "none", " and a look-only copy at B" if sites.replica != null else "", "on" if sites.preview_active else "off", sites.story_summary()]
+
 
 func _player() -> Node3D:
 	return _console.get_tree().get_first_node_in_group(&"player") as Node3D

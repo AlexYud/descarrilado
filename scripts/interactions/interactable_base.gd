@@ -13,6 +13,9 @@ const GROUP: StringName = &"interactables"
 ## takes the usual short reach. `mark_while_held` keeps the mark shown while a scene holds the player's view (a cinematic).
 @export var mark_notice_distance: float = 0.0
 @export var mark_while_held: bool = false
+## The icon the interaction mark shows when the thing is aimed at: `&"eye"` to look at, read or inspect without doing anything with the hands, `&"hand"` to touch, take, place, sit or tend, `&"phone"` for a handset. Empty: the reticle's own
+## rule for the kind of thing it is (an `Inspectable` is an eye, anything else a hand). It is only a setting of the one icon set (`InteractionReticle`).
+@export var icon_kind: StringName = &""
 
 
 func _enter_tree() -> void:

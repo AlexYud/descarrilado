@@ -859,6 +859,9 @@ func _update_dream_fog_for_altitude(
 
 
 func _restore_base_dream_fog() -> void:
+	# (The colour and strength of the fog light are given back every frame too: the blackout multiplies what it finds, so it must find the base each time, in the vista and out of it.)
+	environment.fog_light_color = _base_fog_color
+	environment.fog_light_energy = _base_fog_energy
 	environment.fog_density = _base_fog_density
 	environment.fog_height = _base_fog_height
 	environment.fog_height_density = (

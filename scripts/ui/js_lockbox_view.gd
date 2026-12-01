@@ -5,7 +5,7 @@ class_name JSLockboxView
 ## eyes, as the overlook payphone does) and an arrow sits above and below each of the four wheels, on the box itself: click one, or scroll
 ## the mouse wheel over a wheel, to turn it a digit. The keyboard works too: left and right pick a wheel, up and down turn it. Esc, right
 ## click or the back hint go back. The lockbox decides when the code is right (`JSLockbox`); a moment after it opens the view goes back by
-## itself, so that the open box is seen from where the player stands.
+## itself, a second after the box starts to open.
 ##
 ## Everything the mouse does goes through `turn()`, so tests can drive it. The player is held (`set_modal_ui_open`) while it is up.
 
@@ -13,7 +13,10 @@ const VIEW_LAYER: int = 20
 const FLY_SECONDS: float = 0.7
 const BACK_SECONDS: float = 0.6
 const CLOSE_UP_FOV: float = 40.0
-const CLOSE_AFTER_UNLOCK_SECONDS: float = 1.7
+## The right combination: the box lets its latch go and the lid starts to open at once (`JSLockbox`), the overlay goes, and the camera stays on the front panel for this long so that
+## the opening is seen; then it flies back to the player's eyes over `ACCEPT_BACK_SECONDS` (a little quicker than stepping back with Esc).
+const ACCEPT_HOLD_SECONDS: float = 1.0
+const ACCEPT_BACK_SECONDS: float = 0.45
 ## The bottom row, in the same proportions as the inspect view's and the collect prompt's.
 const COLUMN_HEIGHT_RATIO: float = 0.56
 const BODY_FONT_RATIO: float = 0.0172
@@ -47,6 +50,7 @@ func setup(owner_lockbox: JSLockbox) -> void:
 	_build_ui()
 
 	lockbox.unlocked.connect(_on_unlocked)
+	lockbox.code_accepted.connect(_on_code_accepted)
 	GameSettings.text_language_changed.connect(_on_text_language_changed)
 
 
@@ -94,7 +98,7 @@ func open(player: Node) -> void:
 
 
 ## Goes back to the player's eyes (it waits for the camera to arrive first if it is still on its way in).
-func close() -> void:
+func close(back_seconds: float = BACK_SECONDS) -> void:
 	if not _open:
 		return
 
@@ -104,7 +108,7 @@ func close() -> void:
 		# Still flying in: it turns round as soon as it gets there.
 		await _wait_for_flight()
 
-	await _fly(_player_camera.global_transform, _player_camera.fov, BACK_SECONDS)
+	await _fly(_player_camera.global_transform, _player_camera.fov, back_seconds)
 	_finish_close()
 
 
@@ -175,12 +179,19 @@ func _exit_tree() -> void:
 
 func _on_unlocked() -> void:
 	_refresh_arrows()
+
+
+## The right code: the overlay goes at once, the view holds on the opening box for `ACCEPT_HOLD_SECONDS`, then goes back to the player's eyes. Esc during the hold goes back sooner
+## (`close()` is then already under way, and the hold's end finds the view closed).
+func _on_code_accepted() -> void:
+	_refresh_arrows()
 	if not _open:
 		return
 
-	await get_tree().create_timer(CLOSE_AFTER_UNLOCK_SECONDS).timeout
+	_fade_overlay(false)
+	await get_tree().create_timer(ACCEPT_HOLD_SECONDS).timeout
 	if _open:
-		close()
+		close(ACCEPT_BACK_SECONDS)
 
 
 func _on_text_language_changed(_locale: String) -> void:

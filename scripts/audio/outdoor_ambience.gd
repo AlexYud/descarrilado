@@ -110,6 +110,8 @@ const NO_CELL: Vector2i = Vector2i(2147483647, 0)
 ## dream intro's head lift sounded like that until the cutscene ended).
 ## How long the outside takes to go silent or come back when a scene asks (`set_silenced`).
 @export var silence_fade_seconds: float = 1.0
+## How long the outside takes to go from one level of hush to another (`set_hush`): slow and smooth, a forest that is going away and not one that is switched off.
+@export var hush_fade_seconds: float = 3.0
 @export_range(0.0, 1.0, 0.05) var pause_muffle: float = 0.75
 @export_range(0.0, 1.0, 0.05) var cutscene_muffle: float = 0.15
 
@@ -134,6 +136,9 @@ var _muffles: Dictionary = {}
 ## Scenes that ask for the outside to be silent (`set_silenced`), and how silent it is now (0 to 1, moving over `silence_fade_seconds`).
 var _silenced: Dictionary = {}
 var _silence: float = 0.0
+## Scenes that ask for the outside to be hushed by an amount (`set_hush`: the largest wins), and how hushed it is now (0 to 1, moving over `hush_fade_seconds`).
+var _hushes: Dictionary = {}
+var _hush: float = 0.0
 var _fade: float = 0.0
 var _listener_known: bool = false
 var _last_listener: Vector3 = Vector3.ZERO
@@ -290,6 +295,20 @@ func set_silenced(source: StringName, on: bool) -> void:
 		_silenced.erase(source)
 
 
+## Asks for the outside to be hushed, `amount` 0 (as it is) to 1 (silent), until it is asked again with 0: unlike `set_muffle` it is not a filter but a level, and unlike `set_silenced` it has all the steps between; it moves smoothly (`hush_fade_seconds`).
+## `source` names the asker (the tower's photographs). The largest request wins, and nothing else (the master, the other buses) is touched.
+func set_hush(source: StringName, amount: float) -> void:
+	if amount <= 0.0:
+		_hushes.erase(source)
+	else:
+		_hushes[source] = clampf(amount, 0.0, 1.0)
+
+
+## How hushed the outside is now (0 to 1), for tests and tuning.
+func get_hush() -> float:
+	return _hush
+
+
 ## The cutoff and the level the outside has right now (for tests and for tuning).
 func get_cutoff_hz() -> float:
 	return filter.cutoff_hz if filter != null else open_cutoff_hz
@@ -343,6 +362,10 @@ func _process(delta: float) -> void:
 		interior = move_toward(interior, target_interior, delta / transition_seconds)
 
 	_silence = move_toward(_silence, 1.0 if not _silenced.is_empty() else 0.0, delta / maxf(silence_fade_seconds, 0.01))
+	var hush_wanted: float = 0.0
+	for amount: Variant in _hushes.values():
+		hush_wanted = maxf(hush_wanted, float(amount))
+	_hush = move_toward(_hush, hush_wanted, delta / maxf(hush_fade_seconds, 0.01))
 	if fade_in_seconds > 0.0:
 		_fade = minf(_fade + delta / fade_in_seconds, 1.0)
 	else:
@@ -455,6 +478,11 @@ func _silence_db() -> float:
 	return -80.0 * _silence
 
 
+## How far the hush has taken the outside down (dB): on the one bus everything goes through, once (a quarter hush is about 10 dB down, a half about 28, all of it silence).
+func _hush_db() -> float:
+	return -80.0 * pow(_hush, 1.5)
+
+
 func _apply() -> void:
 	if filter != null:
 		# The cutoff moves on a log scale, as the ear hears pitch.
@@ -462,7 +490,7 @@ func _apply() -> void:
 
 	var index: int = AudioServer.get_bus_index(BUS_NAME)
 	if index >= 0:
-		AudioServer.set_bus_volume_db(index, inside_volume_db * interior + linear_to_db(maxf(_fade, 0.0001)) + _silence_db())
+		AudioServer.set_bus_volume_db(index, inside_volume_db * interior + linear_to_db(maxf(_fade, 0.0001)) + _silence_db() + _hush_db())
 
 	if player != null:
 		player.volume_db = outdoor_volume_db + linear_to_db(maxf(get_wind_gain(), 0.0001)) + _silence_db()

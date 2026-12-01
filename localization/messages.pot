@@ -384,27 +384,6 @@ msgstr ""
 msgid "CAPTION_SPEAKER_SOPHIA"
 msgstr ""
 
-msgid "CAPTION_REC_01"
-msgstr ""
-
-msgid "CAPTION_REC_02"
-msgstr ""
-
-msgid "CAPTION_REC_03"
-msgstr ""
-
-msgid "CAPTION_REC_04"
-msgstr ""
-
-msgid "CAPTION_REC_05"
-msgstr ""
-
-msgid "CAPTION_REC_06"
-msgstr ""
-
-msgid "CAPTION_REC_07"
-msgstr ""
-
 msgid "PROMPT_OPEN_ALBUM"
 msgstr ""
 
@@ -470,7 +449,6 @@ msgstr ""
 
 msgid "ITEM_MASTER_KEY_DESCRIPTION"
 msgstr ""
-
 
 msgid "ITEM_HOUSE_AD_NAME"
 msgstr ""
@@ -770,7 +748,6 @@ msgstr ""
 msgid "PROMPT_COLLECT"
 msgstr ""
 
-
 # Controls, key bindings and tutorial hints
 msgid "BINDINGS_INSPECT"
 msgstr ""
@@ -972,7 +949,6 @@ msgstr ""
 # Comfort: head bobbing
 msgid "CONTROLS_HEAD_BOB"
 msgstr ""
-
 
 msgid "OPTIONS_CAPTION_PREVIEW"
 msgstr ""
@@ -1285,3 +1261,352 @@ msgstr ""
 msgid "CAPTION_SHED_REPLAY_06"
 msgstr ""
 
+msgid "ITEM_PHOTO_EVENING_NAME"
+msgstr ""
+
+msgid "ITEM_PHOTO_EVENING_DESCRIPTION"
+msgstr ""
+
+msgid "PHOTO_NOTE_EVENING"
+msgstr ""
+
+msgid "ITEM_PHOTO_SOPHIA_NAME"
+msgstr ""
+
+msgid "ITEM_PHOTO_SOPHIA_DESCRIPTION"
+msgstr ""
+
+msgid "PHOTO_NOTE_SOPHIA"
+msgstr ""
+
+msgid "PHOTO_DETAIL_SOPHIA"
+msgstr ""
+
+msgid "ITEM_PHOTO_TOWER_NAME"
+msgstr ""
+
+msgid "ITEM_PHOTO_TOWER_DESCRIPTION"
+msgstr ""
+
+msgid "PHOTO_NOTE_TOWER"
+msgstr ""
+
+msgid "ITEM_PHOTO_HOUSE_NAME"
+msgstr ""
+
+msgid "ITEM_PHOTO_HOUSE_DESCRIPTION"
+msgstr ""
+
+msgid "PHOTO_NOTE_HOUSE"
+msgstr ""
+
+msgid "PHOTO_DETAIL_HOUSE"
+msgstr ""
+
+msgid "CAPTION_JULIANA_PHOTO_EVENING"
+msgstr ""
+
+msgid "CAPTION_FIG_DEP_01"
+msgstr ""
+
+msgid "CAPTION_FIG_DEP_02"
+msgstr ""
+
+msgid "CAPTION_FIG_DEP_03"
+msgstr ""
+
+msgid "CAPTION_FIG_DEP_04"
+msgstr ""
+
+msgid "CAPTION_FIG_DEP_05"
+msgstr ""
+
+msgid "CAPTION_FIG_DEP_06"
+msgstr ""
+
+msgid "CAPTION_FIG_DEP_07"
+msgstr ""
+
+msgid "CAPTION_JULIANA_DREAD_1"
+msgstr ""
+
+msgid "CAPTION_JULIANA_DREAD_2"
+msgstr ""
+
+msgid "PROMPT_EXAMINE_CAMERA"
+msgstr ""
+
+msgid "PROMPT_TOWER_SHUTTER"
+msgstr ""
+
+msgid "PROMPT_TOWER_LENS_FIT"
+msgstr ""
+
+msgid "PROMPT_TOWER_PANEL_TAKE"
+msgstr ""
+
+msgid "PROMPT_TOWER_PANEL_FIT"
+msgstr ""
+
+msgid "PROMPT_TOWER_CASING_TAKE"
+msgstr ""
+
+msgid "PROMPT_TOWER_CASING_FIT"
+msgstr ""
+
+msgid "PROMPT_TOWER_LENS_PUT_DOWN"
+msgstr ""
+
+msgid "PROMPT_TOWER_LENS_TAKE"
+msgstr ""
+
+msgid "CAPTION_JULIANA_TOWER_CAMERA"
+msgstr ""
+
+msgid "CAPTION_TOWER_LAST_01"
+msgstr ""
+
+msgid "CAPTION_TOWER_LAST_02"
+msgstr ""
+
+
+msgid "CAPTION_TOWER_THROW_1"
+msgstr ""
+
+msgid "CAPTION_TOWER_AFTER_1"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_01"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_02"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_03"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_04"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_05"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_06"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_07"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_08"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_09"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_10"
+msgstr ""
+
+msgid "CAPTION_TOWER_RET_11"
+msgstr ""
+
+msgid "CAPTION_PHOTO_ADDED_TOWER"
+msgstr ""
+
+msgid "CAPTION_JULIANA_NOTE_SOPHIA"
+msgstr ""
+
+msgid "ALBUM_NOTE_MEMORY_1"
+msgstr ""
+
+msgid "ALBUM_NOTE_MEMORY_2"
+msgstr ""
+
+msgid "ALBUM_NOTE_MEMORY_3"
+msgstr ""
+
+msgid "ALBUM_NOTE_MEMORY_4"
+msgstr ""
+
+msgid "ALBUM_BACK_MEMORY_1"
+msgstr ""
+
+msgid "ALBUM_BACK_MEMORY_2"
+msgstr ""
+
+msgid "ALBUM_BACK_MEMORY_3"
+msgstr ""
+
+msgid "ALBUM_BACK_MEMORY_4"
+msgstr ""
+
+msgid "ALBUM_BACK_HOUSE"
+msgstr ""
+
+msgid "ALBUM_INSPECT_HINT"
+msgstr ""
+
+msgid "CAPTION_CAMP_BED_JULIANA"
+msgstr ""
+
+msgid "CAPTION_CAMP_BED_SOPHIA"
+msgstr ""
+
+msgid "CAPTION_JULIANA_WAITING"
+msgstr ""
+
+msgid "PROMPT_CAMP_FEED_FIRE"
+msgstr ""
+
+msgid "PROMPT_CAMP_LOOK"
+msgstr ""
+
+msgid "PROMPT_CAMP_SIT"
+msgstr ""
+
+msgid "CAPTION_JULIANA_FOLLOW_SOPHIA"
+msgstr ""
+
+# Signal tower, ground floor ("The Barricade")
+msgid "PROMPT_TOWER_PUSH_DOOR"
+msgstr ""
+
+msgid "PROMPT_TOWER_LOOK_UNDER"
+msgstr ""
+
+msgid "CAPTION_JULIANA_TOWER_JACKET"
+msgstr ""
+
+msgid "CAPTION_JULIANA_TOWER_SOPHIA"
+msgstr ""
+
+msgid "ALBUM_NOTE_MEMORY_1_ALT"
+msgstr ""
+
+msgid "ALBUM_BACK_MEMORY_1_ALT"
+msgstr ""
+
+msgid "ALBUM_NOTE_MEMORY_3_ALT"
+msgstr ""
+
+msgid "ALBUM_BACK_MEMORY_3_ALT"
+msgstr ""
+
+msgid "ALBUM_NOTE_MEMORY_4_ALT"
+msgstr ""
+
+msgid "ALBUM_BACK_MEMORY_4_ALT"
+msgstr ""
+
+msgid "ITEM_ELA_NOTE_NAME"
+msgstr ""
+
+msgid "CAPTION_JULIANA_ELA_NOTE"
+msgstr ""
+
+msgid "READABLE_ELA_NOTE"
+msgstr ""
+
+msgid "CAPTION_TAPE_A_01"
+msgstr ""
+
+msgid "CAPTION_TAPE_A_02"
+msgstr ""
+
+msgid "CAPTION_TAPE_A_03"
+msgstr ""
+
+msgid "CAPTION_TAPE_A_04"
+msgstr ""
+
+msgid "CAPTION_TAPE_A_05"
+msgstr ""
+
+msgid "CAPTION_TAPE_A_06"
+msgstr ""
+
+msgid "CAPTION_TAPE_A_07"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_01"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_02"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_03"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_04"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_05"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_06"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_07"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_08"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_09"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_10"
+msgstr ""
+
+msgid "CAPTION_TAPE_B_11"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_01"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_02"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_03"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_04"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_05"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_06"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_07"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_08"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_09"
+msgstr ""
+
+msgid "CAPTION_TAPE_C_10"
+msgstr ""
+
+msgid "PROMPT_PLAY_TAPE"
+msgstr ""
+
+msgid "PROMPT_STOP_TAPE"
+msgstr ""
+
+msgid "PHOTO_NOTE_SOPHIA_ALTERED"
+msgstr ""
+
+msgid "ITEM_PHOTO_SOPHIA_ALTERED_NAME"
+msgstr ""
+
+msgid "ITEM_PHOTO_SOPHIA_ALTERED_DESCRIPTION"
+msgstr ""
+
+msgid "ITEM_BROKEN_POLAROID_NAME"
+msgstr ""
+
+msgid "ITEM_BROKEN_POLAROID_DESCRIPTION"
+msgstr ""

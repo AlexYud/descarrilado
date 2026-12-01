@@ -134,9 +134,9 @@ func _check_shape() -> void:
 
 func _check_the_doors() -> void:
 	var door: DoorController = tower.lower_door
-	_expect(not door.is_locked and not door.starts_locked, "the tower's front door is not locked")
-	_expect(door.required_key_id.is_empty() and door.locked_line.is_empty(), "it asks for no key, and has no line about one")
-	_expect(door.get_prompt_text_for_player(player) == "PROMPT_OPEN", "it offers [E] Open")
+	_expect(door.is_locked and door.starts_locked, "the tower's front door is locked")
+	_expect(door.required_key_id == SignalTowerBuilder.KEY_ID and door.unlock_only and door.locked_line.is_empty(), "it asks for the brass key (which only unlocks it), and has no line about one")
+	_expect(door.get_prompt_text_for_player(player) == "PROMPT_LOCKED", "without it, it offers [E] Locked")
 	_expect(door.persistent_id == &"signal_tower_front_door", "and is saved as it always was (signal_tower_front_door)")
 	_expect(absf(door.global_position.z - SignalTowerBuilder.FRONT_DOOR_Z) < 0.02 and absf(door.global_position.x - (SignalTowerBuilder.DOOR_X - DOOR_WIDTH_FOR_TEST * 0.5)) < 0.02, "it hangs in the front wall's doorway, left of the middle")
 
@@ -225,24 +225,13 @@ const GROUND_TEXTS: Dictionary = {
 func _check_zones() -> void:
 	var props: SignalTowerProps = tower.props
 	var photos: Dictionary = props.photos
-	var knee: Node3D = photos["photo_childhood"]
-	_expect(photos.size() == 1 and knee is Collectible, "one photograph lies in the relay room, as a collectible: the Scraped Knee")
-	var others: int = 0
-	for node: Node in tower.find_children("*", "Collectible", true, false):
-		others += 1 if node != knee and str((node as Collectible).item_id).begins_with("photo_") else 0
-	_expect(others == 0, "The Broken Lever and The Foggy Platform are no longer in the tower")
-	_expect(props.get_node_or_null("HeadQuarters/Lockbox") == null and props.find_child("Lockbox", true, false) == null, "it is not in a box")
-	_expect(absf(knee.global_position.x) < 1.8 and absf(knee.global_position.z) < 1.8 and knee.global_position.y < 1.0, "it is inside the room, low enough to reach")
+	_expect(photos.is_empty(), "no photograph lies in the relay room: the album's photographs are the camp's and the tower's own memory")
+	_expect(props.get_node_or_null("HeadQuarters/Lockbox") == null and props.find_child("Lockbox", true, false) == null, "there is no box")
 
 	# Zone 1: the desk. The Scraped Knee lies flat in the middle of the plank; Juliana's note is in the drawer under it.
 	var table: Node3D = props.get_node("HeadQuarters/CrateTable")
 	var lamp: Node3D = props.desk_lamp
 	_expect(lamp != null and table.is_ancestor_of(lamp), "a desk lamp stands on the HQ desk")
-	var on_table: Vector3 = table.to_local(knee.global_position)
-	_expect(Vector2(on_table.x, on_table.z).length() < 0.12, "the Scraped Knee lies in the middle of the plank (%.2f, %.2f)" % [on_table.x, on_table.z])
-	_expect(knee.global_basis.z.dot(Vector3.UP) > 0.99 and absf(on_table.y - 0.7435) < 0.006, "flat, face up, on the plank's top (%.3f)" % on_table.y)
-	var from_lamp: Vector2 = Vector2(knee.global_position.x - lamp.global_position.x, knee.global_position.z - lamp.global_position.z)
-	_expect(from_lamp.length() > 0.25, "and not propped against the lamp (%.2f m from its stem)" % from_lamp.length())
 	var drawer: DeskDrawer = props.desk_drawer
 	_expect(drawer != null and drawer.get_parent() == table, "a drawer is built into the desk, under the plank")
 	var juliana_note: Node3D = props.ground_items[&"juliana_note"]
@@ -251,14 +240,14 @@ func _check_zones() -> void:
 	var note_in_table: Vector3 = table.to_local(juliana_note.global_position)
 	_expect(note_in_table.y < 0.7 and absf(note_in_table.x) < 0.2, "under the plank, between the crates (%s)" % str(note_in_table))
 
-	# Zone 2: the wooden bench (the daybed), with Sophia's folded letter on the cushion.
-	var daybed: Node3D = props.get_node("HeadQuarters/Daybed")
+	# Zone 2: the railway workbench (1.86 m by 0.86 m, its top 0.93 m high), with Sophia's folded letter on its top.
+	var daybed: Node3D = props.get_node("HeadQuarters/Workbench")
 	var note: Node3D = props.ground_items[&"sophia_note"]
-	_expect(daybed.is_ancestor_of(note) and absf(daybed.to_local(note.global_position).y - 0.4922) < 0.01, "Sophia's folded letter lies on the cushion")
+	_expect(daybed.is_ancestor_of(note) and absf(daybed.to_local(note.global_position).y - (SignalTowerProps.BENCH_TOP + 0.0022)) < 0.01, "Sophia's folded letter lies on the workbench's top")
 	_expect(note.global_basis.z.dot(Vector3.UP) > 0.99, "lying face up")
 	_expect(note.get_visual_node().find_child("Squares", true, false) != null, "it is a sheet of graph paper")
 	_expect(props.find_child("WalkieTalkie", true, false) == null and props.find_child("SophiaJacket", true, false) == null, "there is no walkie-talkie and no jacket")
-	_expect(knee.global_position.distance_to(note.global_position) > 1.5, "the desk and the bench are separate zones (%.1f m apart)" % knee.global_position.distance_to(note.global_position))
+	_expect(table.global_position.distance_to(note.global_position) > 1.5, "the desk and the bench are separate zones (%.1f m apart)" % table.global_position.distance_to(note.global_position))
 
 	# Zone 3: the low shelf on the back wall, with an open tin on it, empty now.
 	var shelf: Node3D = props.get_node("HeadQuarters/BackShelf")
@@ -276,7 +265,6 @@ func _check_zones() -> void:
 	_expect(aisle_clear, "no furniture stands in the way from the door")
 
 	# Every item can be reached by a ray from the aisle: no collider of the floor or of the furniture hides it.
-	_ray_finds(knee, knee.global_position + Vector3(0.5, 0.9, 0.9), knee.global_position, "the Scraped Knee on the plank")
 	_ray_finds(note, note.global_position + Vector3(-0.8, 0.9, 0.4), note.global_position, "Sophia's note on the cushion")
 
 	# The texts: the written ones, in both languages, with no hyphen.
@@ -407,27 +395,32 @@ func _check_the_cabinet() -> void:
 		_expect(not door.is_open and absf(door.hinge.rotation_degrees.y) < 1.0, "%s closes again" % door.name)
 
 
-## The shut front door blocks the way in, and opens like any door. A brass key an old save still carries is left alone: the door neither
-## asks for it nor takes it.
+## The shut front door blocks the way in and is locked: without the brass key it stays shut; the key unlocks it (and stays in the lock) without opening it;
+## then it opens like any door (here, with the ground floor's encounter not set up, nothing holds it from inside).
 func _check_opening_the_front_door() -> void:
 	var door: DoorController = tower.lower_door
 	door.animate_player_interaction = false
 	var shut: Vector3 = _first_hit(Vector3(SignalTowerBuilder.DOOR_X, 1.0, 6.0), Vector3(SignalTowerBuilder.DOOR_X, 1.0, -1.5))
 	_expect(shut.z > 1.7, "the shut door blocks the way in (%.2f)" % shut.z)
+	door.interact(player)
+	_expect(door.is_locked and not door.is_open, "without the key it stays locked")
 
 	var key: Collectible = (load("res://scenes/objects/signal_tower/brass_signal_key.tscn") as PackedScene).instantiate() as Collectible
 	add_child(key)
-	_expect(key.item_id == "brass_signal_key" and key.item_name == "ITEM_BRASS_SIGNAL_KEY_NAME", "an old save's brass signal key is still an item")
+	_expect(key.item_id == "brass_signal_key" and key.item_name == "ITEM_BRASS_SIGNAL_KEY_NAME", "the brass signal key is an item")
 	key.interact(player)
 	await _wait(0.5)
 	player.inspect_controller.close(false)
 	player.inventory_ui_controller.close()
 	await _wait(0.6)
 	_expect(player.has_inventory_item("brass_signal_key"), "which goes in the inventory")
-	_expect(door.get_prompt_text_for_player(player) == "PROMPT_OPEN", "the door still offers only [E] Open")
+	_expect(door.get_prompt_text_for_player(player) == "PROMPT_UNLOCK", "the door offers [E] Unlock")
 	door.interact(player)
-	_expect(not door.is_locked and door.is_open, "it opens")
-	_expect(player.has_inventory_item("brass_signal_key"), "and the key is still in the hands: it was not used")
+	_expect(not door.is_locked and not door.is_open, "the key unlocks it; it stays shut")
+	_expect(not player.has_inventory_item("brass_signal_key"), "and the key stays in the lock")
+	_expect(door.get_prompt_text_for_player(player) == "PROMPT_OPEN", "then it offers [E] Open")
+	door.interact(player)
+	_expect(door.is_open, "and it opens")
 	await _wait(6.0)
 	var open: Vector3 = _first_hit(Vector3(SignalTowerBuilder.DOOR_X, 1.0, 6.0), Vector3(SignalTowerBuilder.DOOR_X, 1.0, -1.9))
 	_expect(open.z < -1.7, "the way into the relay room is clear (the ray goes in to %.2f)" % open.z)

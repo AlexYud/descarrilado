@@ -402,3 +402,40 @@ func _mount_map() -> void:
 	var pinned: PinnedCollectible = map as PinnedCollectible
 	if pinned != null and not Engine.is_editor_hint():
 		pinned.pins = pins
+
+
+# ============================================================
+# THE CHECKPOINT
+# ============================================================
+
+## The first time the player passes by the gate (within this distance, flat) the game is saved there, once: it is where the player comes back to after a blackout in the camp (`CampDread`).
+const CHECKPOINT_DISTANCE: float = 4.0
+const CHECKPOINT_KEY: StringName = &"trailhead_checkpoint_done"
+
+var _checkpoint_checked: float = 0.0
+
+
+func _process(delta: float) -> void:
+	if Engine.is_editor_hint() or not is_built:
+		return
+
+	_checkpoint_checked += delta
+	if _checkpoint_checked < 0.4:
+		return
+
+	_checkpoint_checked = 0.0
+	if bool(SaveManager.get_state_value(&"puzzles", CHECKPOINT_KEY, false)):
+		return
+
+	var player: Node3D = get_tree().get_first_node_in_group(&"player") as Node3D
+	if player == null or not player.has_method("can_manual_save"):
+		return
+
+	if Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z).length() > CHECKPOINT_DISTANCE:
+		return
+
+	if not bool(player.call("can_manual_save")):
+		return
+
+	SaveManager.set_state_value(&"puzzles", CHECKPOINT_KEY, true)
+	SaveManager.save_manual_game(str(player.call("get_current_save_scene_path")), player.call("get_manual_save_state"))

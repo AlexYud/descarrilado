@@ -91,6 +91,4 @@ script = ExtResource("2_reaction")
 inspect_id = &"train_ticket"
 open_line = "CAPTION_JULIANA_TICKET_FRONT"
 open_line_delay = 1.2
-back_line = "CAPTION_JULIANA_TICKET_BACK"
-back_line_delay = 0.6
 persistent_id = &"train_ticket"

@@ -20,6 +20,8 @@ const PUFF_LIFETIME: float = 1.3
 const MAX_PARTICLES: int = 120
 ## How much of an `AmbienceZone` the mouth is in (its `interior`, faded in over the zone's edge) for the place to count as closed.
 const ENCLOSED_FROM: float = 0.45
+## How near a lit campfire the air is warm enough for no vapour (metres).
+const FIRE_WARM_RADIUS: float = 9.0
 const VAPOUR_SHADER: Shader = preload("res://assets/shaders/cold_breath.gdshader")
 
 ## Seconds between two breaths while standing, walking and running, and how long each breath is blown for.
@@ -60,7 +62,7 @@ func _process(delta: float) -> void:
 	if _player == null or _emitter == null:
 		return
 
-	if not cold or not can_breathe_visibly() or is_enclosed():
+	if not cold or not can_breathe_visibly() or is_enclosed() or is_near_fire():
 		_stop_exhaling()
 		# Hold the next breath back: it comes a moment after the player can be seen breathing again.
 		_until_next = maxf(_until_next, 0.8)
@@ -86,6 +88,19 @@ func is_enclosed() -> bool:
 	for node: Node in get_tree().get_nodes_in_group(AmbienceZone.GROUP):
 		var zone: AmbienceZone = node as AmbienceZone
 		if zone != null and zone.amount_at(global_position) >= ENCLOSED_FROM:
+			return true
+
+	return false
+
+
+## True within `FIRE_WARM_RADIUS` of a lit campfire: the air there is warm, and no breath smokes.
+func is_near_fire() -> bool:
+	if not is_inside_tree():
+		return false
+
+	for node: Node in get_tree().get_nodes_in_group(CampfireFire.GROUP):
+		var fire: CampfireFire = node as CampfireFire
+		if fire != null and fire.is_lit and fire.global_position.distance_to(global_position) < FIRE_WARM_RADIUS:
 			return true
 
 	return false

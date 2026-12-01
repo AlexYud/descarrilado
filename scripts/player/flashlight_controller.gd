@@ -41,6 +41,9 @@ signal toggled_by_player(is_on: bool)
 @export_range(0.1, 1.0, 0.05) var near_dim_fraction: float = 0.45
 @export var near_dim_from: float = 0.3
 @export var near_dim_to: float = 1.6
+## How fast the dimming is let go again (a fraction a second) when what is in front goes away: dimming is quick (`near_dim_speed`, so a wall met is never a white blot), brightening is
+## slow, so that the light never flares on what it is still lighting (a gate whose leaf stops blocking the view's ray as it begins to swing).
+@export var near_dim_release_speed: float = 1.2
 @export var near_dim_speed: float = 6.0
 
 @export var center_forward_offset: float = 0.08
@@ -50,6 +53,11 @@ signal toggled_by_player(is_on: bool)
 @export var follow_speed: float = 12.0
 @export var aim_follow_speed: float = 6.0
 @export var distance_follow_speed: float = 8.0
+## The beam's sense of depth (how far away what it lights is): it follows a nearer surface at `distance_follow_speed`, but a surface that goes away only at
+## `depth_release_speed` (a rate a second). The view's ray can lose what is in front for a frame or for good without anything having moved: it slips between the
+## boards of a fence gate, or a door switches its collision off while it swings. Followed at once, the beam's aim, its hand position and its dimming would all jump
+## (the light sweeping across the gate and flaring); followed slowly, the light stays on what it lights and moves on with the view.
+@export var depth_release_speed: float = 1.6
 @export var shift_follow_speed: float = 8.0
 
 # Occlusion-aware correction
@@ -67,6 +75,8 @@ var failed: bool = false
 var scripted_aim_on: bool = false
 var scripted_aim_direction: Vector3 = Vector3.FORWARD
 var scripted_aim_speed: float = 1.0
+## While a script holds the light's strength (`begin_scripted_light`), the key may still switch it on and off (true): the light is then shown only while it is switched on (`flashlight_on`), at the script's strength.
+var scripted_keeps_key: bool = false
 var flicker_timer: float = 0.0
 var flicker_forced_off: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -96,6 +106,10 @@ var ray_exclude_rids: Array[RID] = []
 
 var probed_target_point: Vector3 = Vector3.ZERO
 var probed_distance: float = 0.0
+## The beam's depth (see `depth_release_speed`) and the point it makes along the view's ray.
+var beam_depth: float = 0.0
+var has_beam_depth: bool = false
+var beam_target_point: Vector3 = Vector3.ZERO
 ## How much of its light the flashlight gives now (`_dim_near_surfaces`: less close to a surface), and its own colours.
 var near_dim: float = 1.0
 var _base_color: Color = Color.WHITE
@@ -131,7 +145,7 @@ func _process(delta: float) -> void:
 		original_camera_local_position = hand_offset
 		has_camera_local_position = true
 
-	if _can_toggle_flashlight() and not _scripted and not toggle_locked and Input.is_action_just_pressed("flashlight"):
+	if _can_toggle_flashlight() and (not _scripted or scripted_keeps_key) and not toggle_locked and Input.is_action_just_pressed("flashlight"):
 		player_toggle()
 
 	_update_dynamic_flashlight(delta)
@@ -178,13 +192,14 @@ func end_scripted_light() -> void:
 		return
 
 	_scripted = false
+	scripted_keeps_key = false
 	light_energy = _base_energy
 	if _fill != null:
 		_fill.light_energy = _fill_base_energy
 
 
 func _apply_scripted_light() -> void:
-	visible = _scripted_on
+	visible = _scripted_on and (flashlight_on or not scripted_keeps_key)
 	light_energy = _base_energy * _scripted_energy
 	if _fill != null:
 		_fill.light_energy = _fill_base_energy * _scripted_energy
@@ -275,8 +290,9 @@ func _update_dynamic_flashlight(delta: float) -> void:
 		return
 
 	_probe_focus_from_camera()
+	_update_beam_depth(delta)
 
-	var raw_distance: float = min(probed_distance, shift_reference_distance)
+	var raw_distance: float = min(beam_depth, shift_reference_distance)
 
 	if not has_smoothed_distance:
 		smoothed_distance = raw_distance
@@ -313,7 +329,7 @@ func _update_dynamic_flashlight(delta: float) -> void:
 		default_pos,
 		centered_pos,
 		base_shift_t,
-		probed_target_point
+		_path_target_point()
 	)
 
 	if not has_shift_t:
@@ -329,7 +345,7 @@ func _update_dynamic_flashlight(delta: float) -> void:
 
 	# The hand points the light at what the eyes look at (the camera probe's hit, or the point `probe_distance` ahead when nothing is hit): the
 	# hotspot is in the middle of the view at every distance, though the light comes from the hand below and to the right.
-	var desired_aim_target: Vector3 = probed_target_point
+	var desired_aim_target: Vector3 = beam_target_point
 	if scripted_aim_on:
 		desired_aim_target = global_position + scripted_aim_direction.normalized() * 6.0
 
@@ -346,6 +362,33 @@ func _update_dynamic_flashlight(delta: float) -> void:
 	_dim_near_surfaces(delta)
 
 
+## Where the hand's light must reach unblocked (the clear-path check): along the view's ray, never past what the ray meets now (the beam's depth lags behind a surface that came
+## nearer, and a point behind a board is always "blocked" by it).
+func _path_target_point() -> Vector3:
+	var forward: Vector3 = -camera.global_transform.basis.z
+	return camera.global_position + forward * (probe_origin_offset + minf(beam_depth, probed_distance))
+
+
+## Follows the view's ray's depth: quickly toward a nearer surface, slowly toward a farther one (`depth_release_speed`); the beam aims at that depth along the view's ray.
+func _update_beam_depth(delta: float) -> void:
+	if not has_beam_depth:
+		beam_depth = probed_distance
+		has_beam_depth = true
+	else:
+		var rate: float = distance_follow_speed if probed_distance < beam_depth else depth_release_speed
+		beam_depth = lerpf(beam_depth, probed_distance, clampf(delta * rate, 0.0, 1.0))
+	var forward: Vector3 = -camera.global_transform.basis.z
+	beam_target_point = camera.global_position + forward * (probe_origin_offset + beam_depth)
+
+
+## The player has been moved (and turned about the vertical by `turn` radians, counter-clockwise seen from above) with nothing between the two places for the eye to see: the beam's smoothed aim goes with them, so that it does not swing
+## from the old direction to the new one after the move (it follows the view with a lag, and a move that turns the view would show that lag as a lit patch sliding across the leaves). The light itself is a child of the player's hand and has
+## moved with the body.
+func carry_over(from_origin: Vector3, to_origin: Vector3, turn: float) -> void:
+	if has_smoothed_aim_target:
+		smoothed_aim_target = to_origin + (smoothed_aim_target - from_origin).rotated(Vector3.UP, turn)
+
+
 ## Dims the light (its colour, the strength left to the scenes) as what it points at comes near: a readable hotspot, not a white blot.
 func _dim_near_surfaces(delta: float) -> void:
 	if not _has_base_color:
@@ -354,8 +397,8 @@ func _dim_near_surfaces(delta: float) -> void:
 		_fill_base_color = fill.light_color if fill != null else Color.WHITE
 		_has_base_color = true
 
-	var wanted: float = lerpf(near_dim_fraction, 1.0, smoothstep(near_dim_from, near_dim_to, probed_distance))
-	near_dim = move_toward(near_dim, wanted, delta * near_dim_speed)
+	var wanted: float = lerpf(near_dim_fraction, 1.0, smoothstep(near_dim_from, near_dim_to, beam_depth))
+	near_dim = move_toward(near_dim, wanted, delta * (near_dim_speed if wanted < near_dim else near_dim_release_speed))
 	light_color = Color(_base_color.r * near_dim, _base_color.g * near_dim, _base_color.b * near_dim, _base_color.a)
 	var fill_light: SpotLight3D = get_node_or_null("FlashlightFill") as SpotLight3D
 	if fill_light != null:
@@ -401,7 +444,8 @@ func _is_light_path_clear(from_pos: Vector3, to_pos: Vector3) -> bool:
 	var ray_to: Vector3 = to_pos
 
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ray_from, ray_to)
-	query.collide_with_areas = true
+	# Interaction volumes (Area3D) are not geometry: a beam that treats them as walls aims at the near face of an interaction box (the barricaded door's reaches about 2.5 m in front of it) and swings up-left of the view.
+	query.collide_with_areas = false
 	query.collide_with_bodies = true
 	query.exclude = ray_exclude_rids
 
@@ -424,7 +468,7 @@ func _probe_focus_from_camera() -> void:
 	var to: Vector3 = from + (-camera.global_transform.basis.z * probe_distance)
 
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to)
-	query.collide_with_areas = true
+	query.collide_with_areas = false
 	query.collide_with_bodies = true
 	query.exclude = ray_exclude_rids
 

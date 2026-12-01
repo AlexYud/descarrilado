@@ -32,6 +32,8 @@ const SPINE1: float = 6.0
 const SPINE2: float = 5.0
 
 var skeleton: Skeleton3D = null
+## True when `build` ran with the figure in the tree (a skeleton posed out of it shows its rest pose, a T, when it enters it): a test reads it.
+var built_in_tree: bool = false
 var body: MeshInstance3D = null
 ## The leg angles that were solved, and how far the pelvis ended up from `seat_height` (metres).
 var thigh_degrees: float = 0.0
@@ -89,6 +91,7 @@ func build(seat_height: float, figure_scale: float, reach: Dictionary) -> void:
 		return
 
 	_scale = figure_scale
+	built_in_tree = is_inside_tree()
 	var model: Node3D = (load(MODEL) as PackedScene).instantiate()
 	model.name = "Model"
 	model.scale = Vector3.ONE * figure_scale
@@ -269,6 +272,7 @@ func _rotate(bone_name: String, steps: Array) -> void:
 	_set_rotation(int(_bones[bone_name]), result)
 
 
+@warning_ignore("shadowed_variable_base_class")
 func _set_rotation(bone: int, rotation: Quaternion) -> void:
 	_rotations[bone] = rotation
 	skeleton.set_bone_pose_rotation(bone, rotation)

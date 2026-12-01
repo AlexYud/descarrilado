@@ -33,6 +33,20 @@ func setup(
 	style.set_corner_radius_all(2)
 	add_theme_stylebox_override(&"panel", style)
 
+	# A real photograph (its picture, instant-film frame and all) fills the card; a card without one is a coloured card with its words.
+	var texture: Texture2D = info.get("card_texture") as Texture2D
+	if texture != null:
+		style.set_border_width_all(0)
+		var picture: TextureRect = TextureRect.new()
+		picture.texture = texture
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(picture)
+		mouse_default_cursor_shape = Control.CURSOR_DRAG
+		tooltip_text = ""
+		return
+
 	var label: Label = Label.new()
 	label.text = tr(str(info["card_label"]))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

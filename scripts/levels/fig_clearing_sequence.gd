@@ -7,36 +7,37 @@ class_name FigClearingSequence
 ## The reusable pieces (recorder, album, fire) only raise signals or do what they are told; every decision about what the clearing does lives
 ## here. Voice lines are captions until recorded audio exists (optional positional voice slots are ready), and the sounds are placeholders.
 ##
-## Three photographs belong to the album, and nothing else stands in the way of it. Two are in the camp: Bus Stop Departure on the memory table
-## beside the album (Table A, `Scenery/CampTable`: the album, the recorder and the lantern stay on it) and Rain at the Station in the J & S
-## lockbox on the log table by the fire (Table B), which stands open (`JSLockbox.starts_open`, `CampDressing`). The third, Scraped Knee, lies on
-## the desk at the HQ in the ruined signal tower. So the camp and the HQ can be visited in either order.
+## Three photographs belong to the album, and nothing else stands in the way of it. Two are in the camp: the evening photograph on the memory table
+## beside the album (Table A, `Scenery/CampTable`: the album, the recorder and the lantern stay on it) and Sophia's "Asleep" on the log table by the
+## fire (Table B), beside the J & S lockbox (shut, 0412; the signal tower's key is in it: `FigClearingProps`). The third, the tower's window, is given at the
+## wake-up (`FigTowerWakeUp`). On the North Trail the camp moves from site A to site B during the story (`ClearingSites`); nothing here depends on where it stands.
 ##
 ## The album is judged when every space is full: wrong, a short burst of static says it does not line up and the photographs stay to be
 ## moved; right, the sequence begins by itself (no second interaction) and the player holds still for all of it (`_hold_view`):
 ##   0. the last photograph registers (`last_photo_pause_seconds`), the album view is closed through its own path;
 ##   1. a cinematic camera low on the near side of Table A, framing the solved album, then one slow glide along the table to the recorder, whose
 ##      reels rewind, ending close on the recorder with the album and the lantern behind it (`album_shot`, `recorder_shot`);
-##   2. the recorder plays the conversation (`CaptionTracks.FIG_RECORDING`, six cues, captions; an assigned clip on `recording_voice_player`
+##   2. the recorder plays the tape (`CaptionTracks.FIG_RECORDING`: Sophia asked to say the first camp's words again, and saying them; captions; an assigned clip on `recording_voice_player`
 ##      plays from the recorder), the camera pushing in very slowly, rain round it;
-##   3. in its last seconds the lantern on Table A fails in a few dips; after "Good." the reels and rain stop and the lamp goes down gently until it
-##      is out, all at once, `lights_out_after_good_seconds` (1.0) after her "Good.", the fire (this campfire only) and the camp's other lights with it.
+##   3. in its last seconds the lantern on Table A fails in a few dips; after the tape's end the reels and rain stop and the lamp goes down gently until it
+##      is out, all at once, `lights_out_after_good_seconds` (1.0) after that line, the fire (this campfire only) and the camp's other lights with it.
 ##      No black screen and nothing added to the dark: the forest is as dark as it is;
-##   4. the picture STAYS on the dark shot of the recorder and Sophia's last line is said once over it,
-##      `line_after_dark_seconds` (1.0) after the lights are out (`CaptionTracks.FIG_EMPTY_SEAT`; an assigned clip on `seat_voice_player` plays from
-##      where the figure sits), from behind her; `cut_before_torch_seconds` (0.2) before the flashlight comes on the picture cuts to Juliana's own camera
-##      (hard cut, her place unchanged, her look on Table A);
-##   5. the moment the line is over her flashlight comes on, very weak and flickering (`torch_level`, `_flicker_level`; its key stays locked), and she
-##      turns frightened to the voice (`_turn_to_table_b`) to Table B: she searches, looks past it, then snaps back to it with a zoom;
-##   6. a human shadow sits on its bench with its back to her (`SeatedFigure`, the basic model as a shadow), a token in its hand over the table, for
-##      two seconds;
+##   4. the picture STAYS on the dark shot of the recorder, and nothing is said: the silence after the tape (`dark_silence_seconds`) leads to what follows;
+##      `cut_before_torch_seconds` (0.2) before the flashlight comes on the picture cuts to Juliana's own camera (hard cut, her place unchanged, her look on Table A);
+##   5. her flashlight comes on, very weak and flickering (`torch_level`, `_flicker_level`), and the player has the view, the walking and the flashlight's key back (stage SHADOW). Nothing turns
+##      her, nothing is said, no objective is shown: a human shadow already sits on its bench at Table B with its back to her (`SeatedFigure`, the basic model as a shadow), a token in its hand over
+##      the table, hard to see without the light. It stays there, however long she takes, wherever she goes, until the BEAM finds it (`_beam_on_the_shadow`: the light on, within `discover_distance`, a point of the
+##      shadow within `discover_cone_degrees` of the beam's real direction, and nothing solid between the light and it) for `discover_hold_seconds` (her mind catching up);
+##   6. then she is held (stage REVEAL): the head and the beam go to it in a moment (`discover_turn_seconds`, the lens punching in) and she stares at it for two seconds (`figure_hold_seconds`);
 ##   7. it flickers out and the token falls onto the table, with a clink (no light is added anywhere: the flashlight is the only one);
 ##   8. the token lies there two seconds, its mark visible from where she stands (`Interactable.mark_notice_distance`), then the player has the view,
 ##      the controls and the flashlight (on or off, as it was) back.
 ## Table B is cleared of its thermos and lockbox when it is first off camera (`FigClearingProps.clear_log_table`).
 ##
-## Stages: EXPLORING (the cassette turns in silence, photos to find) > FINALE (the last photograph, the camera over Table A) > RECORDING (the tape)
-## > EMPTY_SEAT (the black, the last line and what follows) > DONE. Saving is blocked from the last photograph to the token lying on the table.
+## Stages: EXPLORING (photos to find; the recorder can be played by hand, `CampTapePlayer`) > FINALE (the last photograph, the camera over Table A) > RECORDING (Tape 3)
+## > EMPTY_SEAT (the dark and the silence on the recorder) > SHADOW (the player is free; the shadow waits to be found) > REVEAL (found: the stare, the token) > DONE.
+## Saving is blocked from the last photograph to the cut back to her view, and again from the finding to the token lying on the table. Saved: `fig_clearing_tape_done` once the tape is over and she is
+## free (a game loaded then comes back to the dark camp, the shadow on its bench, the weak light: SHADOW again, nothing replayed), `fig_clearing_recording_done` once the token is down.
 
 signal sequence_completed
 
@@ -45,12 +46,16 @@ enum Stage {
 	FINALE,
 	RECORDING,
 	EMPTY_SEAT,
+	SHADOW,
+	REVEAL,
 	DONE,
 }
 
 const STATE_SECTION: StringName = &"puzzles"
 const KEY_WHY_SAID: StringName = &"fig_clearing_why_said"
 const KEY_RECORDING_DONE: StringName = &"fig_clearing_recording_done"
+## The tape is over and the player is free in the dark, the shadow not yet found.
+const KEY_TAPE_DONE: StringName = &"fig_clearing_tape_done"
 
 const LINE_WHY_THIS_PLACE: String = "CAPTION_JULIANA_WHY_THIS_PLACE"
 
@@ -81,10 +86,14 @@ const LINE_WHY_THIS_PLACE: String = "CAPTION_JULIANA_WHY_THIS_PLACE"
 @export var empty_seat: Node3D
 
 @export_category("Voices (an empty stream = captions only)")
-## Plays the recorded conversation (cues 1 to 6 of `FIG_RECORDING`) from the recorder, in step with its captions.
+## Plays the recorded conversation (all of `FIG_RECORDING`) from the recorder, in step with its captions.
 @export var recording_voice_player: AudioStreamPlayer3D
-## Plays Sophia's last line (`FIG_EMPTY_SEAT`) from the figure's place, with no recording treatment.
+## A voice slot at the figure's place (unused: nothing is said there any more; kept for the scene's reference).
 @export var seat_voice_player: AudioStreamPlayer3D
+
+## The tapes played by hand at the recorder (`CampTapePlayer`): the first camp's (`CaptionTracks.FIG_TAPE_A`) and the altered camp's (`FIG_TAPE_B`). Empty: captions only. The finale's tape is `recording_voice_player`'s own stream.
+@export var tape_a_voice: AudioStream
+@export var tape_b_voice: AudioStream
 
 @export_category("Recording")
 @export var rain_player: AudioStreamPlayer
@@ -118,45 +127,44 @@ const LINE_WHY_THIS_PLACE: String = "CAPTION_JULIANA_WHY_THIS_PLACE"
 ## The lantern's failure lasts this long at the end of the recorded part; after the last cue the tape stops and there are this many quiet seconds
 ## before the blackout; the push-in goes on this long past the last cue.
 @export var lamp_failure_seconds: float = 3.5
-## After Juliana's "Good." (the end of the tape) everything goes out at once, this long after; the whisper comes `line_after_dark_seconds` later.
+## After the tape's end everything goes out at once, this long after.
 @export var lights_out_after_good_seconds: float = 1.0
 @export var push_extra_seconds: float = 1.0
 ## From the moment the lights are out to Sophia's last line (a whisper in the dark).
 @export var line_after_dark_seconds: float = 0.3
-## After the whisper, in the dark and the quiet, this long before the flashlight comes on.
+## The dark and the silence after the tape, before the cut to her own view (`torch_on_after_line_seconds` more until her light; nothing is said in it: the old last line is gone).
+@export var dark_silence_seconds: float = 2.2
+## After the silence, in the dark and the quiet, this long before the flashlight comes on and the player is free.
 @export var torch_on_after_line_seconds: float = 1.5
 ## The picture stays on the dark recorder shot until this long before the flashlight comes on, and then cuts to Juliana's own view.
 @export var cut_before_torch_seconds: float = 0.2
-## The desperate search, in legs of the BEAM (she points the light first and her head follows `search_head_lag_seconds` later, as in the wagon; the
-## beam shakes a little, `search_shake`): a dart away from the voice (`search_away_degrees` in `search_away_seconds`), a cross towards it that stops half
-## way (`search_cross_seconds`), a glance up (`search_glance_pitch_degrees`, `search_glance_seconds`), then the beam goes through the figure's place and
-## `search_overshoot_degrees` past it (`search_pass_seconds`) without finding it, and drifts (`search_pause_seconds`). Then the mind catches up: a snap
-## back to the figure in `snap_back_seconds`, with a punch of the lens to `stare_fov` (its usual is 75), the picture smearing, and a slow creep on to
-## `stare_fov_end` while she stares, trembling. The figure is on view from when the beam passes over it until it goes; the stare lasts
-## `figure_hold_seconds`, counted from the snap back.
-@export var search_away_degrees: float = 26.0
-@export var search_away_seconds: float = 0.32
-@export var search_cross_seconds: float = 0.55
-@export var search_glance_pitch_degrees: float = -12.0
-@export var search_glance_seconds: float = 0.4
-@export var search_overshoot_degrees: float = 24.0
-@export var search_pass_seconds: float = 0.55
-@export var search_pause_seconds: float = 0.35
-@export var search_head_lag_seconds: float = 0.12
+## The cue that starts at the beam's finding of the shadow, once (`_found`, which runs once): `placeholder_tension_string.mp3`, 3.7 s: it swells to its peak in the first second of the stare and has died away by about 2.5 s, so it is gone
+## before the scene ends (anything left of it is faded out when the player has control back, `_fade_tension`).
+const TENSION_STREAM: AudioStream = preload("res://assets/audios/placeholder_tension_string.mp3")
+@export var tension_db: float = -3.0
+## The finding (the player's): how far the light reaches the shadow (m), how far from the beam's real direction a point of it may be (degrees: forgiving), how long the beam must be on it (s, a little forgiving of a
+## flicker or a twitch: it ebbs at twice the rate when off it), and how fast her head and the beam then go to it (s).
+@export var discover_distance: float = 13.0
+@export var discover_cone_degrees: float = 11.0
+@export var discover_hold_seconds: float = 0.35
+@export var discover_turn_seconds: float = 0.4
+## Once found: her hands shake this much (degrees of the scared tremble) while the head and beam go to it and while she stares; the lens punches in to `stare_fov` (its usual is 75) in `zoom_in_seconds`, the
+## picture smearing, and creeps on to `stare_fov_end` while she stares for `figure_hold_seconds`.
 @export_range(0.0, 3.0, 0.05) var search_shake: float = 1.0
-@export var snap_back_seconds: float = 0.22
 @export var stare_fov: float = 50.0
 @export var stare_fov_end: float = 42.0
 @export var zoom_in_seconds: float = 0.25
-## The shadow lowers its head, slowly, when her view first passes over it (within `beam_notice_degrees` of its head): this many degrees, over `head_bow_seconds`.
+## The shadow lowers its head, slowly, when she first looks straight at it once it has been found (within `beam_notice_degrees` of its head): this many degrees, over `head_bow_seconds`.
 @export var beam_notice_degrees: float = 14.0
 @export var head_bow_degrees: float = 22.0
 @export var head_bow_seconds: float = 1.4
-@export var figure_hold_seconds: float = 2.0
-## How long after the flashlight's flicker (which takes the shadow) the token starts to fall, how long it falls, and how long it lies before the light returns to normal.
+@export var figure_hold_seconds: float = 1.8
+## How long after the flashlight's flicker (which takes the shadow) the token starts to fall, how long it falls, and how long it lies before the light returns to normal. The whole of it, from the beam's finding to the player's control
+## back, is about 3.5 s: the head settles on the shadow (`discover_turn_seconds`, 0.4), a short fixed stare (`figure_hold_seconds`, counted from the finding: 1.8), the flicker that takes the shadow (0.34), the token's fall (0.07 + 0.38 + the clink's
+## settle 0.11, landed at about 2.7), the rest (0.2) and the light's flicker back to normal (0.62).
 @export var token_delay_seconds: float = 0.07
 @export var token_fall_seconds: float = 0.38
-@export var landing_rest_seconds: float = 2.2
+@export var landing_rest_seconds: float = 0.2
 ## The flashlight from the end of the last line to the end of the scene: very weak (this share of its usual strength) and never steady: a slow
 ## uneven wavering with sudden near-dark dropouts. It is the only light there.
 @export_range(0.02, 1.0, 0.01) var torch_level: float = 0.12
@@ -173,6 +181,8 @@ var stage: Stage = Stage.EXPLORING
 var _why_said: bool = false
 var _recording_done: bool = false
 var _ficha: Collectible = null
+## The tension cue's player while it sounds.
+var _tension: AudioStreamPlayer = null
 ## True while this sequence holds the player's manual save block.
 var _holding_save_block: bool = false
 ## What the sequence holds of the player's (and gives back): the player, their view lock, their flashlight's own key lock and scripted flag.
@@ -196,8 +206,6 @@ var _head_bowed: bool = false
 ## She is staring at the shadow: the view and the beam tremble about `_stare_goal` (yaw, pitch).
 var _staring: bool = false
 var _stare_goal: Vector2 = Vector2.ZERO
-## `_flash_time` when the search began.
-var _search_started_at: float = 0.0
 ## True while the flashlight flickers back to its normal strength at the end, and what the flashlight is left as when the view is given back.
 var _returning_to_normal: bool = false
 var _end_with_light_on: bool = false
@@ -208,17 +216,25 @@ var _flickering: bool = false
 var _flash_time: float = 0.0
 ## `_flash_time` when the figure came into view.
 var _figure_shown_at: float = 0.0
-## `_flash_time` when the view snapped back to the figure and she began to stare.
+## `_flash_time` when the beam found the figure and she began to stare.
 var _focus_started_at: float = 0.0
 var _zoom: Tween = null
 ## The sequence is running (so nothing else starts it again).
 var _running: bool = false
+## The recorder played by hand (made in `_ready`).
+var tape_player: CampTapePlayer = null
+## How long the beam has been on the shadow (the finding's clock).
+var _discover_seen: float = 0.0
 
 
 func _ready() -> void:
 	_why_said = _read_flag(KEY_WHY_SAID)
 	_recording_done = _read_flag(KEY_RECORDING_DONE)
 
+	tape_player = CampTapePlayer.new()
+	tape_player.name = "TapePlayer"
+	add_child(tape_player)
+	tape_player.setup(self, tape_a_voice, tape_b_voice)
 	_connect_signals()
 	_restore_stage()
 
@@ -232,6 +248,8 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_flash_time += delta
+	if stage == Stage.SHADOW:
+		_watch_for_the_shadow(delta)
 	if _flickering and _torch != null and is_instance_valid(_torch):
 		_torch.call("set_scripted_light", true, _flicker_level())
 	if _staring and _held != null and is_instance_valid(_held):
@@ -267,6 +285,11 @@ func _connect_signals() -> void:
 ## Resumes from saved progress. A memory already seen is never replayed: the fire is cold ash, the camp is dark, Table B is clear and the Ficha
 ## lies on it unless it has been taken (the Collectible removes itself then). An album solved with the scene unfinished (a game left in the middle)
 ## begins the sequence when the player is next at the album, with nothing open.
+## The finale is under way (from the last photograph to the end).
+func is_running() -> bool:
+	return _running
+
+
 func _restore_stage() -> void:
 	if _recording_done:
 		_apply_finished_state()
@@ -274,8 +297,14 @@ func _restore_stage() -> void:
 		stage = Stage.DONE
 		return
 
-	recorder.start_turning()
+	# Loaded after the tape, the shadow not yet found: the dark camp, the shadow on its bench, the weak light, the player free (nothing replayed).
+	if _read_flag(KEY_TAPE_DONE):
+		_running = true
+		stage = Stage.SHADOW
+		_resume_shadow.call_deferred()
+		return
 
+	# (The reels are still until a tape is played: `CampTapePlayer`, or the finale's.)
 	if album.locked:
 		_resume_when_ready.call_deferred()
 
@@ -359,6 +388,9 @@ func _run_sequence(resumed: bool) -> void:
 
 	_running = true
 	stage = Stage.FINALE
+	# A tape playing by hand stops at once, unheard: the recorder is the finale's now.
+	if tape_player != null:
+		tape_player.stop(true)
 	var target: Node3D = _get_player()
 	_set_saving_blocked(true)
 	_hold_view(target)
@@ -402,7 +434,7 @@ func _run_sequence(resumed: bool) -> void:
 	_focus_to = focus_recorder
 	await _play_recording(arrival, closer)
 
-	# 3. After "Good.": the reels and the rain stop and the figure is made (hidden, off camera); `lights_out_after_good_seconds` after the tape's end the lamp
+	# 3. After the last line: the reels and the rain stop and the figure is made (hidden, off camera); `lights_out_after_good_seconds` after the tape's end the lamp
 	# on Table A and the fire go out AT ONCE. Nothing is added to the dark: the forest is as dark as it is.
 	recorder.stop_turning()
 	_play_rain(false)
@@ -418,42 +450,19 @@ func _run_sequence(resumed: bool) -> void:
 	if dressing != null:
 		dressing.put_out_lights()
 
-	# 4. The picture stays on the dark shot of the recorder; `line_after_dark_seconds` after the lights went out the last line is whispered over it.
+	# 4. The picture stays on the dark shot of the recorder, and nothing is said: the silence after the tape (`dark_silence_seconds`) is what leads to the shadow.
 	stage = Stage.EMPTY_SEAT
-	await _wait(line_after_dark_seconds)
-	_place_voice_at_figure()
-	_start_voice(seat_voice_player)
-	await CaptionManager.play_scripted_and_wait(CaptionTracks.FIG_EMPTY_SEAT)
-	await _finish_voice(seat_voice_player)
+	await _wait(dark_silence_seconds)
 
-	# 5. A beat of dark and quiet after the whisper; `cut_before_torch_seconds` before the flashlight comes on, hard cut to Juliana's own camera (her look on
-	# Table A); then the flashlight comes on, very weak and flickering, and she searches desperately: the beam darts about with her head a beat behind
-	# it, everything trembling; the shadow goes through the beam without stopping it; then she realises and snaps back.
+	# 5. `cut_before_torch_seconds` before the flashlight comes on, hard cut to Juliana's own view (her look on Table A, where it was); then her flashlight comes on, very weak and flickering, and
+	# she is the player's again: nothing turns her to the shadow, which already sits on its bench. The rest (6 to 8) waits for the beam to find it (`_found`).
 	await _wait(maxf(torch_on_after_line_seconds - cut_before_torch_seconds, 0.0))
 	_cut_to_juliana(target)
 	await _wait(minf(cut_before_torch_seconds, torch_on_after_line_seconds))
-	_flickering = true
-	await _search_and_find(target)
-
-	# 6. She stares at the shadow for `figure_hold_seconds`, counted from the snap back (the lens creeps in a little more, her hands trembling).
-	_creep_zoom(target)
-	await _wait(maxf(figure_hold_seconds - (_flash_time - _focus_started_at), 0.0))
-
-	# 7. The flashlight flickers out and the shadow is gone when it comes back; the token falls.
-	await _flicker_the_shadow_away()
-	await _wait(token_delay_seconds)
-	await _drop_the_token(target)
-
-	# 8. The token lies there; then the light flickers back to its normal strength and the player has the view, the controls and the flashlight again.
-	await _wait(landing_rest_seconds)
-	await _flicker_to_normal()
-	_end_with_light_on = true
-	_release_view()
-
-	_end_scene()
+	_begin_search(target, true)
 
 
-## The conversation, from the tape: rain round it, the camera pushing in. It ends on Juliana's "Good.", and the lantern fails at its end.
+## The conversation, from the tape: rain round it, the camera pushing in. It ends on Sophia's "...você tá feliz." and a moment of tape with nothing on it; the lantern fails at its end.
 func _play_recording(from: Transform3D, to: Transform3D) -> void:
 	stage = Stage.RECORDING
 	_play_rain(true)
@@ -609,6 +618,7 @@ func _release_view() -> void:
 	_remove_figure()
 	if _torch != null and is_instance_valid(_torch):
 		# The flashlight is back as the player had it (on or off) at its usual strength.
+		_torch.set("scripted_keeps_key", false)
 		_torch.set("scripted_aim_on", false)
 		if _end_with_light_on:
 			_torch.set("flashlight_on", true)
@@ -657,87 +667,6 @@ func _look_angles(target: Node3D, movement: Object, point: Vector3) -> Vector2:
 	return Vector2(rad_to_deg(atan2(d.x, -d.z)), rad_to_deg(atan2(-d.y, Vector2(d.x, d.z).length())))
 
 
-## The desperate search for whoever whispered, and the finding of the shadow: the beam darts about on its legs (see `search_away_degrees`) with her head a beat
-## behind it and everything shaking a little, goes through the place of the shadow (which comes into view as it passes) and past it without stopping, drifts;
-## then the mind catches up and the beam and the head snap back to it and stop exactly on it, the lens punching in at once.
-func _search_and_find(target: Node3D) -> void:
-	var movement: Object = target.get("movement_controller") as Object
-	var angles: Vector2 = _look_angles(target, movement, _reveal_point())
-	var start: Vector2 = Vector2(float(movement.get("look_yaw")), float(movement.get("look_pitch")))
-	var goal: Vector2 = Vector2(start.x + wrapf(angles.x - start.x, -180.0, 180.0), clampf(angles.y, -35.0, 75.0))
-	var swing: float = goal.x - start.x
-	var way: float = 1.0 if swing >= 0.0 else -1.0
-	var legs: Array = [
-		[Vector2(start.x - way * search_away_degrees, start.y + 3.0), search_away_seconds],
-		[Vector2(start.x + swing * 0.5, start.y), search_cross_seconds],
-		[Vector2(start.x + swing * 0.62, goal.y + search_glance_pitch_degrees), search_glance_seconds],
-		[Vector2(goal.x + way * search_overshoot_degrees, goal.y - 4.0), search_pass_seconds],
-		[Vector2(goal.x + way * (search_overshoot_degrees + 4.0), goal.y - 5.0), search_pause_seconds],
-	]
-	var path_seconds: float = 0.0
-	for leg: Array in legs:
-		path_seconds += float(leg[1])
-	var beam_end: Vector2 = (legs[legs.size() - 1] as Array)[0] as Vector2
-	var head_end: Vector2 = Vector2(beam_end.x, lerpf(start.y, beam_end.y, 0.6))
-	var snap_start: float = path_seconds + search_head_lag_seconds
-	var total: float = snap_start + 0.06 + snap_back_seconds
-	var snapping: Array[bool] = [false]
-	_search_started_at = _flash_time
-	_staring = false
-	if _torch != null:
-		_torch.set("scripted_aim_speed", 2.5)
-		_torch.set("scripted_aim_on", true)
-	var search: Tween = create_tween()
-	search.tween_method(
-		func(seconds: float) -> void:
-			var beam: Vector2
-			var head: Vector2
-			if seconds < snap_start:
-				beam = _along_legs(start, legs, seconds)
-				head = _along_legs(start, legs, seconds - search_head_lag_seconds)
-				head.y = lerpf(start.y, head.y, 0.6)
-				# The shadow is on view as the beam goes over it (she is not looking at it yet: the head is behind the beam).
-				if not _figure.visible and (beam.x - start.x) * way >= absf(swing) * 0.9:
-					_show_the_figure()
-			else:
-				if not snapping[0]:
-					snapping[0] = true
-					_begin_staring(movement)
-				var q_beam: float = smoothstep(0.0, 1.0, clampf((seconds - snap_start) / snap_back_seconds, 0.0, 1.0))
-				var q_head: float = smoothstep(0.0, 1.0, clampf((seconds - snap_start - 0.06) / snap_back_seconds, 0.0, 1.0))
-				beam = beam_end.lerp(goal, q_beam)
-				head = head_end.lerp(goal, q_head)
-			var shake: Vector2 = _tremble(_flash_time) * search_shake
-			_aim_beam(target, beam + shake * 0.5)
-			movement.set("look_yaw", head.x + shake.x * 0.12)
-			movement.set("look_pitch", head.y + shake.y * 0.12),
-		0.0, total, total
-	)
-	await search.finished
-	if not _figure.visible:
-		_show_the_figure()
-	if not snapping[0]:
-		_begin_staring(movement)
-	movement.set("look_yaw", goal.x)
-	movement.set("look_pitch", goal.y)
-	_stare_goal = goal
-	_staring = true
-
-
-## Where the beam is `seconds` into its path of legs (each a dart: a cubic ease out to its mark).
-func _along_legs(start: Vector2, legs: Array, seconds: float) -> Vector2:
-	var from: Vector2 = start
-	var at: float = 0.0
-	for leg: Array in legs:
-		var length: float = float(leg[1])
-		if seconds < at + length:
-			var u: float = clampf((seconds - at) / length, 0.0, 1.0)
-			return from.lerp(leg[0] as Vector2, 1.0 - pow(1.0 - u, 3.0))
-		at += length
-		from = leg[0] as Vector2
-	return from
-
-
 ## A scared hand: the sum of a few sines, in degrees (as in the wagon's search).
 func _tremble(t: float) -> Vector2:
 	return Vector2(
@@ -753,6 +682,239 @@ func _aim_beam(target: Node3D, angles: Vector2) -> void:
 	var level: Vector3 = Basis(Vector3.UP, -deg_to_rad(angles.x)) * Vector3.FORWARD
 	var direction: Vector3 = level * cos(deg_to_rad(angles.y)) + Vector3.DOWN * sin(deg_to_rad(angles.y))
 	_torch.set("scripted_aim_direction", target.global_basis * direction)
+
+
+# ---- The shadow, found by the player ----------------------------------------------------------------------------
+
+## The tape is over: the shadow sits on its bench (made now if it is not), the token in its hand, and the player has the view, the walking, the lens and the flashlight's key back; the light stays the weak one,
+## flickering (`light_on`: switched on now, as at the end of the tape; a loaded game keeps it as it was saved). Saving is allowed again; the stage is SHADOW (saved) until the beam finds it.
+func _begin_search(target: Node3D, light_on: bool) -> void:
+	stage = Stage.SHADOW
+	_write_flag(KEY_TAPE_DONE)
+	_staring = false
+	_discover_seen = 0.0
+	if _figure == null or not is_instance_valid(_figure):
+		_make_figure(target)
+	if _figure != null:
+		_show_the_figure()
+	var movement: Object = target.get("movement_controller") as Object
+	if movement != null:
+		movement.set("scripted_fov", 0.0)
+	if _torch != null and is_instance_valid(_torch):
+		_torch.set("scripted_aim_on", false)
+		_torch.set("toggle_locked", _held_toggle_lock)
+		if light_on:
+			_torch.set("flashlight_on", true)
+		_sync_the_key()
+	_flickering = true
+	if _held != null and is_instance_valid(_held):
+		_held.set("scripted_flashlight", _held_scripted_flashlight)
+		_held.call("set_view_locked", _held_view_locked)
+	_held = null
+	_set_saving_blocked(false)
+
+
+## A game loaded in SHADOW: the camp as the tape left it (the fire and the lights out, Table B cleared), the shadow on its bench, the weak flickering light taken over (as it was: on or off), the player free.
+func _resume_shadow() -> void:
+	var target: Node3D = _get_player()
+	while is_inside_tree() and (target == null or not is_instance_valid(target) or (target.get("movement_controller") as Object) == null or target.get("flashlight_controller") == null):
+		await _wait(0.2)
+		target = _get_player()
+	if not is_inside_tree() or stage != Stage.SHADOW:
+		return
+	album.interaction_enabled = false
+	recorder.stop_turning(false)
+	_apply_finished_state()
+	_held = target
+	_held_view_locked = bool(target.get("view_locked"))
+	_held_scripted_flashlight = bool(target.get("scripted_flashlight"))
+	_torch = target.get("flashlight_controller") as Node
+	_held_toggle_lock = bool(_torch.get("toggle_locked"))
+	_held_flashlight_on = bool(_torch.get("flashlight_on"))
+	_torch.call("begin_scripted_light")
+	_begin_search(target, false)
+
+
+## Every frame of SHADOW: is the beam on the shadow? It must stay on it `discover_hold_seconds` (it ebbs at twice the rate when off it); then she has found it. Nothing counts while she cannot see (an inspection, the inventory, a panel).
+func _watch_for_the_shadow(delta: float) -> void:
+	_sync_the_key()
+	var target: Node3D = _get_player()
+	if target == null or not is_instance_valid(target) or _figure == null or not is_instance_valid(_figure):
+		return
+	var looking: bool = not (bool(target.get("modal_ui_open")) or bool(target.get("dialogue_frozen")) or bool(target.get("cutscene_frozen")))
+	var inspect: Object = target.get("inspect_controller") as Object
+	if inspect != null and bool(inspect.call("is_open")):
+		looking = false
+	if looking and _beam_on_the_shadow(target):
+		_discover_seen += delta
+	else:
+		_discover_seen = maxf(_discover_seen - delta * 2.0, 0.0)
+	if _discover_seen >= discover_hold_seconds:
+		_found(target)
+
+
+## The key switches the weak light on and off only while she can use it at all (she has the flashlight, its input is on, it was not locked): otherwise the weak light simply stays on, so that the
+## shadow can always be found. Checked every frame of SHADOW (a loaded game may give the flashlight its input a moment later).
+func _sync_the_key() -> void:
+	if _torch == null or not is_instance_valid(_torch):
+		return
+	var can_switch: bool = not _held_toggle_lock and _torch.has_method("_can_toggle_flashlight") and bool(_torch.call("_can_toggle_flashlight"))
+	if bool(_torch.get("scripted_keeps_key")) != can_switch:
+		_torch.set("scripted_keeps_key", can_switch)
+	if not can_switch and not bool(_torch.get("flashlight_on")):
+		_torch.set("flashlight_on", true)
+
+
+## Whether the flashlight's beam is on the shadow now: the light on (shown, with some strength), a point of the shadow (its head, its shoulders, its back) within `discover_distance` of it and within `discover_cone_degrees`
+## of the beam's own direction (the light's -Z: where the beam really points, not the view), and nothing solid between the light and that point (a wall, a trunk, the tent: the ray from the light reaches it).
+func _beam_on_the_shadow(target: Node3D) -> bool:
+	var light: Light3D = _torch as Light3D
+	if light == null or not is_instance_valid(light) or not light.is_visible_in_tree() or light.light_energy <= 0.0001:
+		return false
+	var from: Vector3 = light.global_position
+	var beam: Vector3 = -light.global_basis.z.normalized()
+	var cone: float = deg_to_rad(discover_cone_degrees)
+	for point: Vector3 in shadow_points():
+		var to: Vector3 = point - from
+		var distance: float = to.length()
+		if distance < 0.05 or distance > discover_distance:
+			continue
+		if beam.angle_to(to / distance) > cone:
+			continue
+		if _clear_between(from, point, target):
+			return true
+	return false
+
+
+## The points of the shadow the beam can find: its head, its shoulders, the middle of its back (world). Empty when there is none.
+func shadow_points() -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	if _figure == null or not is_instance_valid(_figure):
+		return points
+	var head: float = _figure.head_point.y
+	for drop: float in [0.0, 0.25, 0.45]:
+		points.append(_figure.to_global(Vector3(_figure.head_point.x, head - drop, _figure.head_point.z)))
+	return points
+
+
+## For a test or a probe: turns `target`'s view (and so its beam) to the shadow's shoulders, as the mouse would. Does nothing when there is no shadow.
+func point_view_at_shadow(target: Node3D) -> void:
+	var point: Vector3 = shadow_point()
+	var movement: Object = target.get("movement_controller") as Object if target != null else null
+	if point == Vector3.INF or movement == null:
+		return
+	var aim: Vector2 = _look_angles(target, movement, point)
+	var yaw_now: float = float(movement.get("look_yaw"))
+	movement.set("look_yaw", yaw_now + wrapf(aim.x - yaw_now, -180.0, 180.0))
+	movement.set("look_pitch", clampf(aim.y, -35.0, 75.0))
+
+
+## Where to look to see the shadow (for a test or a probe): its shoulders.
+func shadow_point() -> Vector3:
+	var points: Array[Vector3] = shadow_points()
+	return points[1] if points.size() > 1 else Vector3.INF
+
+
+## Nothing solid between the light and `point` (the player's own body left out; anything within a hand's breadth of the point is the shadow's own place).
+func _clear_between(from: Vector3, point: Vector3, target: Node3D) -> bool:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, point)
+	if target is CollisionObject3D:
+		query.exclude = [(target as CollisionObject3D).get_rid()]
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	return from.distance_to(hit["position"] as Vector3) >= from.distance_to(point) - 0.12
+
+
+## The beam has found it: she is held, her head and the beam go to it at once (the lens punching in: the recognition), she stares, it flickers away, the token falls, and the player has everything back.
+func _found(target: Node3D) -> void:
+	if stage != Stage.SHADOW:
+		return
+	stage = Stage.REVEAL
+	_start_tension()
+	_set_saving_blocked(true)
+	_held = target
+	_held_view_locked = bool(target.get("view_locked"))
+	_held_scripted_flashlight = bool(target.get("scripted_flashlight"))
+	target.call("set_view_locked", true)
+	target.set("scripted_flashlight", true)
+	if _torch != null and is_instance_valid(_torch):
+		# (The light is on: it found her. From here the key is the sequence's again.)
+		_torch.set("scripted_keeps_key", false)
+		_torch.set("toggle_locked", true)
+	await _turn_to_the_shadow(target)
+
+	# 6. She stares at the shadow for `figure_hold_seconds`, counted from the finding (the lens creeps in a little more, her hands trembling).
+	_creep_zoom(target)
+	await _wait(maxf(figure_hold_seconds - (_flash_time - _focus_started_at), 0.0))
+
+	# 7. The flashlight flickers out and the shadow is gone when it comes back; the token falls.
+	await _flicker_the_shadow_away()
+	await _wait(token_delay_seconds)
+	await _drop_the_token(target)
+
+	# 8. The token lies there; then the light flickers back to its normal strength and the player has the view, the controls and the flashlight again.
+	await _wait(landing_rest_seconds)
+	await _flicker_to_normal()
+	_end_with_light_on = true
+	_release_view()
+	_fade_tension(0.4)
+	_end_scene()
+
+
+## The tension string, once, from the finding: it plays from its start and is not looped, and nothing starts it again (the stage guard in `_found` lets it run only once).
+func _start_tension() -> void:
+	if _tension != null and is_instance_valid(_tension):
+		_tension.queue_free()
+
+	_tension = AudioStreamPlayer.new()
+	_tension.name = "ShadowTension"
+	_tension.stream = TENSION_STREAM
+	_tension.volume_db = tension_db
+	add_child(_tension)
+	var player_node: AudioStreamPlayer = _tension
+	player_node.finished.connect(player_node.queue_free)
+	player_node.play()
+
+
+## What is left of the cue (its tail) fades out over `seconds` and the player goes: if the scene ended first, it does not run on into the player's control.
+func _fade_tension(seconds: float) -> void:
+	if _tension == null or not is_instance_valid(_tension) or not _tension.playing:
+		return
+
+	var player_node: AudioStreamPlayer = _tension
+	var fade: Tween = create_tween()
+	fade.tween_property(player_node, "volume_db", -60.0, seconds)
+	fade.tween_callback(player_node.queue_free)
+
+
+## Her head and the beam go to the shadow in `discover_turn_seconds` (a short ease out, trembling), and the stare begins (its clock, the lens's punch, the unease).
+func _turn_to_the_shadow(target: Node3D) -> void:
+	var movement: Object = target.get("movement_controller") as Object
+	var angles: Vector2 = _look_angles(target, movement, _reveal_point())
+	var start: Vector2 = Vector2(float(movement.get("look_yaw")), float(movement.get("look_pitch")))
+	var goal: Vector2 = Vector2(start.x + wrapf(angles.x - start.x, -180.0, 180.0), clampf(angles.y, -35.0, 75.0))
+	if _torch != null and is_instance_valid(_torch):
+		_torch.set("scripted_aim_speed", 2.5)
+		_torch.set("scripted_aim_on", true)
+	_begin_staring(movement)
+	var turn: Tween = create_tween()
+	turn.tween_method(
+		func(t: float) -> void:
+			var q: float = 1.0 - pow(1.0 - t, 3.0)
+			var head: Vector2 = start.lerp(goal, q)
+			var shake: Vector2 = _tremble(_flash_time) * search_shake
+			_aim_beam(target, head + shake * 0.5)
+			movement.set("look_yaw", head.x + shake.x * 0.12)
+			movement.set("look_pitch", head.y + shake.y * 0.12),
+		0.0, 1.0, maxf(discover_turn_seconds, 0.05)
+	)
+	await turn.finished
+	movement.set("look_yaw", goal.x)
+	movement.set("look_pitch", goal.y)
+	_stare_goal = goal
+	_staring = true
 
 
 ## The mind catches up: the stare begins (its time is counted from now) and the lens snaps in a little.
@@ -839,12 +1001,13 @@ func _make_figure(_target: Node3D) -> void:
 	_figure = SeatedFigure.new()
 	_figure.name = "SeatedFigure"
 	_figure.visible = false
+	# In the tree first: a skeleton posed out of the tree shows its rest (T) pose when it enters it.
+	add_child(_figure)
 	_figure.build(FigClearingProps.BENCH_SEAT_Y, figure_scale, {
 		"token_hand": "Left" if token_on_left else "Right",
 		"hold": frame.affine_inverse() * hold_world,
 		"rest": Vector3((-0.2 if token_on_left else 0.2), FigClearingProps.BENCH_SEAT_Y + 0.12, 0.25),
 	})
-	add_child(_figure)
 	_figure.global_transform = frame
 	_figure.set_ground(frame.origin.y)
 	# The token, in the hand.
@@ -970,13 +1133,18 @@ func _track_length(track: StringName) -> float:
 	return last
 
 
+## The soft filtered-noise bed that runs under Tape 3 (the rain loop) and, from `CampTapePlayer`, under Tapes 1 and 2: one stream (`PlaceholderAudio.make_rain_loop`) and one level, so that
+## the three recordings sound like the same old cassette.
+const TAPE_HISS_DB: float = -16.0
+
+
 func _play_rain(enabled: bool) -> void:
 	if rain_player == null:
 		return
 
 	if enabled:
 		rain_player.stream = PlaceholderAudio.make_rain_loop()
-		rain_player.volume_db = -16.0
+		rain_player.volume_db = TAPE_HISS_DB
 		rain_player.play()
 	else:
 		rain_player.stop()

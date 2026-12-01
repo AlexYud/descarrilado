@@ -474,8 +474,10 @@ func _layout() -> void:
 	var column: float = controller.get_column_width()
 	var body: int = controller.get_body_font_size()
 	var body_text: String = _body.text
-	var short: bool = body_text.length() <= SHORT_TEXT_LENGTH
-	var text_size: int = int(body * (1.7 if short else 1.12))
+	# The back of a photograph always has the same look (a red title, the handwriting centred in the same size, wrapped inside the column), whatever its length; other writing keeps its own rule.
+	var photo_back: bool = _reading_spot != null and _reading_spot.spot_id == &"back_note"
+	var short: bool = body_text.length() <= SHORT_TEXT_LENGTH or photo_back
+	var text_size: int = int(body * (1.7 if short and (body_text.length() <= SHORT_TEXT_LENGTH or not photo_back) else (1.45 if photo_back else 1.12)))
 	var serif: Font = controller.get_ui_font(false)
 	var bold: Font = controller.get_ui_font(true)
 

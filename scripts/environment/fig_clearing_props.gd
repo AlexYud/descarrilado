@@ -13,9 +13,9 @@ class_name FigClearingProps
 ##   The fire ring  three logs to sit on and a kettle on a stone, round the fire (the side toward the trail is left open). One of them is
 ##       the empty seat the last line of the memory comes from (`FigClearingSequence`; `seat_top()` says where a log's top is).
 ##   The campsite log table  next to the campfire, with a log bench on the fire's side. On it stand a weathered thermos with Sophia's note
-##       around its middle (`READABLE_THERMOS`: the photo of the two of them as children is still on the desk at HQ) and the J & S lockbox
-##       (`JSLockbox`), standing open, with the photograph "Rain at the Station" on its padding: nothing is locked in it any more (its wheels
-##       are dressing). The lockbox stands at the table's southern end, near the edge, with its front facing outward (along the table), so that
+##       around its middle (`READABLE_THERMOS`: the photo of the two of them as children is still on the desk at HQ), the J & S lockbox
+##       (`JSLockbox`), shut by its four wheel combination (0412, `LOCKBOX_CODE`) with the signal tower's brass key inside, and beside it Sophia's
+##       photograph "Asleep", which shows the train ticket the number is printed on (and asks on its back whether she still keeps it). The lockbox stands at the table's southern end, near the edge, with its front facing outward (along the table), so that
 ##       a player at the end of the table is in front of it.
 ##   The wood yard  a chopping block with an axe in it, split wood and kindling, where the camp's first tent used to stand. The two tents (in
 ##       the scene) are pitched with their doors toward the middle of the camp, each with an open door and some gear in front of it.
@@ -48,6 +48,8 @@ const TREE_SCENE_PATH: String = "res://assets/models/trees/medium_generic_tree/m
 
 const KIND_THERMOS: StringName = &"camp_thermos"
 const KIND_LOCKBOX: StringName = &"js_lockbox"
+## Sophia's Polaroid, broken (the altered camp's lockbox holds it): `PolaroidCameraModel.build_broken`, the same broken camera the signal tower's throw leaves on the cabin floor.
+const KIND_BROKEN_POLAROID: StringName = &"broken_polaroid"
 
 # The clothesline (the clearing's frame: the path enters from the west, the camp lies east of the middle).
 const TREE_POSITIONS: Array[Vector3] = [Vector3(-6.3, 0.0, -0.8), Vector3(-5.6, 0.0, -4.2)]
@@ -109,10 +111,25 @@ const LOCKBOX_CLOSE_UP_RISE: float = 0.06
 const LOCKBOX_CLOSE_UP_DISTANCE: float = 0.28
 const LOCKBOX_PHOTO_AT: Vector3 = Vector3(0.0, 0.0773, -0.004)
 const LOCKBOX_KEY_AT: Vector3 = Vector3(-0.05, 0.0793, 0.035)
-
-# The jacket's chest pocket (the high one, with a flap): where the pocket's body and flap are, in the jacket's frame.
-const CHEST_POCKET_AT: Vector3 = Vector3(-0.12, -0.215, 0.0605)
-const CHEST_FLAP_AT: Vector3 = Vector3(-0.12, -0.168, 0.0615)
+## The key alone in the box (the camp's: no photograph beside it), in the middle of the padding.
+const LOCKBOX_KEY_ALONE_AT: Vector3 = Vector3(0.0, 0.0773, 0.01)
+## The J & S lockbox's combination: 0412, the train of a memory the two of them share. Sophia's photograph "Asleep" beside the box shows it, printed on the ticket that lies by
+## Juliana's bedroll in the picture, and asks on its back whether she still keeps that ticket (`PHOTO_NOTE_SOPHIA`). Inside: the signal tower's brass key.
+const LOCKBOX_CODE: Array[int] = [0, 4, 1, 2]
+## The altered camp's lockbox (`build_altered_table_things`): the same box, in the same place, with a state of its own (`ALTERED_LOCKBOX_ID`), the code the altered photograph's back gives
+## (03:17), and Sophia's camera in it, broken; no key.
+const ALTERED_LOCKBOX_ID: StringName = &"js_lockbox_altered"
+const ALTERED_LOCKBOX_CODE: Array[int] = [0, 3, 1, 7]
+const BROKEN_POLAROID_SCENE_PATH: String = "res://scenes/objects/fig_clearing/broken_polaroid.tscn"
+## Where the broken camera lies in the box (the box's frame: on the padding, a little left of the middle) and how it is turned.
+const BROKEN_POLAROID_IN_BOX: Vector3 = Vector3(-0.035, 0.0755, 0.0)
+const BROKEN_POLAROID_YAW: float = -8.0
+## The photograph beside it: the same "Asleep", as the altered camp remembers it (`photo_sophia_altered.tscn`: not a collectible; its back gives 03:17).
+const ALTERED_PHOTO_SCENE_PATH: String = "res://scenes/objects/photo_sophia_altered.tscn"
+## Sophia's photograph "Asleep" (`photo_sophia.tscn`) lies face up on Table B, between the cup and the lockbox (the table's frame), a little turned.
+const SOPHIA_PHOTO_SCENE_PATH: String = "res://scenes/objects/photo_sophia.tscn"
+const SOPHIA_PHOTO_ON_TABLE: Vector3 = Vector3(0.24, 0.0, -0.13)
+const SOPHIA_PHOTO_YAW: float = -14.0
 
 ## The pieces the tests look for.
 var trees: Array[Node3D] = []
@@ -123,9 +140,13 @@ var log_table: Node3D = null
 var log_bench: Node3D = null
 var thermos: Inspectable = null
 var lockbox: JSLockbox = null
+## Sophia's photograph on Table B (null once it has been taken: a collectible frees itself).
+var sophia_photo: Node3D = null
 ## The three logs round the fire and the two tents (the scene's), which get their doors and gear here.
 var seats: Array[Node3D] = []
 var tents: Array[Node3D] = []
+## The two bedrolls in front of the first tent.
+var sleeping_area: Node3D = null
 ## The lit lantern on the memory table, its light, its glass's material and its flame.
 var lantern: Node3D = null
 var lantern_light: OmniLight3D = null
@@ -133,6 +154,9 @@ var lantern_glass_material: StandardMaterial3D = null
 var lantern_flame: MeshInstance3D = null
 ## True once `put_out_lights` has been called: the camp's lights stay out.
 var lights_out: bool = false
+## The ordinary cup that stands on Table B by the thermos (`CampWaiting` carries it to Sophia's empty seat once, unseen), and whether it already was.
+var cup: Node3D = null
+var cup_moved: bool = false
 ## How much of its light the lantern gives (0 to 1): the sequence dims it in dips before the camp goes dark.
 var lantern_level: float = 1.0
 ## True once Table B has been cleared (`clear_log_table`).
@@ -142,8 +166,6 @@ var _rope: StandardMaterial3D
 var _wood: StandardMaterial3D
 var _wood_pale: StandardMaterial3D
 var _bark: StandardMaterial3D
-var _jacket_cloth: StandardMaterial3D
-var _jacket_wet: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -158,9 +180,12 @@ func _ready() -> void:
 	_build_fire_ring()
 	_build_wood_yard()
 	_dress_tents()
+	_build_bedrolls()
 	_build_camp_lantern()
+	_build_cup()
 	if lights_out:
 		put_out_lights()
+	_add_camp_life()
 
 
 # ============================================================
@@ -168,7 +193,7 @@ func _ready() -> void:
 # ============================================================
 
 static func has_kind(kind: StringName) -> bool:
-	return kind in [KIND_THERMOS, KIND_LOCKBOX]
+	return kind in [KIND_THERMOS, KIND_LOCKBOX, KIND_BROKEN_POLAROID]
 
 
 static func build(kind: StringName, root: Node3D) -> void:
@@ -177,6 +202,8 @@ static func build(kind: StringName, root: Node3D) -> void:
 			_build_thermos(root)
 		KIND_LOCKBOX:
 			_build_js_lockbox(root)
+		KIND_BROKEN_POLAROID:
+			_build_broken_polaroid(root)
 		_:
 			push_warning("FigClearingProps: unknown prop kind '%s'." % kind)
 
@@ -455,8 +482,6 @@ func _make_materials() -> void:
 	_wood = HouseProps.material(Color(0.36, 0.25, 0.14), 0.92)
 	_wood_pale = HouseProps.material(Color(0.5, 0.38, 0.22), 0.92)
 	_bark = HouseProps.material(Color(0.24, 0.17, 0.11), 1.0)
-	_jacket_cloth = HouseProps.material(Color(0.56, 0.45, 0.14), 1.0)
-	_jacket_wet = HouseProps.material(Color(0.28, 0.22, 0.08), 0.6)
 
 
 # ============================================================
@@ -544,42 +569,39 @@ func _add_trunk_solid(parent: Node3D, node_name: String, at: Vector3) -> void:
 	parent.add_child(body)
 
 
-## A damp jacket hung over the rope by its shoulders: front and back panels, sleeves hanging a little apart, a collar, two pockets (a hand
-## pocket low down, and a high one on the chest with a flap and a button), a zip, a darker wet hem and a few drops. It faces across the rope toward
+## Sophia's damp jacket hung over the rope by its shoulders (see `SophiaJacket`, which builds it: the same jacket is meant to be recognised elsewhere). It faces across the rope toward
 ## the middle of the clearing. Only a dressing: nothing on it is searched or read.
 func _build_jacket(parent: Node3D) -> void:
-	jacket = Node3D.new()
-	jacket.name = "Jacket"
+	jacket = SophiaJacket.build(parent, "Jacket")
 	jacket.transform = Transform3D(hanging_basis(), rope_at(JACKET_AT))
-	parent.add_child(jacket)
-
-	HouseProps.add_box(jacket, "Front", Vector3(0.44, 0.6, 0.022), Vector3(0.0, -0.31, 0.046), _jacket_cloth)
-	HouseProps.add_box(jacket, "Back", Vector3(0.44, 0.6, 0.022), Vector3(0.0, -0.31, -0.046), _jacket_cloth)
-	HouseProps.add_box(jacket, "Shoulders", Vector3(0.44, 0.03, 0.118), Vector3(0.0, -0.004, 0.0), _jacket_cloth)
-	HouseProps.add_box(jacket, "Collar", Vector3(0.2, 0.05, 0.12), Vector3(0.0, 0.026, 0.0), _jacket_wet)
-	HouseProps.add_box(jacket, "HemFront", Vector3(0.44, 0.15, 0.0225), Vector3(0.0, -0.535, 0.0462), _jacket_wet)
-	HouseProps.add_box(jacket, "HemBack", Vector3(0.44, 0.15, 0.0225), Vector3(0.0, -0.535, -0.0462), _jacket_wet)
-	for side: float in [-1.0, 1.0]:
-		var sleeve: MeshInstance3D = HouseProps.add_box(
-			jacket, "Sleeve", Vector3(0.12, 0.52, 0.07), Vector3(side * 0.28, -0.29, 0.0), _jacket_cloth,
-			Vector3(0.0, 0.0, -side * 7.0)
-		)
-		HouseProps.add_box(sleeve, "Cuff", Vector3(0.122, 0.07, 0.072), Vector3(0.0, -0.225, 0.0), _jacket_wet)
-
-	# The low hand pocket, and the high chest pocket with its flap and its button.
-	HouseProps.add_box(jacket, "Pocket", Vector3(0.12, 0.1, 0.008), Vector3(0.11, -0.36, 0.0605), _jacket_wet)
-	HouseProps.add_box(jacket, "ChestPocket", Vector3(0.12, 0.1, 0.008), CHEST_POCKET_AT, _jacket_wet)
-	HouseProps.add_box(jacket, "ChestFlap", Vector3(0.126, 0.04, 0.01), CHEST_FLAP_AT, _jacket_cloth)
-	HouseProps.add_cylinder(jacket, "ChestButton", 0.006, 0.004, CHEST_FLAP_AT + Vector3(0.0, -0.008, 0.0068), HouseProps.material(Color(0.5, 0.42, 0.2), 0.4, 0.7), Vector3(90.0, 0.0, 0.0))
-	HouseProps.add_box(jacket, "Zip", Vector3(0.008, 0.52, 0.004), Vector3(0.0, -0.31, 0.0585), HouseProps.material(Color(0.55, 0.55, 0.52), 0.4, 0.7))
-	var drop_material: StandardMaterial3D = HouseProps.material(Color(0.5, 0.6, 0.65), 0.1)
-	for i: int in 3:
-		HouseProps.add_cylinder(jacket, "Drop%d" % i, 0.004, 0.026, Vector3(-0.14 + 0.13 * float(i), -0.63 - 0.02 * float(i % 2), 0.0), drop_material)
 
 
 # ============================================================
 # FITTING A MODEL
 # ============================================================
+
+## A ready-made model at ONE uniform scale (its own proportions: nothing is stretched), turned `yaw_degrees` about Y, the middle of its base put at `base`. Returns the model's root.
+static func _place_scaled(parent: Node3D, scene: PackedScene, node_name: String, file_box: AABB, scale: float, base: Vector3, yaw_degrees: float) -> Node3D:
+	var model: Node3D = scene.instantiate() as Node3D
+	model.name = node_name
+	var fitted: Basis = Basis(Vector3.UP, deg_to_rad(yaw_degrees)) * Basis.from_scale(Vector3.ONE * scale)
+	var centre: Vector3 = file_box.get_center()
+	model.transform = Transform3D(fitted, base - fitted * Vector3(centre.x, file_box.position.y, centre.z))
+	parent.add_child(model)
+	return model
+
+
+## The same, lying on its side (turned a quarter about its horizontal axis, so that its round end faces along the ground): its middle at the height of its radius over `ground`.
+static func _place_lying(parent: Node3D, scene: PackedScene, node_name: String, file_box: AABB, scale: float, ground: Vector3, yaw_degrees: float) -> Node3D:
+	var model: Node3D = scene.instantiate() as Node3D
+	model.name = node_name
+	var fitted: Basis = Basis(Vector3.UP, deg_to_rad(yaw_degrees)) * Basis(Vector3.BACK, PI * 0.5) * Basis.from_scale(Vector3.ONE * scale)
+	var centre: Vector3 = file_box.get_center()
+	var radius: float = minf(file_box.size.x, file_box.size.z) * 0.5 * scale
+	model.transform = Transform3D(fitted, Vector3(ground.x, radius - 0.008, ground.z) - fitted * centre)
+	parent.add_child(model)
+	return model
+
 
 ## A ready-made model stretched to a box: the model's own box (`file_box`, in its file frame) is turned `yaw_degrees` about Y, then stretched to `size`
 ## (in the frame of `parent`), and the middle of its base is put at `base`. Returns the model's root.
@@ -622,15 +644,78 @@ func _place_on_table() -> void:
 	thermos = flask as Inspectable
 
 	# The lockbox stands at the table's southern end, near its edge, its front facing outward along the table: a player at the end of the table is in
-	# front of it, close, with nothing between (the table's own collision keeps them from reaching across it). It stands open, with only the
-	# photograph in it (set before it enters the tree, as it reads them in `_ready`).
+	# front of it, close, with nothing between (the table's own collision keeps them from reaching across it). It is shut, with the signal tower's key in it
+	# and nothing else (`LOCKBOX_CODE`; set before it enters the tree, as it reads them in `_ready`).
 	lockbox = (load(LOCKBOX_SCENE_PATH) as PackedScene).instantiate() as JSLockbox
 	lockbox.name = "JSLockbox"
-	lockbox.set("starts_open", true)
-	lockbox.set("key_scene", null)
+	lockbox.starts_open = false
+	lockbox.code = LOCKBOX_CODE.duplicate()
+	lockbox.photo_scene = null
 	lockbox.position = LOCKBOX_ON_TABLE + Vector3(0.0, TABLE_TOP_Y + 0.0005, 0.0)
 	lockbox.rotation_degrees = Vector3(0.0, LOCKBOX_YAW, 0.0)
+	# Its dial is worked by hand.
+	lockbox.icon_kind = &"hand"
 	log_table.add_child(lockbox)
+
+	# Sophia's photograph lies beside the box, face up (taken once: a collectible that was taken frees itself as it enters the tree).
+	sophia_photo = (load(SOPHIA_PHOTO_SCENE_PATH) as PackedScene).instantiate() as Node3D
+	sophia_photo.name = "PhotoSophia"
+	sophia_photo.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(SOPHIA_PHOTO_YAW)) * Basis(Vector3.RIGHT, -PI * 0.5), SOPHIA_PHOTO_ON_TABLE + Vector3(0.0, TABLE_TOP_Y + 0.0025, 0.0))
+	log_table.add_child(sophia_photo)
+
+
+## The altered camp's own things on Table B, in the places of the first camp's (which `AlteredClearing` puts away): the lockbox, a box of its own (`ALTERED_LOCKBOX_ID`,
+## 0317, Sophia's broken camera in it, no key), and the photograph "Asleep" as it is now (not a collectible). Returns them, so that the caller can take them away again; nothing
+## if the table is gone.
+func build_altered_table_things() -> Array[Node3D]:
+	var made: Array[Node3D] = []
+	if log_table == null or not is_instance_valid(log_table):
+		return made
+
+	var box: JSLockbox = (load(LOCKBOX_SCENE_PATH) as PackedScene).instantiate() as JSLockbox
+	box.name = "JSLockboxAltered"
+	box.persistent_id = ALTERED_LOCKBOX_ID
+	box.starts_open = false
+	box.code = ALTERED_LOCKBOX_CODE.duplicate()
+	box.key_scene = null
+	box.photo_scene = null
+	box.content_scene = load(BROKEN_POLAROID_SCENE_PATH) as PackedScene
+	box.content_at = BROKEN_POLAROID_IN_BOX
+	box.content_yaw = BROKEN_POLAROID_YAW
+	box.position = LOCKBOX_ON_TABLE + Vector3(0.0, TABLE_TOP_Y + 0.0005, 0.0)
+	box.rotation_degrees = Vector3(0.0, LOCKBOX_YAW, 0.0)
+	box.icon_kind = &"hand"
+	log_table.add_child(box)
+	made.append(box)
+
+	var photo: Node3D = (load(ALTERED_PHOTO_SCENE_PATH) as PackedScene).instantiate() as Node3D
+	photo.name = "PhotoSophiaAltered"
+	photo.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(SOPHIA_PHOTO_YAW)) * Basis(Vector3.RIGHT, -PI * 0.5), SOPHIA_PHOTO_ON_TABLE + Vector3(0.0, TABLE_TOP_Y + 0.0025, 0.0))
+	log_table.add_child(photo)
+	made.append(photo)
+	return made
+
+
+## Sophia's Polaroid, broken, as it lies in the altered camp's lockbox (its own frame: on y 0, about 27 by 16 cm in all): the broken camera (`PolaroidCameraModel.build_broken`,
+## the cracked, skewed housing and the sprung film door the tower's throw leaves), its lens ring beside it with the cracked glass up, and the flash bar.
+static func _build_broken_polaroid(root: Node3D) -> void:
+	var camera: Node3D = Node3D.new()
+	camera.name = "Camera"
+	root.add_child(camera)
+	var pieces: Array[Node3D] = PolaroidCameraModel.build_broken(camera)
+	for piece: Node3D in pieces:
+		match piece.name:
+			"PieceLensRing":
+				piece.position = Vector3(0.095, 0.004, 0.035)
+				piece.rotation_degrees = Vector3(-90.0, 0.0, 25.0)
+			"PieceFlash":
+				piece.position = Vector3(0.1, 0.008, -0.045)
+				piece.rotation_degrees = Vector3(0.0, 70.0, 84.0)
+			"PieceChip0":
+				piece.position = Vector3(0.06, 0.002, 0.075)
+				piece.rotation_degrees = Vector3.ZERO
+			_:
+				piece.queue_free()
 
 
 ## A bench of a plank on two log stumps, on the fire's side of the table.
@@ -712,14 +797,15 @@ func _build_wood_yard() -> void:
 	yard.name = "WoodYard"
 	yard.position = BLOCK_AT
 	add_child(yard)
-	var steel: StandardMaterial3D = HouseProps.material(Color(0.22, 0.23, 0.25), 0.5, 0.7)
-	# The chopping block is the models' stump (its cut top, with its rings, is part of it).
-	_place_model(yard, STUMP_SCENE, "Block", STUMP_BOX, Vector3(0.46, 0.43, 0.46), Vector3.ZERO, 0.0)
+	# The chopping block is the models' stump at its own proportions (one uniform scale: its cut top, with its rings, is part of it).
+	var block_scale: float = 0.8
+	_place_scaled(yard, STUMP_SCENE, "Block", STUMP_BOX, block_scale, Vector3.ZERO, 0.0)
+	var block_top: float = STUMP_BOX.size.y * block_scale
 
 	# The axe is stuck in it, blade down, the model turned over (head up in the file) with its blade sunk a little into the block.
 	var axe: Node3D = Node3D.new()
 	axe.name = "Axe"
-	axe.position = Vector3(0.03, 0.43, -0.02)
+	axe.position = Vector3(0.03, block_top, -0.02)
 	axe.rotation_degrees = Vector3(0.0, 24.0, -13.0)
 	yard.add_child(axe)
 	var axe_model: Node3D = AXE_SCENE.instantiate() as Node3D
@@ -727,20 +813,26 @@ func _build_wood_yard() -> void:
 	var flip: Basis = Basis(Vector3.RIGHT, PI) * Basis.from_scale(Vector3.ONE * 0.78)
 	axe_model.transform = Transform3D(flip, Vector3(0.0, 0.459 * 0.78 - 0.06, 0.0))
 	axe.add_child(axe_model)
-	HouseProps.add_solid(yard, "Solid", Vector3(0.5, 0.42, 0.5), Vector3(0.0, 0.21, 0.0))
+	HouseProps.add_solid(yard, "Solid", Vector3(STUMP_BOX.size.x * block_scale * 0.9, block_top, STUMP_BOX.size.z * block_scale * 0.9), Vector3(0.0, block_top * 0.5, 0.0))
 
-	# Split wood and kindling on the ground, as it fell.
-	var split_spots: Array[Vector3] = [Vector3(0.52, 0.07, 0.26), Vector3(-0.46, 0.07, 0.42), Vector3(0.38, 0.065, -0.42)]
-	var split_yaws: Array[float] = [20.0, -35.0, 70.0]
-	for i: int in split_spots.size():
-		var half: MeshInstance3D = HouseProps.add_cylinder(yard, "Split%d" % i, 0.075, 0.4, split_spots[i], _wood_pale, Vector3(90.0, 0.0, 0.0))
-		half.rotation_degrees = Vector3(90.0, split_yaws[i], 0.0)
-		half.scale = Vector3(1.0, 1.0, 0.7)
+	# The wood waiting to be chopped: three whole logs of the project's log model (3.1 m long as it comes; one uniform scale of 0.34 gives 1.06 m long and 0.2 m through, a log), two lying side by side and one apart, and the short pieces the axe has made: the block's own model as rounds
+	# (0.2 m, standing, and one on its side). Nothing is stretched: only the one scale, and each piece's base is on the ground.
+	var log_scale: float = 0.34
+	var logs: Array = [[Vector3(0.72, -0.012, 0.3), 112.0], [Vector3(0.68, -0.012, 0.52), 104.0], [Vector3(-0.62, -0.012, 0.56), 52.0]]
+	for i: int in logs.size():
+		var entry: Array = logs[i]
+		_place_scaled(yard, LOG_SCENE, "Log%d" % i, LOG_BOX, log_scale, entry[0] as Vector3, float(entry[1]))
+	var round_scale: float = 0.4
+	var rounds: Array = [[Vector3(0.5, -0.008, -0.58), 18.0], [Vector3(-0.46, -0.008, -0.5), -25.0]]
+	for i: int in rounds.size():
+		var entry: Array = rounds[i]
+		_place_scaled(yard, STUMP_SCENE, "Round%d" % i, STUMP_BOX, round_scale, entry[0] as Vector3, float(entry[1]))
+	_place_lying(yard, STUMP_SCENE, "RoundLying", STUMP_BOX, round_scale, Vector3(-0.05, 0.0, -0.72), 70.0)
 
-	var stick_spots: Array[Vector3] = [Vector3(0.7, 0.015, -0.12), Vector3(0.62, 0.015, 0.02), Vector3(-0.2, 0.015, 0.62), Vector3(-0.62, 0.015, 0.05), Vector3(0.12, 0.015, 0.7)]
+	var stick_spots: Array[Vector3] = [Vector3(0.7, 0.009, -0.12), Vector3(0.62, 0.009, 0.02), Vector3(-0.2, 0.009, 0.62), Vector3(-0.62, 0.009, 0.05), Vector3(0.12, 0.009, 0.7)]
 	for i: int in stick_spots.size():
-		var stick: Node3D = _place_model(yard, STICK_SCENE, "Kindling%d" % i, STICK_BOX, Vector3(0.34 - 0.03 * float(i % 3), 0.03, 0.03), Vector3(0.0, -0.015, 0.0), 0.0)
-		stick.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(33.0 * float(i) - 20.0)) * Basis(Vector3.BACK, deg_to_rad(4.0 * float(i % 2))) * stick.transform.basis, stick_spots[i] + Vector3(0.0, 0.015, 0.0))
+		var stick: Node3D = _place_scaled(yard, STICK_SCENE, "Kindling%d" % i, STICK_BOX, 0.55, Vector3.ZERO, 33.0 * float(i) - 20.0)
+		stick.transform = Transform3D(Basis(Vector3.BACK, deg_to_rad(4.0 * float(i % 2))) * stick.transform.basis, stick_spots[i])
 
 	var chip: StandardMaterial3D = HouseProps.material(Color(0.72, 0.6, 0.4), 1.0)
 	for i: int in 7:
@@ -811,6 +903,151 @@ func _add_tent_gear(tent: Node3D, with_pack: bool) -> void:
 			HouseProps.add_box(boot, "Sole", Vector3(0.11, 0.03, 0.3), Vector3(0.0, 0.015, 0.0), sole)
 			HouseProps.add_box(boot, "Foot", Vector3(0.1, 0.09, 0.24), Vector3(0.0, 0.075, -0.02), leather)
 			HouseProps.add_box(boot, "Shaft", Vector3(0.1, 0.17, 0.11), Vector3(0.0, 0.18, -0.09), leather)
+
+
+## Where the two of them slept: two bedrolls side by side in front of the first tent, their feet toward the fire (in the clearing's frame; +Z of the area
+## runs from the heads to the feet). Juliana's is the one nearer the memory table, its bag thrown back as someone who got up in a hurry leaves it; Sophia's
+## lies beside it, flat and empty. Nothing on them is used or solid: the player walks over them. `wake_spot()` is where Juliana wakes after the tower.
+const BEDROLLS_AT: Vector3 = Vector3(-1.25, 0.0, -1.1)
+const BEDROLLS_YAW: float = 32.0
+const BEDROLL_SIZE: Vector2 = Vector2(0.6, 1.85)
+const BEDROLL_APART: float = 0.37
+
+
+func _build_bedrolls() -> void:
+	sleeping_area = Node3D.new()
+	sleeping_area.name = "Bedrolls"
+	sleeping_area.position = BEDROLLS_AT
+	sleeping_area.rotation_degrees = Vector3(0.0, BEDROLLS_YAW, 0.0)
+	add_child(sleeping_area)
+	var foam: StandardMaterial3D = HouseProps.material(Color(0.42, 0.24, 0.1), 0.95)
+	var pillow: StandardMaterial3D = HouseProps.material(Color(0.5, 0.47, 0.4), 1.0)
+	var bags: Array[StandardMaterial3D] = [HouseProps.material(Color(0.36, 0.09, 0.08), 0.9), HouseProps.material(Color(0.1, 0.2, 0.14), 0.9)]
+	var linings: Array[StandardMaterial3D] = [HouseProps.material(Color(0.5, 0.4, 0.28), 1.0), HouseProps.material(Color(0.42, 0.4, 0.3), 1.0)]
+	for i: int in 2:
+		var roll: Node3D = Node3D.new()
+		roll.name = "Sophia" if i == 0 else "Juliana"
+		roll.position = Vector3((-1.0 if i == 0 else 1.0) * BEDROLL_APART, 0.0, 0.0)
+		roll.rotation_degrees = Vector3(0.0, -3.0 if i == 0 else 4.0, 0.0)
+		sleeping_area.add_child(roll)
+		HouseProps.add_box(roll, "Mat", Vector3(BEDROLL_SIZE.x, 0.025, BEDROLL_SIZE.y), Vector3(0.0, 0.0125, 0.0), foam)
+		HouseProps.add_box(roll, "Pillow", Vector3(0.36, 0.07, 0.2), Vector3(0.0, 0.06, -BEDROLL_SIZE.y * 0.5 + 0.16), pillow, Vector3(0.0, 6.0 - 14.0 * float(i), 0.0))
+		if i == 0:
+			# Sophia's: the bag lies flat and closed, as it was left.
+			HouseProps.add_box(roll, "Bag", Vector3(0.56, 0.06, 1.35), Vector3(0.0, 0.055, 0.2), bags[i])
+			HouseProps.add_box(roll, "BagHem", Vector3(0.56, 0.02, 0.12), Vector3(0.0, 0.09, -0.42), linings[i])
+			_add_camera_bag(roll)
+		else:
+			# Juliana's: the lower half still lies on the mat, the upper half is thrown back over it, the lining up.
+			HouseProps.add_box(roll, "Bag", Vector3(0.56, 0.05, 0.8), Vector3(0.0, 0.05, 0.48), bags[i])
+			HouseProps.add_box(roll, "BagThrown", Vector3(0.56, 0.035, 0.62), Vector3(0.1, 0.095, 0.36), linings[i], Vector3(6.0, 19.0, -4.0))
+			HouseProps.add_box(roll, "BagFold", Vector3(0.5, 0.06, 0.1), Vector3(0.03, 0.07, 0.08), bags[i], Vector3(0.0, 9.0, 0.0))
+			_add_untidy(roll, pillow)
+	# Each bedroll is folded on its own (not the two together), so that Sophia's can be taken away by itself (see `AlteredClearing`).
+	for roll: Node in sleeping_area.get_children():
+		_merge_by_material(roll as Node3D, [], false)
+
+
+## The optional things to do in the camp and the one change in it (see `CampLife`, `CampWaiting`); built here, after the dressing, so that the clearing's scene needs nothing for them.
+func _add_camp_life() -> void:
+	if Engine.is_editor_hint():
+		return
+
+	var life: CampLife = CampLife.new()
+	life.name = "CampLife"
+	add_child(life)
+	var waiting: CampWaiting = CampWaiting.new()
+	waiting.name = "CampWaiting"
+	add_child(waiting)
+	var way: EastExitPath = EastExitPath.new()
+	way.name = "EastExit"
+	# The worn way out and its cleared plants are in the terrain at both camp sites (`tools/build_two_clearings.gd`): only the fire's glows are made here.
+	way.wear_ground = false
+	way.clear_plants = false
+	add_child(way)
+	# The clearing after the forest loop: Sophia taken out of the camp (see `AlteredClearing`; on load from the saved flags).
+	var altered: AlteredClearing = AlteredClearing.new()
+	altered.name = "AlteredClearing"
+	add_child(altered)
+
+
+## What Sophia left on her bag: her camera bag, flap open and empty (a dark inside, no camera), its strap fallen over the edge of the mat.
+func _add_camera_bag(roll: Node3D) -> void:
+	var leather: StandardMaterial3D = HouseProps.material(Color(0.2, 0.13, 0.08), 0.8)
+	var inside: StandardMaterial3D = HouseProps.material(Color(0.03, 0.03, 0.03), 1.0)
+	var bag: Node3D = Node3D.new()
+	bag.name = "CameraBag"
+	bag.position = Vector3(0.02, 0.085, 0.02)
+	bag.rotation_degrees = Vector3(0.0, 24.0, 0.0)
+	roll.add_child(bag)
+	HouseProps.add_box(bag, "Body", Vector3(0.22, 0.1, 0.13), Vector3.ZERO, leather)
+	HouseProps.add_box(bag, "Hollow", Vector3(0.18, 0.004, 0.09), Vector3(0.0, 0.051, 0.0), inside)
+	HouseProps.add_box(bag, "Flap", Vector3(0.22, 0.012, 0.12), Vector3(0.0, 0.085, -0.11), leather, Vector3(-62.0, 0.0, 0.0))
+	HouseProps.add_box(bag, "Strap", Vector3(0.025, 0.008, 0.5), Vector3(0.14, -0.045, 0.31), leather, Vector3(0.0, 14.0, 0.0))
+	HouseProps.add_box(bag, "StrapDrop", Vector3(0.025, 0.008, 0.3), Vector3(0.2, -0.1, 0.57), leather, Vector3(70.0, 14.0, 0.0))
+
+
+## What Juliana left: a sweater dropped by the pillow and a boot tipped over at the foot of her mat.
+func _add_untidy(roll: Node3D, _pillow: StandardMaterial3D) -> void:
+	var wool: StandardMaterial3D = HouseProps.material(Color(0.22, 0.24, 0.3), 1.0)
+	var leather: StandardMaterial3D = HouseProps.material(Color(0.14, 0.1, 0.07), 0.8)
+	HouseProps.add_box(roll, "Sweater", Vector3(0.3, 0.05, 0.22), Vector3(-0.1, 0.075, -0.52), wool, Vector3(0.0, -18.0, 3.0))
+	HouseProps.add_box(roll, "SweaterSleeve", Vector3(0.12, 0.04, 0.26), Vector3(0.12, 0.07, -0.4), wool, Vector3(0.0, 32.0, -4.0))
+	HouseProps.add_box(roll, "BootSole", Vector3(0.1, 0.05, 0.27), Vector3(-0.3, 0.045, 1.0), leather, Vector3(0.0, 14.0, 78.0))
+	HouseProps.add_box(roll, "BootShaft", Vector3(0.1, 0.16, 0.1), Vector3(-0.3, 0.07, 0.9), leather, Vector3(0.0, 14.0, 78.0))
+
+
+## Where Juliana wakes (in the clearing's frame): on her own bedroll, and the way she looks as she comes to (toward the memory table).
+static func wake_spot() -> Vector3:
+	return BEDROLLS_AT + Basis(Vector3.UP, deg_to_rad(BEDROLLS_YAW)) * Vector3(BEDROLL_APART, 0.0, 0.1)
+
+
+## Where the cup stands on Table B (beside the thermos) and where it is found (on the ground by Sophia's empty log, on the side of the fire; upright, as if set down), in the clearing's frame.
+const CUP_ON_TABLE: Vector3 = Vector3(-0.28, 0.0, 0.1)
+const CUP_ON_GROUND: Vector3 = Vector3(-0.3, 0.0, -0.42)
+const CUP_RADIUS: float = 0.043
+const CUP_HEIGHT: float = 0.09
+const KEY_CUP_MOVED: StringName = &"fig_camp_cup_moved"
+
+
+func _cup_table_local() -> Vector3:
+	return TABLE_POSITION + Basis(Vector3.UP, deg_to_rad(TABLE_YAW)) * (CUP_ON_TABLE + Vector3(0.0, TABLE_TOP_Y + CUP_HEIGHT * 0.5 + 0.001, 0.0))
+
+
+func _cup_ground_local() -> Vector3:
+	return SEAT_POSITIONS[2] + Basis(Vector3.UP, deg_to_rad(SEAT_YAWS[2])) * CUP_ON_GROUND + Vector3(0.0, CUP_HEIGHT * 0.5, 0.0)
+
+
+## An ordinary enamel cup like the one on Table A (same colour and size), with a handle, standing on Table B by the thermos; in a game that already saw it moved it is on the ground (unless the log table is cleared).
+func _build_cup() -> void:
+	cup = Node3D.new()
+	cup.name = "Cup"
+	var enamel: StandardMaterial3D = HouseProps.material(Color(0.7, 0.75, 0.78), 0.35, 0.2)
+	HouseProps.add_cylinder(cup, "Body", CUP_RADIUS, CUP_HEIGHT, Vector3.ZERO, enamel)
+	HouseProps.add_ring(cup, "Handle", 0.018, 0.026, Vector3(CUP_RADIUS + 0.012, 0.0, 0.0), enamel)
+	HouseProps.add_cylinder(cup, "Rim", CUP_RADIUS * 0.82, 0.004, Vector3(0.0, CUP_HEIGHT * 0.5 - 0.004, 0.0), HouseProps.material(Color(0.07, 0.05, 0.04), 0.9))
+	cup.rotation_degrees = Vector3(0.0, 118.0, 0.0)
+	add_child(cup)
+	cup_moved = not Engine.is_editor_hint() and bool(SaveManager.get_state_value(&"puzzles", KEY_CUP_MOVED, false)) and not log_table_cleared
+	cup.position = _cup_ground_local() if cup_moved else _cup_table_local()
+
+
+func cup_table_position() -> Vector3:
+	return to_global(_cup_table_local())
+
+
+func cup_seat_position() -> Vector3:
+	return to_global(_cup_ground_local())
+
+
+## The cup is on the ground by Sophia's empty log, upright (called once, at a moment nobody looks).
+func move_cup_to_seat() -> void:
+	if cup == null or not is_instance_valid(cup) or cup_moved:
+		return
+
+	cup_moved = true
+	cup.position = _cup_ground_local()
+	cup.rotation_degrees = Vector3(0.0, 31.0, 0.0)
 
 
 ## A hurricane lantern on the memory table (the table with the recorder and the album), lit: a glass with a flame in it and a warm light of its own, so
@@ -898,6 +1135,10 @@ func clear_log_table() -> void:
 			prop.queue_free()
 	thermos = null
 	lockbox = null
+	# The cup goes with them, wherever it stands (the finale is as it always was).
+	if cup != null and is_instance_valid(cup):
+		cup.queue_free()
+	cup = null
 
 
 ## The lantern's light wavers a little (a flame, not a bulb).

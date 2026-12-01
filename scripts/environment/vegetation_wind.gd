@@ -147,6 +147,11 @@ func _wind_existing_instances() -> void:
 		_wind_instance(node as MultiMeshInstance3D)
 
 
+## Gives the wind's material to every instance group again (after something took plants off the ground and the terrain rebuilt its groups: `EastExitPath`).
+func refresh_instances() -> void:
+	_wind_existing_instances()
+
+
 ## Instances the terrain makes later (a region streamed in) get their material as soon as they enter the tree.
 func _on_node_added(node: Node) -> void:
 	if node is MultiMeshInstance3D and not _override_materials.is_empty() and terrain.is_ancestor_of(node):
@@ -227,7 +232,17 @@ var _actor_previous: Vector3 = Vector3.INF
 var _actor_speed: float = 0.0
 
 
+var _regive_clock: float = 0.0
+var _age: float = 0.0
+
+
 func _process(delta: float) -> void:
+	# The terrain gives its instance groups their own tint again whenever something changes plants or ground under them (the way worn through the forest, the leaf litter); the wind's material is given back every couple of seconds.
+	_regive_clock += delta
+	_age += delta
+	if _regive_clock >= (0.3 if _age < 5.0 else 2.0) and not _override_materials.is_empty() and terrain != null and enabled:
+		_regive_clock = 0.0
+		_wind_existing_instances()
 	if Engine.is_editor_hint() or not enabled or materials.is_empty() or not follow_player or push_radius <= 0.0:
 		return
 
@@ -240,6 +255,7 @@ func _process(delta: float) -> void:
 	var feet: Vector3 = player.global_position
 	if camera != null:
 		feet = Vector3(camera.global_position.x, camera.global_position.y - 1.54, camera.global_position.z)
+	@warning_ignore("shadowed_variable")
 	var speed: float = 0.0
 	if _actor_previous != Vector3.INF and delta > 0.0:
 		speed = Vector2(feet.x - _actor_previous.x, feet.z - _actor_previous.z).length() / delta
@@ -250,6 +266,7 @@ func _process(delta: float) -> void:
 
 
 ## Puts the body that the plants make way for at `feet` (world), going `speed` metres a second.
+@warning_ignore("shadowed_variable")
 func set_actor(feet: Vector3, speed: float) -> void:
 	var value: Vector4 = Vector4(feet.x, feet.y, feet.z, speed)
 	for material: ShaderMaterial in materials:

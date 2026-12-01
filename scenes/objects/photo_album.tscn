@@ -2,12 +2,23 @@
 
 [ext_resource type="Script" path="res://scripts/puzzles/photo_album.gd" id="1_album"]
 [ext_resource type="Script" path="res://scripts/puzzles/album_slot.gd" id="2_slot"]
-[ext_resource type="PackedScene" path="res://scenes/objects/photo_childhood.tscn" id="3_childhood"]
-[ext_resource type="PackedScene" path="res://scenes/objects/photo_adolescence.tscn" id="4_adolescence"]
-[ext_resource type="PackedScene" path="res://scenes/objects/photo_recent.tscn" id="5_recent"]
+[ext_resource type="PackedScene" path="res://scenes/objects/photo_evening.tscn" id="3_evening"]
+[ext_resource type="PackedScene" path="res://scenes/objects/photo_sophia.tscn" id="4_sophia"]
+[ext_resource type="PackedScene" path="res://scenes/objects/photo_tower.tscn" id="5_tower"]
+[ext_resource type="PackedScene" path="res://scenes/objects/photo_childhood.tscn" id="9_old1"]
+[ext_resource type="PackedScene" path="res://scenes/objects/photo_adolescence.tscn" id="10_old2"]
+[ext_resource type="PackedScene" path="res://scenes/objects/photo_recent.tscn" id="11_old3"]
 [ext_resource type="PackedScene" path="res://scenes/objects/photo_workshop.tscn" id="6_workshop"]
 [ext_resource type="PackedScene" path="res://scenes/objects/photo_broken_lever.tscn" id="7_clock"]
 [ext_resource type="PackedScene" path="res://scenes/objects/photo_foggy_platform.tscn" id="8_track"]
+[ext_resource type="Texture2D" path="res://assets/textures/photos/photo_memory_1.png" id="21_m1"]
+[ext_resource type="Texture2D" path="res://assets/textures/photos/photo_memory_2.png" id="22_m2"]
+[ext_resource type="Texture2D" path="res://assets/textures/photos/photo_memory_3_turned.png" id="23_m3"]
+[ext_resource type="Texture2D" path="res://assets/textures/photos/photo_memory_4.png" id="24_m4"]
+[ext_resource type="Texture2D" path="res://assets/textures/photos/photo_house.png" id="29_house"]
+[ext_resource type="Texture2D" path="res://assets/textures/photos/photo_memory_1_altered.png" id="31_m1a"]
+[ext_resource type="Texture2D" path="res://assets/textures/photos/photo_memory_3_altered.png" id="32_m3a"]
+[ext_resource type="Texture2D" path="res://assets/textures/photos/photo_memory_4_altered.png" id="33_m4a"]
 
 [sub_resource type="StandardMaterial3D" id="Mat_cover"]
 albedo_color = Color(0.16, 0.1, 0.08, 1)
@@ -28,7 +39,7 @@ size = Vector3(0.76, 0.012, 0.29)
 size = Vector3(0.36, 0.008, 0.26)
 
 [sub_resource type="QuadMesh" id="QuadMesh_slot"]
-size = Vector2(0.16, 0.11)
+size = Vector2(0.092, 0.112)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_album"]
 size = Vector3(0.76, 0.08, 0.29)
@@ -36,8 +47,14 @@ size = Vector3(0.76, 0.08, 0.29)
 [node name="PhotoAlbum" type="Node3D"]
 script = ExtResource("1_album")
 prompt_text = "PROMPT_OPEN_ALBUM"
-photo_scenes = Array[PackedScene]([ExtResource("3_childhood"), ExtResource("4_adolescence"), ExtResource("5_recent")])
-retired_photo_scenes = Array[PackedScene]([ExtResource("6_workshop"), ExtResource("7_clock"), ExtResource("8_track")])
+memory_textures = Array[Texture2D]([ExtResource("21_m1"), ExtResource("22_m2"), ExtResource("23_m3"), ExtResource("24_m4")])
+memory_note_keys = Array[String](["ALBUM_NOTE_MEMORY_1", "ALBUM_NOTE_MEMORY_2", "ALBUM_NOTE_MEMORY_3", "ALBUM_NOTE_MEMORY_4"])
+house_texture = ExtResource("29_house")
+altered_memory_textures = Array[Texture2D]([ExtResource("31_m1a"), null, ExtResource("32_m3a"), ExtResource("33_m4a")])
+memory_back_keys = Array[String](["ALBUM_BACK_MEMORY_1", "ALBUM_BACK_MEMORY_2", "ALBUM_BACK_MEMORY_3", "ALBUM_BACK_MEMORY_4"])
+house_back_key = "ALBUM_BACK_HOUSE"
+photo_scenes = Array[PackedScene]([ExtResource("3_evening"), ExtResource("4_sophia"), ExtResource("5_tower")])
+retired_photo_scenes = Array[PackedScene]([ExtResource("9_old1"), ExtResource("10_old2"), ExtResource("11_old3"), ExtResource("6_workshop"), ExtResource("7_clock"), ExtResource("8_track")])
 
 [node name="Cover" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.006, 0)
@@ -55,10 +72,11 @@ mesh = SubResource("BoxMesh_page")
 surface_material_override/0 = SubResource("Mat_page")
 
 [node name="SlotChildhood" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.185, 0.021, -0.02)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.237, 0.021, -0.062)
 script = ExtResource("2_slot")
 slot_id = &"childhood"
-correct_item_id = "photo_childhood"
+correct_item_id = "photo_evening"
+slot_size = Vector2(0.095, 0.115)
 caption_key = "ALBUM_CAPTION_1"
 
 [node name="EmptyMarker" type="Node3D" parent="SlotChildhood"]
@@ -72,7 +90,7 @@ surface_material_override/0 = SubResource("Mat_outline")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.002, 0)
 
 [node name="Caption" type="Label3D" parent="SlotChildhood"]
-position = Vector3(0, 0.001, 0.09)
+position = Vector3(0, 0.001, 0.066)
 rotation = Vector3(-1.5707964, 0, 0)
 pixel_size = 0.0004
 shaded = true
@@ -81,13 +99,14 @@ text = "ALBUM_CAPTION_1"
 font_size = 22
 outline_size = 0
 autowrap_mode = 3
-width = 330.0
+width = 200.0
 
 [node name="SlotAdolescence" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.021, -0.02)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.133, 0.021, 0.062)
 script = ExtResource("2_slot")
 slot_id = &"adolescence"
-correct_item_id = "photo_adolescence"
+correct_item_id = "photo_sophia"
+slot_size = Vector2(0.095, 0.115)
 caption_key = "ALBUM_CAPTION_2"
 
 [node name="EmptyMarker" type="Node3D" parent="SlotAdolescence"]
@@ -101,7 +120,7 @@ surface_material_override/0 = SubResource("Mat_outline")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.002, 0)
 
 [node name="Caption" type="Label3D" parent="SlotAdolescence"]
-position = Vector3(0, 0.001, 0.09)
+position = Vector3(0, 0.001, 0.066)
 rotation = Vector3(-1.5707964, 0, 0)
 pixel_size = 0.0004
 shaded = true
@@ -110,13 +129,14 @@ text = "ALBUM_CAPTION_2"
 font_size = 22
 outline_size = 0
 autowrap_mode = 3
-width = 330.0
+width = 200.0
 
 [node name="SlotRecent" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.27, 0.021, -0.02)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.237, 0.021, 0.062)
 script = ExtResource("2_slot")
 slot_id = &"recent"
-correct_item_id = "photo_recent"
+correct_item_id = "photo_tower"
+slot_size = Vector2(0.095, 0.115)
 caption_key = "ALBUM_CAPTION_3"
 
 [node name="EmptyMarker" type="Node3D" parent="SlotRecent"]
@@ -130,7 +150,7 @@ surface_material_override/0 = SubResource("Mat_outline")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.002, 0)
 
 [node name="Caption" type="Label3D" parent="SlotRecent"]
-position = Vector3(0, 0.001, 0.09)
+position = Vector3(0, 0.001, 0.066)
 rotation = Vector3(-1.5707964, 0, 0)
 pixel_size = 0.0004
 shaded = true
@@ -139,7 +159,7 @@ text = "ALBUM_CAPTION_3"
 font_size = 22
 outline_size = 0
 autowrap_mode = 3
-width = 330.0
+width = 200.0
 
 [node name="InteractArea" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)

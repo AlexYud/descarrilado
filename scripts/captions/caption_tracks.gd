@@ -18,12 +18,21 @@ const INTRO_NARRATION: StringName = &"intro_narration"
 ## The index (in the track) of the first cue said over the blackout; the camera glide and the lights are timed from the end of the cue before it.
 const INTRO_BLACK_CUE_INDEX: int = 18
 
-## The cassette recording in the fig tree clearing (placeholder timing): the conversation up to Juliana's "Good.".
+## The camp's cassette, three times (placeholder timing, by hand, until the voices are recorded; each track is timed from the moment the tape starts, and its last cue is an empty one that keeps the tape running on a moment
+## after the last word). Their silences are part of them: an empty cue (or a gap between cues) is a stretch of tape with nothing said, and nothing is captioned for a laugh.
+##   FIG_TAPE_A    Clearing A, played by hand (`CampTapePlayer`): the two of them looking through photographs, warm; it ends on Sophia's "Tá bom! Mais uma." (about 15 s).
+##   FIG_TAPE_B    the altered clearing, played by hand: the same last line, then what came after it on the tape (about 41 s).
+##   FIG_RECORDING the camp after the tower, played by the album's finale (`FigClearingSequence`): the same words asked for again, and given (about 39 s). Nothing is said after it.
+const FIG_TAPE_A: StringName = &"fig_tape_a"
+const FIG_TAPE_B: StringName = &"fig_tape_b"
 const FIG_RECORDING: StringName = &"fig_recording"
 
-## Sophia's last line in the clearing, said once from an empty seat by the fire, not from the tape
-## (placeholder timing, from the start of its own clip).
-const FIG_EMPTY_SEAT: StringName = &"fig_empty_seat"
+## Sophia's departure, remembered over her photograph of the camp (subtitles only; the lines are said in the camp, a minute after the picture was taken).
+const FIG_DEPARTURE: StringName = &"fig_departure"
+
+## Sophia comes back to the signal tower, off-screen, after Juliana has thrown her camera (subtitles only; `TowerThrowSequence` turns Juliana's head to the balcony door and cuts the picture to black at 2.5 s: a gap in her
+## memory). What follows (the broken camera, the lens ring) is played by the player and its lines are said one by one (`CAPTION_TOWER_RET_03` to `_11`) as the interaction goes.
+const TOWER_RETURN: StringName = &"tower_return"
 
 ## The unfinished house's bedroom: Lucas and Sophia remembered over his unsent postcard, while the room is warm (placeholder
 ## timing, subtitles only; a future clip is timed from its start). Short pauses after "Yes.", "Just this one." and "In a
@@ -81,16 +90,68 @@ const TRACKS: Dictionary = {
 		{"start": 61.3, "end": 62.68, "key": "CAPTION_INTRO_19", "wide": true},
 		{"start": 62.68, "end": 65.8, "key": "CAPTION_INTRO_20", "wide": true},
 	],
-	FIG_RECORDING: [
-		{"start": 3.5, "end": 6.0, "key": "CAPTION_REC_01", "speaker": SPEAKER_SOPHIA_RECORDING},
-		{"start": 6.6, "end": 8.2, "key": "CAPTION_REC_02", "speaker": SPEAKER_JULIANA_RECORDING},
-		{"start": 8.8, "end": 11.2, "key": "CAPTION_REC_03", "speaker": SPEAKER_SOPHIA_RECORDING},
-		{"start": 11.8, "end": 14.4, "key": "CAPTION_REC_04", "speaker": SPEAKER_JULIANA_RECORDING},
-		{"start": 17.0, "end": 20.6, "key": "CAPTION_REC_05", "speaker": SPEAKER_SOPHIA_RECORDING},
-		{"start": 21.2, "end": 22.4, "key": "CAPTION_REC_06", "speaker": SPEAKER_JULIANA_RECORDING},
+	FIG_TAPE_A: [
+		{"start": 0.8, "end": 2.2, "key": "CAPTION_TAPE_A_01", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 2.5, "end": 3.4, "key": "CAPTION_TAPE_A_02", "speaker": SPEAKER_JULIANA_RECORDING},
+		{"start": 3.8, "end": 5.6, "key": "CAPTION_TAPE_A_03", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 6.0, "end": 6.8, "key": "CAPTION_TAPE_A_04", "speaker": SPEAKER_JULIANA_RECORDING},
+		{"start": 7.3, "end": 9.1, "key": "CAPTION_TAPE_A_05", "speaker": SPEAKER_SOPHIA_RECORDING},
+		# Juliana laughs, softly (nothing is captioned).
+		{"start": 9.3, "end": 11.0, "key": ""},
+		{"start": 11.4, "end": 12.4, "key": "CAPTION_TAPE_A_06", "speaker": SPEAKER_JULIANA_RECORDING},
+		{"start": 12.8, "end": 14.2, "key": "CAPTION_TAPE_A_07", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 14.2, "end": 15.4, "key": ""},
 	],
-	FIG_EMPTY_SEAT: [
-		{"start": 0.0, "end": 1.5, "key": "CAPTION_REC_07", "speaker": SPEAKER_SOPHIA},
+	FIG_TAPE_B: [
+		{"start": 0.8, "end": 2.2, "key": "CAPTION_TAPE_B_01", "speaker": SPEAKER_SOPHIA_RECORDING},
+		# The laugh fades; silence.
+		{"start": 2.2, "end": 6.0, "key": ""},
+		{"start": 6.0, "end": 8.6, "key": "CAPTION_TAPE_B_02", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 9.4, "end": 10.8, "key": "CAPTION_TAPE_B_03", "speaker": SPEAKER_JULIANA_RECORDING},
+		{"start": 11.6, "end": 13.0, "key": "CAPTION_TAPE_B_04", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 13.8, "end": 15.0, "key": "CAPTION_TAPE_B_05", "speaker": SPEAKER_JULIANA_RECORDING},
+		{"start": 15.8, "end": 17.4, "key": "CAPTION_TAPE_B_06", "speaker": SPEAKER_SOPHIA_RECORDING},
+		# About four seconds of nothing.
+		{"start": 21.4, "end": 22.6, "key": "CAPTION_TAPE_B_07", "speaker": SPEAKER_JULIANA_RECORDING},
+		{"start": 23.4, "end": 24.6, "key": "CAPTION_TAPE_B_08", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 25.4, "end": 27.6, "key": "CAPTION_TAPE_B_09", "speaker": SPEAKER_JULIANA_RECORDING},
+		# About five seconds of nothing.
+		{"start": 32.6, "end": 34.6, "key": "CAPTION_TAPE_B_10", "speaker": SPEAKER_SOPHIA_RECORDING},
+		# No answer.
+		{"start": 38.1, "end": 39.2, "key": "CAPTION_TAPE_B_11", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 39.2, "end": 41.0, "key": ""},
+	],
+	FIG_RECORDING: [
+		{"start": 2.0, "end": 5.2, "key": "CAPTION_TAPE_C_01", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 6.0, "end": 7.2, "key": "CAPTION_TAPE_C_02", "speaker": SPEAKER_JULIANA_RECORDING},
+		{"start": 8.2, "end": 10.0, "key": "CAPTION_TAPE_C_03", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 10.8, "end": 12.0, "key": "CAPTION_TAPE_C_04", "speaker": SPEAKER_JULIANA_RECORDING},
+		# About five seconds of nothing.
+		{"start": 17.0, "end": 19.6, "key": "CAPTION_TAPE_C_05", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 20.4, "end": 21.6, "key": "CAPTION_TAPE_C_06", "speaker": SPEAKER_JULIANA_RECORDING},
+		{"start": 22.4, "end": 25.0, "key": "CAPTION_TAPE_C_07", "speaker": SPEAKER_SOPHIA_RECORDING},
+		{"start": 25.8, "end": 26.8, "key": "CAPTION_TAPE_C_08", "speaker": SPEAKER_JULIANA_RECORDING},
+		# A long silence, about six seconds.
+		{"start": 32.8, "end": 34.0, "key": "CAPTION_TAPE_C_09", "speaker": SPEAKER_SOPHIA_RECORDING},
+		# A short pause.
+		{"start": 35.0, "end": 37.2, "key": "CAPTION_TAPE_C_10", "speaker": SPEAKER_SOPHIA_RECORDING},
+		# The tape runs on a moment, with nothing on it.
+		{"start": 37.2, "end": 39.0, "key": ""},
+	],
+	TOWER_RETURN: [
+		{"start": 0.0, "end": 1.1, "key": "CAPTION_TOWER_RET_01", "speaker": SPEAKER_SOPHIA},
+		{"start": 1.25, "end": 2.4, "key": "CAPTION_TOWER_RET_02", "speaker": SPEAKER_JULIANA},
+	],
+	FIG_DEPARTURE: [
+		{"start": 0.4, "end": 2.0, "key": "CAPTION_FIG_DEP_01", "speaker": SPEAKER_SOPHIA},
+		{"start": 2.8, "end": 3.9, "key": "CAPTION_FIG_DEP_02", "speaker": SPEAKER_JULIANA},
+		{"start": 4.7, "end": 8.4, "key": "CAPTION_FIG_DEP_03", "speaker": SPEAKER_SOPHIA},
+		{"start": 9.4, "end": 11.8, "key": "CAPTION_FIG_DEP_04", "speaker": SPEAKER_JULIANA},
+		{"start": 12.8, "end": 15.6, "key": "CAPTION_FIG_DEP_05", "speaker": SPEAKER_SOPHIA},
+		{"start": 16.6, "end": 18.2, "key": "CAPTION_FIG_DEP_06", "speaker": SPEAKER_JULIANA},
+		{"start": 19.4, "end": 22.8, "key": "CAPTION_FIG_DEP_07", "speaker": SPEAKER_SOPHIA},
+		# Sophia goes; a moment of quiet before the memory lets go.
+		{"start": 22.8, "end": 24.6, "key": ""},
 	],
 	HOUSE_BEDROOM_MEMORY: [
 		{"start": 0.8, "end": 3.4, "key": "CAPTION_HOUSE_BED_01", "speaker": SPEAKER_SOPHIA},

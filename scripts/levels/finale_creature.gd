@@ -71,6 +71,9 @@ var face_fall: float = 0.0
 var face_crawl: float = 0.0
 ## The hands closing on the player's face (`play_grab`): 0 far apart at the sides of the view, 1 both on the face.
 var grab_amount: float = 0.0
+## How the hands look while they close on the face (`play_grab`): the wagon's are almost black shapes in a dark picture; another scene can make them readable by a lighter skin and a stronger glow.
+var grab_skin: Color = Color(0.16, 0.14, 0.14)
+var grab_glow: float = 0.05
 var grab_mode: bool = false
 
 var _doorway: Node3D = null
@@ -623,7 +626,7 @@ func play_grab(camera_xf: Transform3D, seconds: float = 0.38) -> void:
 	grab_amount = 0.0
 	grab_mode = true
 	# In the dark, out of focus and against the lens a hand is almost black.
-	_skin.albedo_color = Color(0.16, 0.14, 0.14)
+	_skin.albedo_color = grab_skin
 	_skin.emission_energy_multiplier = 0.0
 	_skin.rim_enabled = false
 	var close: Tween = _new_tween()
@@ -671,7 +674,7 @@ func _pose_grab() -> void:
 	# Next to no light on them: black shapes against a dark picture, with only the flashlight's glow on an edge.
 	_glow.visible = true
 	_glow.position = cam.origin - forward * 0.15 + up * 0.15
-	_glow.light_energy = 0.05
+	_glow.light_energy = grab_glow
 
 
 # ============================================================

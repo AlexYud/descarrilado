@@ -12,7 +12,7 @@ const TEST_SAVE_DIRECTORY: String = "res://.godot/codex_fig_clearing_smoke"
 const TEST_SCENE_PATH: String = "res://tests/fig_clearing_test.tscn"
 const CLEARING_SCENE_PATH: String = "res://scenes/levels/fig_clearing.tscn"
 const TIME_SCALE: float = 6.0
-const STORY_PHOTOS: Array[String] = ["photo_adolescence", "photo_childhood", "photo_recent"]
+const STORY_PHOTOS: Array[String] = ["photo_evening", "photo_sophia", "photo_tower"]
 const RETIRED_PHOTOS: Array[String] = ["photo_workshop", "photo_broken_lever", "photo_foggy_platform"]
 
 var test_failed: bool = false
@@ -55,7 +55,7 @@ func _ready() -> void:
 func _run() -> void:
 	_expect(player.is_in_group(&"player"), "the player joins the player group")
 	_expect(clearing.stage == FigClearingSequence.Stage.EXPLORING, "starts exploring")
-	_expect(clearing.recorder.is_turning(), "the cassette turns in silence from the start")
+	_expect(not clearing.recorder.is_turning(), "the recorder's reels are still until a tape is played")
 	_expect(clearing.album.slots.size() == 3, "the album has three slots")
 	var candidates: Array[String] = clearing.album.get_photo_ids()
 	candidates.sort()
@@ -74,20 +74,20 @@ func _run() -> void:
 
 	# The camp's own photograph lies on the memory table beside the album, with its note on the back as a readable spot (no words are
 	# drawn on the model). Rain at the Station is in the open box on the log table; Scraped Knee is at the HQ.
-	var recent: Collectible = clearing.get_node("Props/PhotoRecent") as Collectible
+	var recent: Collectible = clearing.get_node("Props/PhotoEvening") as Collectible
 	var memory_table: Node3D = clearing.get_node("Scenery/CampTable") as Node3D
 	var on_table: Vector3 = memory_table.to_local(recent.global_position)
 	_expect(absf(on_table.x) < 0.72 and absf(on_table.z) < 0.38 and on_table.y > 0.77 and on_table.y < 0.86, "Bus Stop Departure lies on the memory table, not on the ground (%s)" % str(on_table))
 	_expect(recent.global_basis.z.dot(Vector3.UP) > 0.99, "flat, picture up")
-	_check_photo_back(recent, "PHOTO_NOTE_RECENT")
-	for gone: String in ["PhotoWorkshop", "PhotoChildhood", "PhotoBrokenLever", "PhotoFoggyPlatform", "PhotoAdolescence", "FichaSpot"]:
+	_check_photo_back(recent, "PHOTO_NOTE_EVENING")
+	for gone: String in ["PhotoWorkshop", "PhotoChildhood", "PhotoBrokenLever", "PhotoFoggyPlatform", "PhotoAdolescence", "PhotoRecent", "FichaSpot"]:
 		_expect(clearing.get_node_or_null("Props/" + gone) == null, gone + " is not in the camp's props")
 	_expect(_world_items(RETIRED_PHOTOS).is_empty(), "and none of the three photographs that no longer belong to the album can be picked up anywhere, camp or tower")
 
 	# The notes are translated, in both languages, and are the written ones: no hyphens in any of them (the three old photographs keep
 	# their texts: an old save may still carry one).
-	var all_note_keys: Array[String] = ["PHOTO_NOTE_CHILDHOOD", "PHOTO_NOTE_ADOLESCENCE", "PHOTO_NOTE_RECENT", "PHOTO_NOTE_WORKSHOP", "PHOTO_NOTE_BROKEN_LEVER", "PHOTO_NOTE_FOGGY_PLATFORM"]
-	_expect(tr("PHOTO_NOTE_CHILDHOOD") == "July 1988. She fell on the gravel behind the signal tower. She swore something under the floorboards grabbed her ankle. I told her it was just a loose wire. I lied. I saw it too.", "the English note of the scraped knee")
+	var all_note_keys: Array[String] = ["PHOTO_NOTE_EVENING", "PHOTO_NOTE_SOPHIA", "PHOTO_NOTE_TOWER", "PHOTO_NOTE_WORKSHOP", "PHOTO_NOTE_BROKEN_LEVER", "PHOTO_NOTE_FOGGY_PLATFORM"]
+	_expect(tr("PHOTO_NOTE_EVENING").begins_with("You were looking at me"), "the English note of the evening photograph")
 	_expect(tr("PHOTO_NOTE_BROKEN_LEVER") == "1994. Lucas tried to fix the tracks himself after the station closed. He always thought he owned this place.", "the English note of the broken lever")
 	_expect(tr("PHOTO_NOTE_FOGGY_PLATFORM") == "I don't remember taking this. The date stamp says 1988, but I was never at the tracks alone at night back then.", "the English note of the foggy platform")
 	_expect(tr("ITEM_PHOTO_BROKEN_LEVER_NAME").ends_with("The Broken Lever") and tr("ITEM_PHOTO_FOGGY_PLATFORM_NAME").ends_with("The Foggy Platform"), "the two renamed photographs carry their new names")
@@ -125,7 +125,7 @@ func _run() -> void:
 
 	# Reading the back works as in the waiting shed: [E] turns the photo over and shows its note as an overlay.
 	var inspect: PlayerInspectController = player.inspect_controller
-	player._on_inventory_inspect_requested(_find_slot_data("photo_childhood"))
+	player._on_inventory_inspect_requested(_find_slot_data("photo_evening"))
 	await _wait(0.8)
 	_expect(inspect.rotate_hint.visible and inspect.rotate_hint._text_label.text == tr("INSPECT_VERB_ROTATE"), "inspecting the front, there is a [R] Rotate button")
 	_expect(not inspect.read_hint.visible and not inspect.readables.has_obvious_reading(), "and nothing to read yet")
@@ -141,8 +141,8 @@ func _run() -> void:
 	inspect.readables.activate()
 	await _wait(1.6)
 	_expect(inspect.readables.is_reading(), "pressing the key opens the text")
-	_expect(inspect.readables._body.text == tr("PHOTO_NOTE_CHILDHOOD"), "it is the note of the scraped knee, translated (%s)" % inspect.readables._body.text.left(40))
-	_expect(inspect.readables._title.text == tr("ITEM_PHOTO_CHILDHOOD_NAME"), "under the photograph's name")
+	_expect(inspect.readables._body.text == tr("PHOTO_NOTE_EVENING"), "it is the note of the scraped knee, translated (%s)" % inspect.readables._body.text.left(40))
+	_expect(inspect.readables._title.text == tr("ITEM_PHOTO_EVENING_NAME"), "under the photograph's name")
 	_expect(inspect.readables._veil.visible and inspect.readables._veil.modulate.a > 0.9, "over the dark veil")
 	var back_dot: float = inspect.current_visual_copy.get_node("BackNote").global_basis.z.dot(inspect.camera.global_basis.z)
 	_expect(back_dot > 0.97, "the photograph has turned over to show its back squarely (%.2f)" % back_dot)
@@ -156,11 +156,11 @@ func _run() -> void:
 	player.inspect_controller.back_revealed.connect(
 		func(id: String) -> void: back_revealed_ids.append(id)
 	)
-	player._on_inventory_inspect_requested(_find_slot_data("photo_recent"))
+	player._on_inventory_inspect_requested(_find_slot_data("photo_evening"))
 	await _wait(0.6)
 	player.inspect_controller._flip()
 	await _wait(1.6)
-	_expect(back_revealed_ids.has("photo_recent"), "turning the photo over reveals its back")
+	_expect(back_revealed_ids.has("photo_evening"), "turning the photo over reveals its back")
 	player.inspect_controller.close(false)
 	player.inventory_ui_controller.close()
 	await _wait(0.6)
@@ -186,30 +186,30 @@ func _run() -> void:
 
 	# Any photo can go in any space; the album is judged only when every space is full.
 	album.wrong_arrangement.connect(func() -> void: wrong_count += 1)
-	_expect(view.drop_on_slot(0, _from_hand("photo_recent")), "a photograph can go in any space")
-	_expect(view.drop_on_slot(1, _from_hand("photo_childhood")), "and another")
+	_expect(view.drop_on_slot(0, _from_hand("photo_tower")), "a photograph can go in any space")
+	_expect(view.drop_on_slot(1, _from_hand("photo_evening")), "and another")
 	_expect(wrong_count == 0, "no reaction while a space is still empty")
-	_expect(view.drop_on_slot(2, _from_hand("photo_adolescence")), "the last space is filled")
-	_expect(album.arrangement == ["photo_recent", "photo_childhood", "photo_adolescence"], "the photographs are kept as placed")
+	_expect(view.drop_on_slot(2, _from_hand("photo_sophia")), "the last space is filled")
+	_expect(album.arrangement == ["photo_tower", "photo_evening", "photo_sophia"], "the photographs are kept as placed")
 	_expect(wrong_count == 1, "a full album in the wrong order plays the static glitch (%d)" % wrong_count)
 	_expect(not album.locked, "a wrong arrangement does not lock the album")
 	_expect(clearing.stage == FigClearingSequence.Stage.EXPLORING, "a wrong arrangement triggers nothing else")
 
 	# A photo can be taken back and put down again.
-	_expect(view.drop_on_tray({"item_id": "photo_recent", "from_slot": 0}), "a photo can be taken back")
-	_expect(player.has_inventory_item("photo_recent"), "the photo is back in the hands")
+	_expect(view.drop_on_tray({"item_id": "photo_tower", "from_slot": 0}), "a photo can be taken back")
+	_expect(player.has_inventory_item("photo_tower"), "the photo is back in the hands")
 	_expect(album.arrangement[0] == "", "its slot is empty again")
 	_expect(wrong_count == 1, "taking one out is not judged")
-	_expect(view.drop_on_slot(0, _from_hand("photo_recent")), "and it goes back")
+	_expect(view.drop_on_slot(0, _from_hand("photo_tower")), "and it goes back")
 	_expect(wrong_count == 2, "the same full arrangement made again is judged again (%d)" % wrong_count)
 
 	# Photographs move between spaces (two swap), and one from the hands put on a full space gives the one there back.
-	_expect(view.drop_on_slot(1, {"item_id": "photo_recent", "from_slot": 0}), "a placed photograph can be moved to another space")
-	_expect(album.arrangement == ["photo_childhood", "photo_recent", "photo_adolescence"], "the two swap places")
+	_expect(view.drop_on_slot(1, {"item_id": "photo_tower", "from_slot": 0}), "a placed photograph can be moved to another space")
+	_expect(album.arrangement == ["photo_evening", "photo_tower", "photo_sophia"], "the two swap places")
 	_expect(wrong_count == 3 and not album.locked, "[childhood, recent, adolescence] is still wrong (%d)" % wrong_count)
-	_expect(view.drop_on_tray({"item_id": "photo_adolescence", "from_slot": 2}), "the last one is taken back")
-	_expect(view.drop_on_slot(1, _from_hand("photo_adolescence")), "and put where Bus Stop Departure was")
-	_expect(player.has_inventory_item("photo_recent") and album.arrangement == ["photo_childhood", "photo_adolescence", ""], "which goes back to the hands")
+	_expect(view.drop_on_tray({"item_id": "photo_sophia", "from_slot": 2}), "the last one is taken back")
+	_expect(view.drop_on_slot(1, _from_hand("photo_sophia")), "and put where Bus Stop Departure was")
+	_expect(player.has_inventory_item("photo_tower") and album.arrangement == ["photo_evening", "photo_sophia", ""], "which goes back to the hands")
 	var before_last: int = wrong_count
 
 	# The right order: the chronological one. The player stands at Table A, on the fire's side, as someone using the album does.
@@ -217,12 +217,12 @@ func _run() -> void:
 	player.velocity = Vector3.ZERO
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	_expect(view.drop_on_slot(2, _from_hand("photo_recent")), "the last space gets its photograph")
-	_expect(album.arrangement == ["photo_childhood", "photo_adolescence", "photo_recent"], "in chronological order")
+	_expect(view.drop_on_slot(2, _from_hand("photo_tower")), "the last space gets its photograph")
+	_expect(album.arrangement == ["photo_evening", "photo_sophia", "photo_tower"], "in chronological order")
 	_expect(wrong_count == before_last, "the right order is not a wrong arrangement")
 	_expect(album.locked, "the right order locks the album")
 	_expect(clearing.stage >= FigClearingSequence.Stage.FINALE, "the sequence starts by itself")
-	_expect(not view.can_drop_on_slot(0, _from_hand("photo_childhood")), "a locked album refuses changes")
+	_expect(not view.can_drop_on_slot(0, _from_hand("photo_evening")), "a locked album refuses changes")
 
 	# The album took only what was put in it.
 	await get_tree().process_frame
@@ -268,8 +268,8 @@ func _run() -> void:
 	_expect(ficha.get_prompt_text() == "PROMPT_PICK_UP", "the Ficha can be picked up")
 	ficha.interact(player)
 	_expect(player.has_inventory_item("juliana_ficha"), "the Ficha goes in the inventory")
-	_expect(album.arrangement[2] == "photo_recent", "the photograph stays in the album")
-	_expect(not player.has_inventory_item("photo_recent"), "so the Ficha is the only thing taken")
+	_expect(album.arrangement[2] == "photo_tower", "the photograph stays in the album")
+	_expect(not player.has_inventory_item("photo_tower"), "so the Ficha is the only thing taken")
 	_expect(
 		bool(SaveManager.get_state_value(&"collectibles", &"juliana_ficha", false)),
 		"taking it is remembered"
@@ -340,7 +340,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 	var end_dark: int = 0
 	var last_bow: float = 0.0
 	var album_view: AlbumView = clearing.album.view
-	while clearing.stage != FigClearingSequence.Stage.DONE and elapsed < 90.0:
+	while clearing.stage != FigClearingSequence.Stage.DONE and elapsed < 150.0:
 		await get_tree().process_frame
 		elapsed += get_process_delta_time()
 		var key: String = CaptionManager._shown_key
@@ -349,7 +349,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 			if not t.has(key):
 				t[key] = elapsed
 
-		if clearing.stage != FigClearingSequence.Stage.DONE and player.can_manual_save():
+		if clearing.stage != FigClearingSequence.Stage.DONE and clearing.stage != FigClearingSequence.Stage.SHADOW and player.can_manual_save():
 			save_window = true
 
 		var camera_now: Camera3D = get_viewport().get_camera_3d()
@@ -381,7 +381,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 			if not t.has("recording"):
 				t["recording"] = elapsed
 				seen["recorder_shot"] = cinema != null and cinema.global_position.distance_to(clearing.recorder.global_position) < 0.7 and cinema.global_position.y - clearing.recorder.global_position.y > 0.2 and cinema.global_position.y - clearing.recorder.global_position.y < 0.5 and _looks_at(cinema, clearing.recorder.global_position, 30.0)
-			if not paused_checked and key.begins_with("CAPTION_REC_02") and cinema != null:
+			if not paused_checked and key.begins_with("CAPTION_TAPE_C_02") and cinema != null:
 				paused_checked = true
 				var before: Transform3D = cinema.global_transform
 				var keyed: String = CaptionManager._shown_key
@@ -394,16 +394,16 @@ func _watch_the_memory(flashlight: Node) -> void:
 				seen["pause_holds_camera"] = before.origin.is_equal_approx(after.origin)
 				seen["pause_holds_caption"] = keyed == still_keyed
 
-		if not key_pressed and key.begins_with("CAPTION_REC_03"):
+		if not key_pressed and key.begins_with("CAPTION_TAPE_C_03"):
 			key_pressed = true
 			flashlight.call("player_toggle")
 			flashlight.call("player_toggle")
 			seen["key_ignored_in_hold"] = true
-		if key.begins_with("CAPTION_REC_06") and not t.has("REC_06_start"):
-			t["REC_06_start"] = elapsed
+		if key.begins_with("CAPTION_TAPE_C_10") and not t.has("REC_15_start"):
+			t["REC_15_start"] = elapsed
 
 		# After the tape the lamp keeps its level for a moment and then goes out at once (it never goes down by degrees).
-		if t.has("REC_06_start") and not t.has("dark") and clearing._lamp_dips != null and not clearing._lamp_dips.is_valid() and dressing.lantern_level < 0.37:
+		if t.has("REC_15_start") and not t.has("dark") and clearing._lamp_dips != null and not clearing._lamp_dips.is_valid() and dressing.lantern_level < 0.37:
 			if dressing.lantern_level > 0.005:
 				held_samples += 1
 				went_down_slowly = went_down_slowly or (held_last >= 0.0 and dressing.lantern_level < held_last - 0.01)
@@ -417,12 +417,12 @@ func _watch_the_memory(flashlight: Node) -> void:
 			seen["still_on_recorder_shot"] = clearing._cinema != null and get_viewport().get_camera_3d() == clearing._cinema
 			seen["no_black_screen"] = clearing.find_child("SequenceBlack", true, false) == null
 
-		if key.begins_with("CAPTION_REC_07") and not t.has("line"):
-			t["line"] = elapsed
-			seen["line_after_dark"] = dressing.lights_out and not flashlight.visible
-			seen["line_on_recorder_shot"] = clearing._cinema != null and camera_now == clearing._cinema
-
-		if t.has("line") and not key.begins_with("CAPTION_REC_07") and not t.has("turn_start"):
+		# In the dark, after the tape, nothing is said: no caption at all until her light is on.
+		if t.has("dark") and not t.has("torch_on") and not key.is_empty():
+			seen["said_in_dark"] = key
+		if t.has("dark") and not t.has("turn_start") and camera_now == clearing._cinema:
+			seen["dark_on_recorder_shot"] = true
+		if t.has("dark") and not t.has("turn_start") and camera_now == head_camera and clearing._cinema == null:
 			t["turn_start"] = elapsed
 			seen["target_yaw"] = clearing._look_angles(player, player.movement_controller, clearing._reveal_point()).x
 
@@ -442,13 +442,39 @@ func _watch_the_memory(flashlight: Node) -> void:
 			fov_min = minf(fov_min, head_camera.fov)
 			torch_low = minf(torch_low, float(flashlight.get("light_energy")))
 			torch_high = maxf(torch_high, float(flashlight.get("light_energy")))
+		# The player's part: free after the tape (nothing turns her); after two seconds of standing still, the test aims the view (and so the beam) at the shadow, as a player would.
+		if clearing.stage == FigClearingSequence.Stage.SHADOW:
+			if not t.has("shadow"):
+				t["shadow"] = elapsed
+				seen["shadow_yaw0"] = float(player.movement_controller.get("look_yaw"))
+			var free_for: float = elapsed - float(t["shadow"])
+			if free_for > 1.5 and not seen.has("free_checked"):
+				seen["free_checked"] = true
+				seen["free_view"] = not player.view_locked and not player.scripted_flashlight and get_viewport().get_camera_3d() == head_camera
+				seen["no_auto_turn"] = absf(float(player.movement_controller.get("look_yaw")) - float(seen["shadow_yaw0"])) < 0.5
+				seen["figure_waiting"] = figure != null and figure.visible
+				seen["key_works"] = not bool(flashlight.get("toggle_locked")) and bool(flashlight.get("scripted_keeps_key"))
+				seen["save_in_shadow"] = player.can_manual_save()
+				seen["no_line_free"] = CaptionManager._shown_key.is_empty()
+				seen["tape_done_saved"] = bool(SaveManager.get_state_value(&"puzzles", FigClearingSequence.KEY_TAPE_DONE, false)) and not bool(SaveManager.get_state_value(&"puzzles", FigClearingSequence.KEY_RECORDING_DONE, false))
+			if free_for > 2.0:
+				if not t.has("aim_start"):
+					t["aim_start"] = elapsed
+				var aim: Vector2 = clearing._look_angles(player, player.movement_controller, clearing.shadow_point())
+				var yaw_now: float = float(player.movement_controller.get("look_yaw"))
+				player.movement_controller.set("look_yaw", yaw_now + wrapf(aim.x - yaw_now, -180.0, 180.0))
+				player.movement_controller.set("look_pitch", aim.y)
+		if clearing.stage == FigClearingSequence.Stage.REVEAL and not t.has("found"):
+			t["found"] = elapsed
+			seen["target_yaw"] = clearing._look_angles(player, player.movement_controller, clearing._reveal_point()).x
+			seen["saving_blocked_at_find"] = not player.can_manual_save()
 		if clearing._staring and not t.has("figure_gone"):
 			stare_yaws.append(float(player.movement_controller.get("look_yaw")))
 		if clearing._returning_to_normal and float(flashlight.get("light_energy")) < base_energy * 0.03:
 			end_dark += 1
 		if figure != null and figure.visible and not t.has("figure"):
 			t["figure"] = elapsed
-		if figure != null and figure.visible and not t.has("figure_seen_ok") and t.has("figure") and elapsed - float(t["figure"]) > 1.0:
+		if figure != null and figure.visible and not t.has("figure_seen_ok") and t.has("found") and elapsed - float(t["found"]) > 1.0:
 			t["figure_seen_ok"] = elapsed
 			var eye: Vector3 = head_camera.global_position
 			var forward: Vector3 = figure.global_basis.z
@@ -470,7 +496,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 		if t.has("figure") and not t.has("figure_gone") and (figure == null or not figure.visible):
 			t["figure_gone"] = elapsed
 			seen["head_bowed"] = last_bow > 10.0
-			seen["search_length"] = clearing._focus_started_at - clearing._search_started_at
+			seen["yaw_at_gone"] = float(player.movement_controller.get("look_yaw"))
 		if t.has("figure_gone") and ficha != null and is_instance_valid(ficha) and not counted.has("clink"):
 			for child: Node in clearing.get_children():
 				var sound: AudioStreamPlayer3D = child as AudioStreamPlayer3D
@@ -488,7 +514,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 			seen["mark_drawn_while_held"] = reticle != null and (reticle.get("_seen") as Array).has(ficha) and player.view_locked
 
 	_expect(clearing.stage == FigClearingSequence.Stage.DONE, "the sequence plays to its end, with no clip to wait for (%.1f s of game time)" % elapsed)
-	_expect(not save_window, "the game could not be saved at any moment before the token lay on the table")
+	_expect(not save_window, "the game could not be saved during the finale's cinematic parts (from the last photograph to her view, and from the finding to the token)")
 
 	# The cinematic camera.
 	_expect(t.has("cinema_on") and bool(seen.get("cinema_current", false)), "a separate camera takes over after the album closes")
@@ -502,55 +528,42 @@ func _watch_the_memory(flashlight: Node) -> void:
 	# The tape.
 	var lines: Array[String] = []
 	for entry: String in shown:
-		if entry.begins_with("CAPTION_REC_"):
+		if entry.begins_with("CAPTION_TAPE_") or entry.begins_with("CAPTION_REC_"):
 			lines.append(entry)
 	var expected: Array[String] = []
-	for i: int in 6:
-		expected.append("CAPTION_REC_%02d|%s" % [i + 1, CaptionTracks.SPEAKER_SOPHIA_RECORDING if i % 2 == 0 else CaptionTracks.SPEAKER_JULIANA_RECORDING])
-	expected.append("CAPTION_REC_07|" + CaptionTracks.SPEAKER_SOPHIA)
-	_expect(lines == expected, "the tape's six lines, then Sophia's last line once, under her own name (%s)" % str(lines))
+	for cue: Dictionary in CaptionTracks.get_cues(CaptionTracks.FIG_RECORDING):
+		if not str(cue["key"]).is_empty():
+			expected.append("%s|%s" % [cue["key"], cue["speaker"]])
+	_expect(lines == expected and lines.size() == 10, "the tape's ten lines, each once, as the recording's speakers, and nothing said after them (%s)" % str(lines))
 	_expect(lantern_min_before_rec >= 0.99, "the lantern burns steadily until the end of the tape")
 	_expect(lantern_reversals >= 3, "and then it dips irregularly (%d reversals)" % lantern_reversals)
-	_expect(held_samples >= 1 and not went_down_slowly, "after 'Good.' the lamp keeps its level, it does not fade (%d frames)" % held_samples)
+	_expect(held_samples >= 1 and not went_down_slowly, "after the last line the lamp keeps its level, it does not fade (%d frames)" % held_samples)
 	_expect(bool(seen.get("lamp_out", false)) and bool(seen.get("fire_out_with_dark", false)), "and then it is out at once, the fire cold with it")
 	_expect(bool(seen.get("no_black_screen", false)), "with no black screen: the forest is as dark as it is")
 	_expect(bool(seen.get("reels_stopped_at_dark", false)), "the reels and the rain had stopped before it")
-	_expect(t.has("dark") and t.has("REC_06_start") and float(t["dark"]) - float(t["REC_06_start"]) > 1.9 and float(t["dark"]) - float(t["REC_06_start"]) < 3.4, "the lights go out about a second after 'Good.' ends (%.1f s after it began)" % (float(t.get("dark", 0.0)) - float(t.get("REC_06_start", 0.0))))
+	_expect(t.has("dark") and t.has("REC_15_start") and float(t["dark"]) - float(t["REC_15_start"]) > 4.3 and float(t["dark"]) - float(t["REC_15_start"]) < 5.9, "the lights go out about a second after the tape ends (its last line, then a moment of tape with nothing on it (%.1f s after it began)" % (float(t.get("dark", 0.0)) - float(t.get("REC_15_start", 0.0))))
 	_expect(bool(seen.get("flashlight_off_at_dark", false)), "her flashlight is off")
 
 	# Juliana's own camera.
-	_expect(bool(seen.get("line_after_dark", false)) and bool(seen.get("line_on_recorder_shot", false)) and bool(seen.get("still_on_recorder_shot", false)), "the lights go out and the whisper is said over the dark recorder shot: the camera does not cut")
+	_expect(bool(seen.get("still_on_recorder_shot", false)) and bool(seen.get("dark_on_recorder_shot", false)), "the lights go out and the picture stays on the dark recorder shot: the camera does not cut")
+	_expect(not seen.has("said_in_dark"), "and nothing is said in the dark: no line after the tape (%s)" % str(seen.get("said_in_dark", "")))
 	_expect(bool(seen.get("pov_before_torch", false)) and bool(seen.get("pov_listener", false)) and bool(seen.get("pov_look_on_table_a", false)), "then it cuts to her own camera, her look on Table A, before the flashlight is on")
 	_expect(t.has("pov") and t.has("torch_on") and float(t["torch_on"]) - float(t["pov"]) > 0.05 and float(t["torch_on"]) - float(t["pov"]) < 0.6, "the cut comes about 0.2 s before the flashlight (%.2f s measured in frames of a sped up game)" % (float(t.get("torch_on", 0.0)) - float(t.get("pov", 0.0))))
-	_expect(t.has("pov") and t.has("turn_start") and float(t["pov"]) - float(t["turn_start"]) > 0.6, "after a beat of dark on the recorder shot (%.2f s after the whisper)" % (float(t.get("pov", 0.0)) - float(t.get("turn_start", 0.0))))
-	_expect(t.has("line") and t.has("dark") and float(t["line"]) - float(t["dark"]) > 0.1 and float(t["line"]) - float(t["dark"]) < 0.8, "the whisper comes 0.3 s after the lights are out (%.2f s measured in frames of a sped up game)" % (float(t.get("line", 0.0)) - float(t.get("dark", 0.0))))
-	_expect(t.has("turn_start") and t.has("line") and float(t["turn_start"]) - float(t["line"]) > 1.2 and float(t["turn_start"]) - float(t["line"]) < 2.2, "the line is on screen 1.5 s (%.1f s)" % (float(t.get("turn_start", 0.0)) - float(t.get("line", 0.0))))
+	_expect(t.has("pov") and t.has("dark") and float(t["pov"]) - float(t["dark"]) > 2.8 and float(t["pov"]) - float(t["dark"]) < 4.4, "after the silence in the dark on the recorder shot (%.2f s after the lights went out)" % (float(t.get("pov", 0.0)) - float(t.get("dark", 0.0))))
 
 	# The light, Table A, the turn, the figure.
-	_expect(t.has("torch_on") and t.has("turn_start") and float(t["torch_on"]) - float(t["turn_start"]) > 1.2 and float(t["torch_on"]) - float(t["turn_start"]) < 2.2, "1.5 s after the whisper's end the flashlight comes on (%.2f s)" % (float(t.get("torch_on", 0.0)) - float(t.get("turn_start", 0.0))))
-	_expect(t.has("figure") and t.has("torch_on") and float(t["figure"]) - float(t["torch_on"]) > 0.8 and float(t["figure"]) - float(t["torch_on"]) < 2.4, "the shadow comes into view as the beam goes over it, well into the search (%.2f s)" % (float(t.get("figure", 0.0)) - float(t.get("torch_on", 0.0))))
-	_expect(float(seen.get("search_length", 0.0)) > 2.0 and float(seen.get("search_length", 0.0)) < 3.2, "she searches about 2.3 s before she realises (%.2f s of game time)" % float(seen.get("search_length", 0.0)))
-	# She does not stop on it: the search carries her past, then the view snaps back and stops exactly on it, the lens zooming in.
-	if yaws_all.size() >= 6:
-		var first_yaw: float = float((yaws_all[0] as Array)[1])
-		var goal: float = first_yaw + wrapf(float(seen.get("target_yaw", 0.0)) - first_yaw, -180.0, 180.0)
-		var way: float = 1.0 if goal >= first_yaw else -1.0
-		var peak: float = 0.0
-		var peak_at: float = 0.0
-		for sample: Array in yaws_all:
-			var gone: float = (float(sample[1]) - first_yaw) * way
-			if gone > peak:
-				peak = gone
-				peak_at = float(sample[0])
-		var last_yaw: float = float((yaws_all[yaws_all.size() - 1] as Array)[1])
-		var away: float = 0.0
-		for sample: Array in yaws_all:
-			away = minf(away, (float(sample[1]) - first_yaw) * way)
-		_expect(away < -6.0, "she first jerks the other way, away from the voice (%.0f degrees)" % away)
-		_expect(peak > absf(goal - first_yaw) + 8.0, "she looks past the figure before she finds it (%.0f degrees past it)" % (peak - absf(goal - first_yaw)))
-		_expect(absf(last_yaw - goal) < 2.0 and float((yaws_all[yaws_all.size() - 1] as Array)[0]) - peak_at > 0.5, "then the view snaps back and stops on it (%.1f degrees off, %.1f s after the peak)" % [absf(last_yaw - goal), float((yaws_all[yaws_all.size() - 1] as Array)[0]) - peak_at])
-	else:
-		_expect(false, "the search was sampled (%d samples)" % yaws_all.size())
+	_expect(t.has("torch_on") and t.has("turn_start") and float(t["torch_on"]) - float(t["turn_start"]) > 0.05 and float(t["torch_on"]) - float(t["turn_start"]) < 0.6, "her flashlight comes on just after the cut to her own view (%.2f s)" % (float(t.get("torch_on", 0.0)) - float(t.get("turn_start", 0.0))))
+	_expect(t.has("figure") and t.has("torch_on") and absf(float(t["figure"]) - float(t["torch_on"])) < 0.5, "the shadow already sits on its bench when her light comes on (%.2f s)" % (float(t.get("figure", 0.0)) - float(t.get("torch_on", 0.0))))
+	# She is free: nothing turns her to it, nothing is said, no objective; the light is the weak one and its key works; the game can be saved (the tape is saved as over).
+	_expect(bool(seen.get("free_view", false)), "after the tape the player has the view and the controls back (her own camera, not held)")
+	_expect(bool(seen.get("no_auto_turn", false)), "and nothing turns her toward the shadow")
+	_expect(bool(seen.get("figure_waiting", false)), "the shadow waits on its bench")
+	_expect(bool(seen.get("key_works", false)), "the flashlight's key works (on and off), the light still the weak one")
+	_expect(bool(seen.get("save_in_shadow", false)) and bool(seen.get("tape_done_saved", false)), "the game can be saved while she searches (the tape is saved as over, the token not yet)")
+	_expect(bool(seen.get("no_line_free", false)), "no line or instruction is shown")
+	_expect(t.has("found") and t.has("aim_start") and float(t["found"]) - float(t["aim_start"]) >= clearing.discover_hold_seconds - 0.05 and float(t["found"]) - float(t["aim_start"]) < 1.6, "once the beam is on it, she finds it after a moment's recognition (%.2f s)" % (float(t.get("found", 0.0)) - float(t.get("aim_start", 0.0))))
+	_expect(bool(seen.get("saving_blocked_at_find", false)), "from the finding, saving is blocked again")
+	_expect(seen.has("yaw_at_gone") and absf(wrapf(float(seen["yaw_at_gone"]) - float(seen.get("target_yaw", 0.0)), -180.0, 180.0)) < 2.5, "her view went to it and stays on it while she stares (%.1f degrees off)" % absf(wrapf(float(seen.get("yaw_at_gone", 0.0)) - float(seen.get("target_yaw", 0.0)), -180.0, 180.0)))
 	_expect(fov_min < 58.0, "the lens punches in on it (down to %.0f degrees)" % fov_min)
 	var shake_low: float = 1.0e9
 	var shake_high: float = -1.0e9
@@ -566,10 +579,10 @@ func _watch_the_memory(flashlight: Node) -> void:
 	_expect(torch_high > torch_low * 3.0 and torch_high < base_energy * 0.4, "and it flickers (%.2f to %.2f of its usual %.2f)" % [torch_low, torch_high, base_energy])
 	_expect(clearing._light_when_shadow_left >= 0.0 and clearing._light_when_shadow_left < 0.01, "the shadow is gone when the flashlight flickers out")
 	_expect(end_dark >= 1, "at the end the light flickers (%d dark frames) on its way back to normal strength" % end_dark)
-	_expect(bool(seen.get("head_bowed", false)), "the shadow has lowered its head as her beam passed over it")
+	_expect(bool(seen.get("head_bowed", false)), "the shadow has lowered its head as she stared at it")
 	_expect(bool(seen.get("token_in_hand", false)) and bool(seen.get("token_cannot_be_taken", false)), "the token is in its hand above the tabletop and cannot be taken yet")
 	_expect(bool(seen.get("held_tabletop_visible", false)), "the hand actually holds the token (hold error under 12 cm)")
-	_expect(t.has("figure_gone") and t.has("figure") and float(t["figure_gone"]) - float(t["figure"]) > 2.3 and float(t["figure_gone"]) - float(t["figure"]) < 3.9, "it is in view as the beam sweeps over it and then for her two seconds of staring (%.1f s in all)" % (float(t.get("figure_gone", 0.0)) - float(t.get("figure", 0.0))))
+	_expect(t.has("figure_gone") and t.has("found") and float(t["figure_gone"]) - float(t["found"]) > 1.4 and float(t["figure_gone"]) - float(t["found"]) < 2.6, "from the finding: the turn to it and her short fixed stare, about 1.8 s (%.1f s)" % (float(t.get("figure_gone", 0.0)) - float(t.get("found", 0.0))))
 
 	# The token.
 	_expect(clinks == 1, "the token lands with exactly one clink (%d)" % clinks)
@@ -577,7 +590,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 	_expect(bool(seen.get("landed_flat", false)), "and lands flat, face up, at the landing anchor")
 	_expect(bool(seen.get("mark_reaches_player", false)), "its mark is visible from where she stands while she is held")
 	_expect(bool(seen.get("mark_drawn_while_held", false)), "and the reticle really draws it while the view is held")
-	_expect(t.has("landed") and elapsed - float(t["landed"]) > 2.0, "it lies there for at least two seconds before the handoff (%.1f s)" % (elapsed - float(t.get("landed", 0.0))))
+	_expect(t.has("landed") and elapsed - float(t["landed"]) > 0.5 and elapsed - float(t["landed"]) < 1.7, "it lies there only a moment (the rest, then the light's flicker back) before the handoff (%.1f s)" % (elapsed - float(t.get("landed", 0.0))))
 
 	# The handoff.
 	_expect(get_viewport().get_camera_3d() == head_camera and not player.view_locked and not player.scripted_flashlight and not bool(flashlight.get("toggle_locked")), "the player has the view, the flashlight and its key again")
@@ -654,8 +667,9 @@ func _check_loaded_again(with_ficha: bool) -> void:
 ## at the album, then plays once, without taking the photographs again, and ends with exactly one token on Table B and the scene saved as over.
 func _check_resumed_sequence() -> void:
 	SaveManager.set_state_value(&"puzzles", &"fig_clearing_recording_done", false)
+	SaveManager.set_state_value(&"puzzles", FigClearingSequence.KEY_TAPE_DONE, false)
 	var home: Vector3 = player.global_position
-	var had_recent: bool = player.has_inventory_item("photo_recent")
+	var had_recent: bool = player.has_inventory_item("photo_tower")
 	var again: FigClearingSequence = (load(CLEARING_SCENE_PATH) as PackedScene).instantiate() as FigClearingSequence
 	again.position = Vector3(0.0, 0.0, 120.0)
 	level.add_child(again)
@@ -682,14 +696,14 @@ func _check_resumed_sequence() -> void:
 	await _wait_seconds(1.0)
 	_expect(not again._running and not player.view_locked, "and while a panel is open")
 	player.modal_ui_open = false
-	await _until(func() -> bool: return again.stage == FigClearingSequence.Stage.DONE, 90.0)
+	await _play_to_the_end(again, 150.0)
 	var fichas: int = 0
 	for node: Node in again.find_children("*", "Collectible", true, false):
 		var item: Collectible = node as Collectible
 		if item.item_id == "juliana_ficha" and not item.is_queued_for_deletion():
 			fichas += 1
 	_expect(fichas == 1 and not again.fire.is_lit and again.dressing.lights_out, "then it plays: exactly one token, the fire and the camp's lights out")
-	_expect(again.album.arrangement == ["photo_childhood", "photo_adolescence", "photo_recent"] and player.has_inventory_item("photo_recent") == had_recent, "the photographs were not consumed again")
+	_expect(again.album.arrangement == ["photo_evening", "photo_sophia", "photo_tower"] and player.has_inventory_item("photo_tower") == had_recent, "the photographs were not consumed again")
 	_expect(bool(SaveManager.get_state_value(&"puzzles", &"fig_clearing_recording_done", false)) and not player.view_locked and player.can_manual_save(), "the scene is saved as over and the player is free")
 	again.queue_free()
 	floor_body.queue_free()
@@ -719,9 +733,8 @@ func _check_photo_back(photo: Collectible, note_key: String) -> void:
 	_expect(visual.find_child("BackLabel", true, false) == null, "and no text is drawn on the model's back")
 
 
-## The camp and the HQ, with nothing between the player and the album: the thermos says where the childhood photo
-## is, the J & S box stands open with Rain at the Station in it (no code, no key), and the tower's door opens like any door, with no note
-## about a key pinned to it.
+## The camp and the HQ: the thermos says where the childhood photo is, the J & S box is shut (0412) with the tower's key in it and Sophia's
+## photograph beside it, and the tower's door is locked for that key, with no note about it pinned to it.
 func _check_the_camp_and_the_hq() -> void:
 	var dressing: FigClearingProps = clearing.get_node("CampDressing") as FigClearingProps
 	_expect(dressing != null, "the camp has its dressing")
@@ -778,56 +791,49 @@ func _check_the_camp_and_the_hq() -> void:
 	var thermos_spot: ReadableSpot = thermos.get_visual_node().find_child("NoteSpot", true, false) as ReadableSpot
 	_expect(thermos_spot != null and thermos_spot.text_key == "READABLE_THERMOS" and thermos_spot.obvious, "the thermos has its note as a readable spot, offered from the start")
 	_expect(thermos.get_visual_node().find_child("Pin", true, false) != null, "pinned round its middle")
-	_expect(tr("READABLE_THERMOS") == "Juli, the photo of us as kids is still on the desk at HQ. Don't drink all the coffee at once. — Sophia", "the thermos note in English (%s)" % tr("READABLE_THERMOS").left(30))
+	_expect(tr("READABLE_THERMOS") == "Juli, there is coffee left. Don't drink it all at once. — Sophia", "the thermos note in English (%s)" % tr("READABLE_THERMOS").left(30))
 	_expect(not tr("READABLE_THERMOS").contains("-"), "with no hyphen")
 	for stale: String in ["key", "lockbox", "password", "radio", "board", "code"]:
 		_expect(not tr("READABLE_THERMOS").to_lower().contains(stale), "and no '%s' in it" % stale)
 	for piece: Node3D in [thermos, lockbox]:
 		_expect(piece.find_children("*", "PhysicsBody3D", true, false).is_empty() and piece.find_children("*", "CSGShape3D", true, false).is_empty(), piece.name + " is nothing solid: it cannot block the player or a ray")
 	GameSettings.set_text_locale("pt_BR", false)
-	_expect(tr("READABLE_THERMOS") == "Juli, a foto de quando a gente era pequena ficou na mesa do QG. Não bebe o café todo de uma vez. — Sophia", "the thermos note is Sophia's Portuguese, word for word")
+	_expect(tr("READABLE_THERMOS") == "Juli, ainda tem café. Não bebe tudo de uma vez. — Sophia", "the thermos note is Sophia's Portuguese, word for word")
 	_expect(not tr("READABLE_THERMOS").contains("-"), "with no hyphen in Portuguese either")
 	_expect(tr("ITEM_THERMOS_NAME") != "ITEM_THERMOS_NAME", "and the thermos's name too")
 	GameSettings.set_text_locale("en", false)
 
-	# The J & S box stands open from the start: no code to find, nothing to work, and in it only Rain at the Station.
-	_expect(lockbox.starts_open and lockbox.is_unlocked, "the J & S box stands open from the start")
-	_expect(not lockbox.can_interact(player), "it offers nothing to do: no dial to work")
+	# The J & S box is shut (0412, the train ticket in Sophia's photograph); the tower's key is in it, out of reach until it opens. Sophia's photograph lies beside it.
+	_expect(not lockbox.starts_open and not lockbox.is_unlocked and str(lockbox.code) == "[0, 4, 1, 2]", "the J & S box is shut, its combination 0412")
+	_expect(lockbox.can_interact(player), "its dial can be worked")
 	var lid: Node3D = lockbox.get_node("Model/LidPivot")
-	_expect(lid.rotation_degrees.x < -100.0 and lockbox.get_node("Model/Latch").rotation_degrees.x > 60.0, "its lid is up and its latch out (%.0f degrees)" % lid.rotation_degrees.x)
-	await get_tree().process_frame
-	var area_disabled: bool = true
-	for shape: Node in lockbox.get_node("InteractArea").get_children():
-		area_disabled = area_disabled and (shape as CollisionShape3D).disabled
-	_expect(area_disabled, "and its area does not catch the interaction ray over what is inside")
+	_expect(absf(lid.rotation_degrees.x) < 1.0, "its lid is down (%.0f degrees)" % lid.rotation_degrees.x)
 	var initials: Array[Node] = lockbox.find_children("Mark*", "Label3D", true, false)
 	_expect(initials.size() == 6, "'J & S' is painted on the front and on the lid, a mark at a time (%d marks)" % initials.size())
 	var wheels: Node = lockbox.get_node("Model/Wheels")
-	_expect(wheels.get_child_count() == 4, "the dial's four wheels are still on it, as dressing")
-	var photo: Collectible = lockbox.find_child("Photo", true, false) as Collectible
-	_expect(photo != null and photo.is_inside_tree() and photo.item_id == "photo_adolescence" and photo.can_interact(player), "the photograph 'Rain at the Station' lies in it, in the scene and in reach")
+	_expect(wheels.get_child_count() == 4, "the dial has its four wheels")
+	_expect(lockbox.find_child("Key", true, false) == null and lockbox.find_child("Photo", true, false) == null, "what is in it is out of reach while it is shut")
+	_expect(_world_items(["brass_signal_key"]).is_empty(), "and no key lies anywhere else")
+	var photo: Collectible = dressing.sophia_photo as Collectible
+	_expect(photo != null and photo.is_inside_tree() and photo.item_id == "photo_sophia" and photo.can_interact(player) and photo.get_parent() == table, "Sophia's photograph lies on Table B beside the box, in reach")
 	if photo != null:
-		_check_photo_back(photo, "PHOTO_NOTE_ADOLESCENCE")
-		_expect(photo.global_position.y > lockbox.global_position.y + 0.07 and photo.global_basis.z.dot(Vector3.UP) > 0.95, "on the padding, up near the rim, lying flat")
-	_expect(lockbox.find_child("Key", true, false) == null and _world_items(["brass_signal_key"]).is_empty(), "and there is no key, in it or anywhere")
+		_check_photo_back(photo, "PHOTO_NOTE_SOPHIA")
+		_expect(photo.global_basis.z.dot(Vector3.UP) > 0.95 and photo.global_position.y > table.global_position.y + FigClearingProps.TABLE_TOP_Y, "lying flat, face up, on the tabletop")
 
 	# An interaction ray, run from where the player would stand, reaches each one: nothing solid hides them.
-	var front: Vector3 = lockbox.global_basis.z.normalized()
-	var eye: Vector3 = lockbox.global_position + front * 0.9
-	eye.y = 1.5
 	var thermos_eye: Vector3 = thermos.global_position + table.global_basis.z.normalized() * 0.9
 	thermos_eye.y = 1.5
 	await _ray_finds(thermos, thermos_eye, thermos.global_position, "the thermos")
 	if photo != null:
-		await _ray_finds(photo, eye, photo.global_position, "the photograph in the open box")
+		var photo_eye: Vector3 = photo.global_position - table.global_basis.z.normalized() * 0.8
+		photo_eye.y = photo.global_position.y + 0.7
+		await _ray_finds(photo, photo_eye, photo.global_position, "Sophia's photograph on Table B")
 	var memory_table: Node3D = clearing.get_node("Scenery/CampTable") as Node3D
 	var album_eye: Vector3 = clearing.album.global_position + memory_table.global_basis.z.normalized() * 0.9
 	album_eye.y = 1.4
 	await _ray_finds(clearing.album, album_eye, clearing.album.to_global(Vector3(-0.2, 0.012, 0.1)), "the album on the memory table")
-	var recent: Collectible = clearing.get_node("Props/PhotoRecent") as Collectible
+	var recent: Collectible = clearing.get_node("Props/PhotoEvening") as Collectible
 	await _ray_finds(recent, album_eye, recent.global_position, "Bus Stop Departure beside the album")
-	if photo != null:
-		await _check_standing_at_the_lockbox(table, photo)
 
 	# Looking at the thermos opens the inspect view, which offers its note to read straight away.
 	thermos.interact(player)
@@ -838,18 +844,21 @@ func _check_the_camp_and_the_hq() -> void:
 	player.inventory_ui_controller.close()
 	await _wait(0.6)
 
-	# Trying the open box does nothing: no combination close-up.
+	# Working the box opens its combination close-up.
 	lockbox.interact(player)
-	_expect(not lockbox.view.is_open() and not player.modal_ui_open, "trying the open box opens no combination close-up")
+	await _wait(0.4)
+	_expect(lockbox.view.is_open(), "using the box opens its combination close-up")
+	lockbox.view.close()
+	await _until(func() -> bool: return not lockbox.view.is_open() and not lockbox.view.is_flying() and not player.modal_ui_open, 10.0)
 
-	# The tower's door: not locked, no key asked for, nothing pinned to it about one.
+	# The tower's door: locked, for the brass key (which only unlocks it), nothing pinned to it.
 	var door: DoorController = tower.lower_door
-	_expect(not door.starts_locked and not door.is_locked and door.required_key_id.is_empty(), "the tower's door is not locked, and asks for no key")
+	_expect(door.starts_locked and door.is_locked and door.required_key_id == "brass_signal_key" and door.unlock_only, "the tower's door is locked, for the brass key")
 	_expect(door.locked_line.is_empty(), "and it has no line about a missing key")
 	_expect(door.get_node_or_null("Hinge/DoorRoot/DoorNote") == null and tower.find_child("DoorNote", true, false) == null, "no note about the key is pinned to it")
 	DoorController.approach_enabled = false
 	door.animate_player_interaction = false
-	_expect(door.get_prompt_text_for_player(player) == "PROMPT_OPEN", "it offers [E] Open")
+	_expect(door.get_prompt_text_for_player(player) == "PROMPT_LOCKED", "without the key it offers [E] Locked")
 	await get_tree().process_frame
 
 
@@ -898,7 +907,7 @@ func _check_the_camp_layout(dressing: FigClearingProps) -> void:
 	var trunk_gap: float = (table_at - tree_at).length()
 	_expect(trunk_gap > 2.3, "the memory table stands clear of the fig tree (%.1f m from its middle)" % trunk_gap)
 	_expect(table.global_basis.z.dot(Vector3(0.0, 0.0, 1.0)) > 0.9, "with its front toward the trail")
-	var photograph: Node3D = clearing.get_node("Props/PhotoRecent") as Node3D
+	var photograph: Node3D = clearing.get_node("Props/PhotoEvening") as Node3D
 	var on_table: Array[Node3D] = [clearing.recorder, clearing.album, photograph, scenery.get_node("EnamelCup") as Node3D]
 	var all_on: bool = true
 	for item: Node3D in on_table:
@@ -1242,13 +1251,30 @@ func _open_the_lockbox(lockbox: JSLockbox, eye: Vector3) -> void:
 	# The right code: 1 4 0 8.
 	view.turn(1, 4)
 	_expect(lockbox.digits == [1, 4, 0, 9] and not lockbox.is_unlocked, "1 4 0 9 is not it")
+	var accepted_at: Array[int] = [-1]
+	lockbox.code_accepted.connect(func() -> void: accepted_at[0] = Time.get_ticks_msec())
+	# (The box opens at once now, so the signal is watched from before the last digit.)
+	var opened: Array[bool] = [false]
+	lockbox.unlocked.connect(func() -> void: opened[0] = true)
 	view.turn(3, -1)
 	_expect(lockbox.digits == [1, 4, 0, 8], "1 4 0 8")
+	# The right code: the latch lets go AT ONCE (its CLACK-CLICK, the latch swinging out, the lid starting up), while the view stays on the dial for a second so that the opening is seen, and only then goes back.
+	var latch_now: AudioStream = lockbox._sound.stream
+	_expect(accepted_at[0] >= 0 and lockbox.is_unlocked and view.is_open() and player.modal_ui_open and lockbox.get_node_or_null("LockboxViewCamera") != null, "the last digit is accepted and the view stays on the dial (the camera has not started back)")
+	_expect(latch_now != null and latch_now.get_length() > 0.5, "the latch's CLACK-CLICK sounds at once (%.2f s of sound), not the last wheel's tick" % (latch_now.get_length() if latch_now != null else 0.0))
+	await _until(func() -> bool: return lockbox.get_node("Model/Latch").rotation_degrees.x > 20.0, 2.0)
+	var latch_after: float = (Time.get_ticks_msec() - accepted_at[0]) / 1000.0 * TIME_SCALE
+	_expect(lockbox.get_node("Model/Latch").rotation_degrees.x > 20.0 and latch_after < 1.0 and view.is_open() and lockbox.get_node_or_null("LockboxViewCamera") != null, "the latch is already swinging out %.2f s after the last digit, the view still on the dial" % latch_after)
+	await _until(func() -> bool: return not view.is_open(), 3.0)
+	var held_for: float = (Time.get_ticks_msec() - accepted_at[0]) / 1000.0 * TIME_SCALE
+	_expect(held_for > 0.9 and held_for < 1.8, "the view held on the dial about a second before it went back (%.2f s)" % held_for)
+	await _until(func() -> bool: return not view.is_flying() and not player.modal_ui_open, 3.0)
+	var back_after: float = (Time.get_ticks_msec() - accepted_at[0]) / 1000.0 * TIME_SCALE
+	_expect(not player.modal_ui_open and lockbox.get_viewport().get_camera_3d() == player.get_node("Head/Camera3D") and back_after > 1.2 and back_after < 3.5, "and the player sees through their own eyes again %.2f s after the last digit" % back_after)
+	_expect(Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless", "the mouse is captured again")
 	_expect(lockbox.is_unlocked, "the wheels are held from the moment the code is right")
 	view.turn(0, 1)
 	_expect(lockbox.digits == [1, 4, 0, 8], "so a last nudge cannot undo it")
-	var opened: Array[bool] = [false]
-	lockbox.unlocked.connect(func() -> void: opened[0] = true)
 	await _until(func() -> bool: return opened[0] and lockbox.find_child("Key", true, false) != null, 6.0)
 	_expect(bool(SaveManager.get_state_value(&"puzzles", lockbox._key("open"), false)), "the opening is remembered")
 	var latch_stream: AudioStream = lockbox._sound.stream
@@ -1299,39 +1325,44 @@ func _ray_finds(item: Node, eye: Vector3, aim: Vector3, what: String) -> void:
 	)
 
 
-## Rain at the Station out of the camp's open box.
+## Sophia's photograph off Table B.
 func _take_from_the_box() -> void:
-	var lockbox: JSLockbox = (clearing.get_node("CampDressing") as FigClearingProps).lockbox
-	var rain: Collectible = lockbox.find_child("Photo", true, false) as Collectible
-	rain.interact(player)
-	_expect(player.inspect_controller.is_open(), "Rain at the Station opens the inspect view")
+	var photo: Collectible = (clearing.get_node("CampDressing") as FigClearingProps).sophia_photo as Collectible
+	photo.interact(player)
+	_expect(player.inspect_controller.is_open(), "Sophia's photograph opens the inspect view")
 	await _wait(0.5)
 	player.inspect_controller.close(false)
 	player.inventory_ui_controller.close()
 	await _wait(0.6)
 
 
-## The tower's door opens with no key; Scraped Knee is taken from the HQ desk. It is the only photograph in the tower.
+## The J & S box opened with 0412, the tower's key taken from it, and the tower's door unlocked with it (it stays shut: the key only unlocks it). The tower holds no photograph.
 func _take_from_tower() -> void:
+	var lockbox: JSLockbox = (clearing.get_node("CampDressing") as FigClearingProps).lockbox
+	for step: Array in [[1, 4], [2, 1], [3, 2]]:
+		for i: int in int(step[1]):
+			lockbox.turn_wheel(int(step[0]), 1)
+	await _wait(1.2)
+	var key: Collectible = lockbox.find_child("Key", true, false) as Collectible
+	_expect(lockbox.is_unlocked and key != null and key.can_interact(player), "0412 opens the J & S box; the tower's key lies in it")
+	if key != null:
+		key.interact(player)
+		await _wait(0.5)
+		player.inspect_controller.close(false)
+		player.inventory_ui_controller.close()
+		await _wait(0.6)
 	var door: DoorController = tower.lower_door
 	door.interact(player)
-	_expect(not door.is_locked and door.is_open, "the tower's door opens, with no key")
+	_expect(not door.is_locked and not door.is_open and not player.has_inventory_item("brass_signal_key"), "the key unlocks the tower's door and stays in the lock; the door stays shut")
 
-	var photos: Dictionary = tower.props.photos
-	var ids: Array = photos.keys()
-	_expect(ids == ["photo_childhood"], "the Scraped Knee is the tower's only photograph (%s)" % str(ids))
+	# The tower holds no photograph now: the HQ has none to take (the third one of the album is given by the tower's own memory, later), so it is given here as it will be.
+	_expect(tower.props.photos.is_empty(), "no photograph lies in the tower")
 	var in_tower: int = 0
 	for node: Node in tower.find_children("*", "Collectible", true, false):
 		in_tower += 1 if str((node as Collectible).item_id).begins_with("photo_") else 0
-	_expect(in_tower == 1, "and no other photograph lies anywhere in the tower (%d)" % in_tower)
-	var photo: Collectible = photos["photo_childhood"] as Collectible
-	_check_photo_back(photo, "PHOTO_NOTE_CHILDHOOD")
-	_expect(photo.can_interact(player), "it can be picked up where it lies")
-	photo.interact(player)
-	await _wait(0.5)
-	player.inspect_controller.close(false)
-	player.inventory_ui_controller.close()
-	await _wait(0.6)
+	_expect(in_tower == 0, "and no other photograph lies anywhere in the tower (%d)" % in_tower)
+	_expect(clearing.album.give_back(player, "photo_tower"), "the photograph of the window is put into the hands")
+	await _wait(0.3)
 
 
 ## The Collectibles anywhere in the game with one of these item ids (not on their way out).
@@ -1385,3 +1416,16 @@ func _expect(condition: bool, message: String) -> void:
 	test_failed = true
 	push_error("FAIL - " + message)
 	print("FAIL - ", message)
+
+
+## Waits for `sequence` to end (game seconds, at most `limit`), finding the shadow as a player would whenever it waits to be found (the view, and so the beam, on its shoulders).
+func _play_to_the_end(sequence: FigClearingSequence, limit: float) -> void:
+	var waited: float = 0.0
+	while sequence.stage != FigClearingSequence.Stage.DONE and waited < limit:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+		if sequence.stage == FigClearingSequence.Stage.SHADOW and sequence.shadow_point() != Vector3.INF:
+			var aim: Vector2 = sequence._look_angles(player, player.movement_controller, sequence.shadow_point())
+			var yaw_now: float = float(player.movement_controller.get("look_yaw"))
+			player.movement_controller.set("look_yaw", yaw_now + wrapf(aim.x - yaw_now, -180.0, 180.0))
+			player.movement_controller.set("look_pitch", aim.y)

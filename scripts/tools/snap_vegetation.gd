@@ -15,6 +15,8 @@ const FLOAT_TOLERANCE: float = 0.05
 
 func _ready() -> void:
 	var apply: bool = OS.get_cmdline_user_args().has("--apply")
+	# The level's camp sites paint their floors in the running game: that paint is not the terrain's and must not be saved with it.
+	ClearingSites.paint_terrain = false
 	var scene: Node = (load(DREAM_INTRO_PATH) as PackedScene).instantiate()
 	add_child(scene)
 	await get_tree().create_timer(2.0).timeout

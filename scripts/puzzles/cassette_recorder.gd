@@ -40,10 +40,11 @@ func start_turning() -> void:
 	_speed_scale = 1.0
 
 
-## Stops the reels at once, with a mechanical clunk.
-func stop_turning() -> void:
+## Stops the reels at once, with a mechanical clunk (`clunk` false: silently, when something else takes over the recorder).
+func stop_turning(clunk: bool = true) -> void:
 	_turning = false
-	_play_effect(clunk_stream, PlaceholderAudio.make_clunk())
+	if clunk:
+		_play_effect(clunk_stream, PlaceholderAudio.make_clunk())
 
 
 func play_click() -> void:

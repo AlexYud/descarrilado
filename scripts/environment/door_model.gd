@@ -110,6 +110,7 @@ static func _mirror(source: ArrayMesh) -> ArrayMesh:
 		if arrays[Mesh.ARRAY_TANGENT] != null:
 			# (x, y, z, w) per vertex: the reflected tangent, and the handedness turned over.
 			var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT]
+			@warning_ignore("integer_division")
 			for i: int in tangents.size() / 4:
 				tangents[i * 4 + 2] = -tangents[i * 4 + 2]
 				tangents[i * 4 + 3] = -tangents[i * 4 + 3]
@@ -118,6 +119,7 @@ static func _mirror(source: ArrayMesh) -> ArrayMesh:
 
 		if arrays[Mesh.ARRAY_INDEX] != null:
 			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			@warning_ignore("integer_division")
 			for i: int in indices.size() / 3:
 				var second: int = indices[i * 3 + 1]
 				indices[i * 3 + 1] = indices[i * 3 + 2]

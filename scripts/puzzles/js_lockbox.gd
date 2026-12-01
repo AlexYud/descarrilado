@@ -25,6 +25,9 @@ class_name JSLockbox
 
 signal digit_changed(index: int, value: int)
 signal unlocked
+## The combination is right (the moment the last wheel reaches it): the latch lets go and the lid starts to open at once, and the close-up stays on for a second so that the box is seen
+## opening (`JSLockboxView.ACCEPT_HOLD_SECONDS`) before it goes back to the player's eyes.
+signal code_accepted
 ## The close-up opened or closed.
 @warning_ignore("unused_signal")
 signal opened
@@ -45,11 +48,13 @@ const DIM_FROM_DEGREES: float = 40.0
 @export var persistent_id: StringName = &"js_lockbox"
 @export var key_scene: PackedScene
 @export var photo_scene: PackedScene
+## Anything else the box holds (an inspectable thing, not taken: the altered camp's broken camera), lying on the padding at `content_at` (the box's frame, the padding's top at y = `FigClearingProps.LOCKBOX_PADDING_TOP`), turned `content_yaw` degrees.
+@export var content_scene: PackedScene
+@export var content_at: Vector3 = Vector3.ZERO
+@export var content_yaw: float = 0.0
 ## The box is open from the start (see the top of the file).
 @export var starts_open: bool = false
 @export var wheel_turn_seconds: float = 0.14
-## The wheels settle this long before the latch lets go, so the last tick is heard first.
-@export var unlock_delay_seconds: float = 0.5
 @export var latch_swing_seconds: float = 0.14
 @export var lid_open_degrees: float = 112.0
 @export var lid_open_seconds: float = 0.95
@@ -163,11 +168,14 @@ func turn_wheel(index: int, step: int) -> void:
 	_wheel_steps[index] += step
 	_spin_wheel(index)
 	_save_digits()
-	_play(PlaceholderAudio.make_dial_tick(), -3.0, randf_range(0.94, 1.06))
-	digit_changed.emit(index, digits[index])
+	var accepted: bool = _matches_code()
+	# The last wheel's tick is the latch's own click (see `_release`): one sound for that moment, not two over each other.
+	if not accepted:
+		_play(PlaceholderAudio.make_dial_tick(), -3.0, randf_range(0.94, 1.06))
 
-	if _matches_code():
-		_unlock_after_delay()
+	digit_changed.emit(index, digits[index])
+	if accepted:
+		_unlock()
 
 
 func _matches_code() -> bool:
@@ -178,10 +186,11 @@ func _matches_code() -> bool:
 	return true
 
 
-func _unlock_after_delay() -> void:
-	# Locks the wheels at once so that a last nudge cannot undo the combination.
+func _unlock() -> void:
+	# Locks the wheels at once so that a last nudge cannot undo the combination, and lets the latch go at once: the view's hold on the dial
+	# (see `code_accepted`) never delays the opening.
 	is_unlocked = true
-	await get_tree().create_timer(unlock_delay_seconds).timeout
+	code_accepted.emit()
 	_release()
 
 
@@ -194,7 +203,8 @@ func _release() -> void:
 	if _latch != null:
 		create_tween().tween_property(_latch, "rotation_degrees:x", 78.0, latch_swing_seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-	await get_tree().create_timer(0.2).timeout
+	# The lid follows the latch within a few hundredths of a second (the latch is out by then), so the opening starts as the click is heard.
+	await get_tree().create_timer(0.08).timeout
 	if _contents != null and _contents.get_parent() == null:
 		add_child(_contents)
 
@@ -230,11 +240,17 @@ func _make_contents() -> void:
 		)
 		_contents.add_child(photo)
 
+	if content_scene != null:
+		var thing: Node3D = content_scene.instantiate() as Node3D
+		thing.name = "Content"
+		thing.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(content_yaw)), content_at)
+		_contents.add_child(thing)
+
 	if key_scene != null:
 		var key: Node3D = key_scene.instantiate() as Node3D
 		key.name = "Key"
 		key.transform = Transform3D(
-			Basis(Vector3.UP, PI * 0.5 + deg_to_rad(18.0)) * Basis(Vector3.RIGHT, -PI * 0.5), FigClearingProps.LOCKBOX_KEY_AT
+			Basis(Vector3.UP, PI * 0.5 + deg_to_rad(18.0)) * Basis(Vector3.RIGHT, -PI * 0.5), (FigClearingProps.LOCKBOX_KEY_AT if photo_scene != null else FigClearingProps.LOCKBOX_KEY_ALONE_AT)
 		)
 		_contents.add_child(key)
 

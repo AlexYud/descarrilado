@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/puzzles/js_lockbox.gd" id="1_lockbox"]
 [ext_resource type="Script" path="res://scripts/environment/procedural_prop.gd" id="2_prop"]
 [ext_resource type="PackedScene" path="res://scenes/objects/signal_tower/brass_signal_key.tscn" id="3_key"]
-[ext_resource type="PackedScene" path="res://scenes/objects/photo_adolescence.tscn" id="4_photo"]
+[ext_resource type="PackedScene" path="res://scenes/objects/photo_sophia.tscn" id="4_photo"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_area"]
 size = Vector3(0.34, 0.2, 0.26)

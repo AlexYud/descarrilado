@@ -193,6 +193,7 @@ func value_at(channel: StringName, time: float, fallback: Vector3 = Vector3.ZERO
 	var low: int = 1
 	var high: int = count - 1
 	while low < high:
+		@warning_ignore("integer_division")
 		var middle: int = (low + high) / 2
 		if times[middle] < time:
 			low = middle + 1
@@ -306,6 +307,7 @@ func _drift(channel: String, time: float) -> Vector3:
 	return Vector3.ZERO
 
 
+@warning_ignore("shadowed_variable_base_class")
 func _set_rotation(bone: int, rotation: Quaternion) -> void:
 	_rotations[bone] = rotation
 

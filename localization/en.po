@@ -481,13 +481,13 @@ msgid "ITEM_TRAIN_TICKET_NAME"
 msgstr "Train Ticket"
 
 msgid "ITEM_TRAIN_TICKET_DESCRIPTION"
-msgstr "A single ticket left on the seat opposite yours. It has your name on it. The date says tonight."
+msgstr "A ticket left on a seat. It has your name on it."
 
 msgid "TICKET_FRONT_TEXT"
-msgstr "PASSENGER: JULIANA [SURNAME]\nDESTINATION: [TOWN NAME]\nDEPARTURE:\nARRIVAL: 03:17\nDATE: TONIGHT"
+msgstr "PASSENGER: JULIANA COSTA\nTRAIN: 0412\nARRIVAL: 03:17"
 
 msgid "TICKET_BACK_TEXT"
-msgstr "I SAVED YOU A SEAT."
+msgstr "I SAVED A SEAT FOR YOU."
 
 msgid "CAPTION_JULIANA_TICKET_FRONT"
 msgstr "I don't remember buying this..."
@@ -513,27 +513,6 @@ msgstr "Juliana (recording)"
 msgid "CAPTION_SPEAKER_SOPHIA"
 msgstr "Sophia"
 
-msgid "CAPTION_REC_01"
-msgstr "You don't have to wait for me."
-
-msgid "CAPTION_REC_02"
-msgstr "Of course I do."
-
-msgid "CAPTION_REC_03"
-msgstr "Juli, I said you don't have to."
-
-msgid "CAPTION_REC_04"
-msgstr "I know. That's why I want to."
-
-msgid "CAPTION_REC_05"
-msgstr "You always make it impossible to be angry with you."
-
-msgid "CAPTION_REC_06"
-msgstr "Good."
-
-msgid "CAPTION_REC_07"
-msgstr "That isn't always a good thing."
-
 msgid "PROMPT_OPEN_ALBUM"
 msgstr "Open album"
 
@@ -553,13 +532,13 @@ msgid "ALBUM_NO_ROOM"
 msgstr "There is no room to take it back."
 
 msgid "ALBUM_CAPTION_1"
-msgstr "When we were little."
+msgstr "That evening."
 
 msgid "ALBUM_CAPTION_2"
-msgstr "The year of the rain."
+msgstr "Five minutes."
 
 msgid "ALBUM_CAPTION_3"
-msgstr "Not long ago."
+msgstr "The window."
 
 msgid "LOCK_VIEW_TITLE"
 msgstr "Time capsule"
@@ -1151,7 +1130,7 @@ msgid "ITEM_THERMOS_DESCRIPTION"
 msgstr "A dented green steel thermos, long gone cold. A strip of paper is tied round its middle with twine and held by a brass pin."
 
 msgid "READABLE_THERMOS"
-msgstr "Juli, the photo of us as kids is still on the desk at HQ. Don't drink all the coffee at once. — Sophia"
+msgstr "Juli, there is coffee left. Don't drink it all at once. — Sophia"
 
 msgid "PROMPT_INSPECT_LOCKBOX"
 msgstr "Inspect Lockbox"
@@ -1476,3 +1455,352 @@ msgstr "She might have."
 msgid "CAPTION_SHED_REPLAY_06"
 msgstr "No. Can you stop, please?"
 
+
+msgid "ITEM_PHOTO_EVENING_NAME"
+msgstr "Polaroid: The Evening"
+
+msgid "ITEM_PHOTO_EVENING_DESCRIPTION"
+msgstr "Juliana by the fire, laughing, her hand up at the lens. Sophia kept it anyway."
+
+msgid "PHOTO_NOTE_EVENING"
+msgstr "You were looking at me, not at the camera.\n\n— S."
+
+msgid "ITEM_PHOTO_SOPHIA_NAME"
+msgstr "Polaroid: Asleep"
+
+msgid "ITEM_PHOTO_SOPHIA_DESCRIPTION"
+msgstr "Juliana asleep on her bedroll, a train ticket slipping from her open hand. Sophia took it before she went out."
+
+msgid "PHOTO_NOTE_SOPHIA"
+msgstr "You fell asleep holding the ticket again.\n\nI'm going up the signal tower to see if that strange house has its light on. Five minutes, I promise.\n\n— S."
+
+msgid "PHOTO_DETAIL_SOPHIA"
+msgstr "In the open album, a small photograph of a house. One window is lit."
+
+msgid "ITEM_PHOTO_TOWER_NAME"
+msgstr "Polaroid: The Window"
+
+msgid "ITEM_PHOTO_TOWER_DESCRIPTION"
+msgstr "The tower's cabin window, from inside. An open hand flat on the glass, outside, as high as a face. Something below holds its wrist."
+
+msgid "PHOTO_NOTE_TOWER"
+msgstr "It wasn't supposed to come out in the picture."
+
+msgid "ITEM_PHOTO_HOUSE_NAME"
+msgstr "Polaroid: The House"
+
+msgid "ITEM_PHOTO_HOUSE_DESCRIPTION"
+msgstr "A house on the far side of the valley, seen from high up. A window is lit."
+
+msgid "PHOTO_NOTE_HOUSE"
+msgstr "Third night this window is lit. Taken from the cabin. — Sophia"
+
+msgid "PHOTO_DETAIL_HOUSE"
+msgstr "Someone is standing in the lit window."
+
+msgid "CAPTION_JULIANA_PHOTO_EVENING"
+msgstr "She burned every marshmallow and called it a plan."
+
+msgid "CAPTION_FIG_DEP_01"
+msgstr "Oh, wait."
+
+msgid "CAPTION_FIG_DEP_02"
+msgstr "What?"
+
+msgid "CAPTION_FIG_DEP_03"
+msgstr "That house. I wanted to check something tonight."
+
+msgid "CAPTION_FIG_DEP_04"
+msgstr "You're still looking into that?"
+
+msgid "CAPTION_FIG_DEP_05"
+msgstr "I just want to see if the lights are on."
+
+msgid "CAPTION_FIG_DEP_06"
+msgstr "Can't it wait?"
+
+msgid "CAPTION_FIG_DEP_07"
+msgstr "Five minutes, Juli. Go back to sleep."
+
+msgid "CAPTION_JULIANA_DREAD_1"
+msgstr "It has been more than five minutes."
+
+msgid "CAPTION_JULIANA_DREAD_2"
+msgstr "Sophia? Please. Answer me."
+
+msgid "PROMPT_EXAMINE_CAMERA"
+msgstr "Examine camera"
+
+msgid "PROMPT_TOWER_SHUTTER"
+msgstr "Take photograph"
+
+msgid "PROMPT_TOWER_LENS_FIT"
+msgstr "Put the lens back"
+
+msgid "PROMPT_TOWER_PANEL_TAKE"
+msgstr "Pick up the panel"
+
+msgid "PROMPT_TOWER_PANEL_FIT"
+msgstr "Press it back"
+
+msgid "PROMPT_TOWER_CASING_TAKE"
+msgstr "Pick up the casing"
+
+msgid "PROMPT_TOWER_CASING_FIT"
+msgstr "Close it"
+
+msgid "PROMPT_TOWER_LENS_PUT_DOWN"
+msgstr "Put it down"
+
+msgid "PROMPT_TOWER_LENS_TAKE"
+msgstr "Pick up the lens"
+
+msgid "CAPTION_JULIANA_TOWER_CAMERA"
+msgstr "Sophia's camera. She would never leave it behind."
+
+msgid "CAPTION_TOWER_LAST_01"
+msgstr "The lights..."
+
+msgid "CAPTION_TOWER_LAST_02"
+msgstr "Sophia...?"
+
+msgid "CAPTION_TOWER_THROW_1"
+msgstr "STOP!"
+
+msgid "CAPTION_TOWER_AFTER_1"
+msgstr "No. No, no, no..."
+
+msgid "CAPTION_TOWER_RET_01"
+msgstr "Juli?!"
+
+msgid "CAPTION_TOWER_RET_02"
+msgstr "Sophia?!"
+
+msgid "CAPTION_TOWER_RET_03"
+msgstr "I can fix it..."
+
+msgid "CAPTION_TOWER_RET_04"
+msgstr "Juli, stop."
+
+msgid "CAPTION_TOWER_RET_05"
+msgstr "I'm sorry. I didn't mean to."
+
+msgid "CAPTION_TOWER_RET_06"
+msgstr "That was my camera, Juli."
+
+msgid "CAPTION_TOWER_RET_07"
+msgstr "I thought you were dead."
+
+msgid "CAPTION_TOWER_RET_08"
+msgstr "I'm here."
+
+msgid "CAPTION_TOWER_RET_09"
+msgstr "I'm sorry..."
+
+msgid "CAPTION_TOWER_RET_10"
+msgstr "I know."
+
+msgid "CAPTION_TOWER_RET_11"
+msgstr "Come here."
+
+msgid "CAPTION_PHOTO_ADDED_TOWER"
+msgstr "Signal Tower Photograph added to inventory."
+
+msgid "CAPTION_JULIANA_NOTE_SOPHIA"
+msgstr "The signal tower. She said five minutes."
+
+msgid "ALBUM_NOTE_MEMORY_1"
+msgstr "after the rain"
+
+msgid "ALBUM_NOTE_MEMORY_2"
+msgstr "Lucas, the expert"
+
+msgid "ALBUM_NOTE_MEMORY_3"
+msgstr "Juli at the station"
+
+msgid "ALBUM_NOTE_MEMORY_4"
+msgstr "the bakery cat"
+
+msgid "ALBUM_BACK_MEMORY_1"
+msgstr "It rained all morning. Everyone complained, but I think the streets look prettier this way. Juli says I photograph puddles more than people."
+
+msgid "ALBUM_BACK_MEMORY_2"
+msgstr "Lucas said he knew exactly what he was doing. Fifteen minutes later, we were pushing the bicycle home."
+
+msgid "ALBUM_BACK_MEMORY_3"
+msgstr "She always says I take too many pictures of her. She still saved me a coffee."
+
+msgid "ALBUM_BACK_MEMORY_4"
+msgstr "Third time this week. Still refuses to look at the camera. I think he's doing it on purpose."
+
+msgid "ALBUM_BACK_HOUSE"
+msgstr "The light was on again. Nobody lives there, they say."
+
+msgid "ALBUM_INSPECT_HINT"
+msgstr "Click or R: turn over. Esc: back to the album."
+
+msgid "CAPTION_CAMP_BED_JULIANA"
+msgstr "I never heard her leave."
+
+msgid "CAPTION_CAMP_BED_SOPHIA"
+msgstr "Her camera bag. Empty."
+
+msgid "CAPTION_JULIANA_WAITING"
+msgstr "Five minutes..."
+
+msgid "PROMPT_CAMP_FEED_FIRE"
+msgstr "Add wood to the fire"
+
+msgid "PROMPT_CAMP_LOOK"
+msgstr "Look"
+
+msgid "PROMPT_CAMP_SIT"
+msgstr "Sit"
+
+msgid "CAPTION_JULIANA_FOLLOW_SOPHIA"
+msgstr "Sophia went to the tower... and she hasn't come back. I have to go after her."
+
+# Signal tower, ground floor ("The Barricade")
+msgid "PROMPT_TOWER_PUSH_DOOR"
+msgstr "Push"
+
+msgid "PROMPT_TOWER_LOOK_UNDER"
+msgstr "Look underneath"
+
+msgid "CAPTION_JULIANA_TOWER_JACKET"
+msgstr "That's Sophia's jacket..."
+
+msgid "CAPTION_JULIANA_TOWER_SOPHIA"
+msgstr "Sophia?!"
+
+msgid "ALBUM_NOTE_MEMORY_1_ALT"
+msgstr "after the rain, nobody"
+
+msgid "ALBUM_BACK_MEMORY_1_ALT"
+msgstr "It rained all morning. I counted the windows twice and the same one stayed lit. Juli says I photograph puddles more than people. I think I was waiting for someone to prove her wrong."
+
+msgid "ALBUM_NOTE_MEMORY_3_ALT"
+msgstr "Juli at the station?"
+
+msgid "ALBUM_BACK_MEMORY_3_ALT"
+msgstr "I saved her a coffee. I saved myself one too. I took the picture anyway, so that one of us would remember who was sitting there."
+
+msgid "ALBUM_NOTE_MEMORY_4_ALT"
+msgstr "the bakery cat. still"
+
+msgid "ALBUM_BACK_MEMORY_4_ALT"
+msgstr "Third time this week. He still won't look at the camera. I stopped thinking it was on purpose, but I keep going back to see if he moved."
+
+msgid "ITEM_ELA_NOTE_NAME"
+msgstr "A page"
+
+msgid "CAPTION_JULIANA_ELA_NOTE"
+msgstr "Sophia, where are you?"
+
+msgid "READABLE_ELA_NOTE"
+msgstr "SHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE.\nSHE'S GONE. SHE'S GONE. SHE'S GONE."
+
+msgid "CAPTION_TAPE_A_01"
+msgstr "This one came out awful!"
+
+msgid "CAPTION_TAPE_A_02"
+msgstr "Let me see!"
+
+msgid "CAPTION_TAPE_A_03"
+msgstr "No! I'm keeping this one."
+
+msgid "CAPTION_TAPE_A_04"
+msgstr "Why?"
+
+msgid "CAPTION_TAPE_A_05"
+msgstr "Because you're happy."
+
+msgid "CAPTION_TAPE_A_06"
+msgstr "One more?"
+
+msgid "CAPTION_TAPE_A_07"
+msgstr "Okay! One more."
+
+msgid "CAPTION_TAPE_B_01"
+msgstr "Okay! One more."
+
+msgid "CAPTION_TAPE_B_02"
+msgstr "Juli... I can't stay like this."
+
+msgid "CAPTION_TAPE_B_03"
+msgstr "You managed before."
+
+msgid "CAPTION_TAPE_B_04"
+msgstr "Before was different."
+
+msgid "CAPTION_TAPE_B_05"
+msgstr "The light's the same."
+
+msgid "CAPTION_TAPE_B_06"
+msgstr "I'm not talking about the light."
+
+msgid "CAPTION_TAPE_B_07"
+msgstr "Look at me."
+
+msgid "CAPTION_TAPE_B_08"
+msgstr "I am looking."
+
+msgid "CAPTION_TAPE_B_09"
+msgstr "Then why does it feel like you're not?"
+
+msgid "CAPTION_TAPE_B_10"
+msgstr "Juli... can I get up?"
+
+msgid "CAPTION_TAPE_B_11"
+msgstr "Please."
+
+msgid "CAPTION_TAPE_C_01"
+msgstr "Juli... what do you want me to say?"
+
+msgid "CAPTION_TAPE_C_02"
+msgstr "The first one."
+
+msgid "CAPTION_TAPE_C_03"
+msgstr "I don't remember..."
+
+msgid "CAPTION_TAPE_C_04"
+msgstr "Yes, you do."
+
+msgid "CAPTION_TAPE_C_05"
+msgstr "This one came out... awful?"
+
+msgid "CAPTION_TAPE_C_06"
+msgstr "Let me see."
+
+msgid "CAPTION_TAPE_C_07"
+msgstr "No... I'm keeping this one."
+
+msgid "CAPTION_TAPE_C_08"
+msgstr "Why?"
+
+msgid "CAPTION_TAPE_C_09"
+msgstr "Because..."
+
+msgid "CAPTION_TAPE_C_10"
+msgstr "...you're happy."
+
+msgid "PROMPT_PLAY_TAPE"
+msgstr "Play tape"
+
+msgid "PROMPT_STOP_TAPE"
+msgstr "Stop tape"
+
+msgid "PHOTO_NOTE_SOPHIA_ALTERED"
+msgstr "03:17"
+
+msgid "ITEM_PHOTO_SOPHIA_ALTERED_NAME"
+msgstr "Polaroid: Asleep"
+
+msgid "ITEM_PHOTO_SOPHIA_ALTERED_DESCRIPTION"
+msgstr "Juliana's bedroll. The bag lies flat. Nobody has slept in it."
+
+msgid "ITEM_BROKEN_POLAROID_NAME"
+msgstr "Sophia's Polaroid"
+
+msgid "ITEM_BROKEN_POLAROID_DESCRIPTION"
+msgstr "The lens is cracked. The film door won't close."

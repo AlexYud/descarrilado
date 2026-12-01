@@ -170,6 +170,9 @@ var state: int = InspectState.CLOSED
 var is_dragging: bool = false
 var transition_t: float = 0.0
 var keep_mouse_visible_on_finish: bool = false
+
+## Set by a screen that opened the close-up over itself (the album): leaving it puts the item back and leaves that screen's own mouse and state alone.
+var closes_to_external_ui: bool = false
 var current_inspect_id: String = ""
 var open_reported: bool = false
 var back_reported: bool = false
@@ -409,6 +412,9 @@ func open_inventory(
 func close(
 	keep_mouse_visible: bool = false
 ) -> void:
+	if closes_to_external_ui:
+		keep_mouse_visible = true
+
 	# A foldable item is folding itself to go away: that finishes first.
 	if state == InspectState.FOLDING:
 		return
@@ -1260,6 +1266,10 @@ func _on_reading_setting_changed(_value: int) -> void:
 func _on_close_button_pressed() -> void:
 	# From a text, back goes to the item, as the Esc key does.
 	if try_close_text_overlay():
+		return
+
+	if closes_to_external_ui:
+		close(true)
 		return
 
 	var return_to_inventory: bool = (

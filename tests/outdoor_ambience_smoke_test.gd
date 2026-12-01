@@ -80,6 +80,27 @@ func _run() -> void:
 	var full: float = wind.outdoor_volume_db + linear_to_db(wind.get_wind_gain())
 	_expect(absf(wind.get_volume_db() - full) < 0.1, "at its full level for the forest's mix there (%.1f dB)" % wind.get_volume_db())
 
+	# The hush (the tower's photographs): steps between normal and silent, smooth, only the outside's level, and given back.
+	var master_before: float = AudioServer.get_bus_volume_db(0)
+	get_tree().call_group(OutdoorAmbience.GROUP, "set_hush", &"tower_photos", 0.25)
+	await _wait(0.5)
+	_expect(wind.get_hush() > 0.0 and wind.get_hush() < 0.25, "a hush comes on smoothly, not in a jump (%.2f after half a second)" % wind.get_hush())
+	await _wait(wind.hush_fade_seconds + 0.5)
+	var quarter: float = full - wind.get_volume_db()
+	_expect(quarter > 6.0 and quarter < 14.0, "a quarter hush is a little quieter (%.1f dB down)" % quarter)
+	get_tree().call_group(OutdoorAmbience.GROUP, "set_hush", &"tower_photos", 0.55)
+	await _wait(wind.hush_fade_seconds + 0.5)
+	var half: float = full - wind.get_volume_db()
+	_expect(half > 20.0 and half < 40.0, "a hush of about half is a good deal quieter (%.1f dB down)" % half)
+	get_tree().call_group(OutdoorAmbience.GROUP, "set_hush", &"tower_photos", 1.0)
+	await _wait(wind.hush_fade_seconds + 0.5)
+	_expect(wind.get_volume_db() < full - 70.0, "and a full hush is silence (%.1f dB)" % wind.get_volume_db())
+	_expect(is_equal_approx(AudioServer.get_bus_volume_db(0), master_before), "the master volume is never touched")
+	get_tree().call_group(OutdoorAmbience.GROUP, "set_hush", &"tower_photos", 0.0)
+	await _wait(wind.hush_fade_seconds + 0.5)
+	_expect(absf(wind.get_volume_db() - full) < 0.1 and is_zero_approx(wind.get_hush()), "asked back, the forest returns to its full level (%.1f dB)" % wind.get_volume_db())
+
+
 	# Into the shut wagon, walked: it comes on gradually, and in the middle it is muffled (the wagon has no window open).
 	var outside: Vector3 = wagon.to_global(Vector3(0.0, 1.5, 9.0))
 	var inside: Vector3 = wagon.to_global(Vector3(0.0, 1.5, 0.0))

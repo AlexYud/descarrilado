@@ -4,7 +4,9 @@ class_name AlbumSlotUI
 ## An empty space on an album page in the close-up: a drop target that shows
 ## the photograph placed there, if any.
 
-const SLOT_SIZE: Vector2 = Vector2(264.0, 176.0)
+const SLOT_SIZE: Vector2 = Vector2(140.0, 170.0)
+const CORNER_COLOR: Color = Color(0.33, 0.22, 0.14, 0.95)
+const CORNER_SIZE: float = 24.0
 
 var index: int = 0
 
@@ -47,3 +49,14 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	_view.drop_on_slot(index, data)
+
+
+## The empty space is held by four photo corners, as in a real album (the photograph that goes in slides under them).
+func _draw() -> void:
+	var s: float = CORNER_SIZE
+	var w: float = size.x
+	var h: float = size.y
+	draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(s, 0), Vector2(0, s)]), CORNER_COLOR)
+	draw_colored_polygon(PackedVector2Array([Vector2(w, 0), Vector2(w - s, 0), Vector2(w, s)]), CORNER_COLOR)
+	draw_colored_polygon(PackedVector2Array([Vector2(0, h), Vector2(s, h), Vector2(0, h - s)]), CORNER_COLOR)
+	draw_colored_polygon(PackedVector2Array([Vector2(w, h), Vector2(w - s, h), Vector2(w, h - s)]), CORNER_COLOR)

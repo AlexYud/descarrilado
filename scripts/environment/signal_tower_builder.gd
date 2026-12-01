@@ -18,8 +18,7 @@ class_name SignalTowerBuilder
 ##   Outside       a plank ramp with rails up the +X side (it starts on the ground at z about 3.6 and rises towards the back) to a balcony
 ##                 at the cabin's door
 
-## The inventory id of the brass key that used to open the front door (`brass_signal_key.tscn`). Nothing asks for it now, but an
-## old save may still carry one in the inventory, where it is harmless.
+## The inventory id of the brass key that opens the ground floor's front door (`brass_signal_key.tscn`; it lies in the J & S lockbox at the first clearing).
 const KEY_ID: String = "brass_signal_key"
 
 const SHELL_SCENE: PackedScene = preload("res://assets/models/buildings/signal_box_ruined/signal_box_ruined.glb")
@@ -50,9 +49,20 @@ const UPPER_DOOR_X: float = 2.125
 
 const VINE_COUNT: int = 24
 
+## The key the front door asks for (empty: a door that is never locked, for scenes that play the tower on its own).
+@export var front_door_key: String = KEY_ID
+
 var lower_door: DoorController = null
 var upper_door: DoorController = null
 var props: SignalTowerProps = null
+## The first half of the cabin's cinematic (Sophia's camera, its print, the hand): see `TowerCameraSequence`.
+var camera_sequence: TowerCameraSequence = null
+## The second half (the throw, the fall, Sophia's return, the black): see `TowerThrowSequence`.
+var throw_sequence: TowerThrowSequence = null
+## The ground floor's encounter (the barricaded door, the look under the desk, the jacket): see `TowerGroundEncounter`.
+var ground_encounter: TowerGroundEncounter = null
+## The mysterious house far off to the tower's east (local -Z), the one the camera is aimed at (`DistantHouse`).
+var house: DistantHouse = null
 ## The collision of the building, from the model's own triangles.
 var shell_body: StaticBody3D = null
 
@@ -82,6 +92,44 @@ func _ready() -> void:
 	props.name = "Props"
 	add_child(props)
 	_add_ambience_zones()
+	if not Engine.is_editor_hint():
+		camera_sequence = TowerCameraSequence.new()
+		camera_sequence.name = "CameraSequence"
+		camera_sequence.tower = self
+		add_child(camera_sequence)
+		throw_sequence = TowerThrowSequence.new()
+		throw_sequence.name = "ThrowSequence"
+		throw_sequence.tower = self
+		add_child(throw_sequence)
+		# "The Barricade": the ground floor after the forest loop (it does nothing before it, or once the tower has been played).
+		ground_encounter = TowerGroundEncounter.new()
+		ground_encounter.name = "GroundEncounter"
+		add_child(ground_encounter)
+		_build_house()
+
+
+## How far east of the tower the house stands (metres). It was 85 m off and drawn 1.4 times its plan (so it filled the viewfinder as a house at 60 m would); it is now 150 m off and drawn 1.55 times its plan, so it fills 63 % of what it did
+## (a house far off, small in the east window's frame, not close by) and its focal window is still readable in the viewfinder and in the print. The view is the same line, farther along it: the same bearing (`HOUSE_OFFSET_X` grows with the
+## distance) and the same elevation above the eye (`HOUSE_WINDOW_ABOVE_FOOT`), so the corridor between the trees near the tower that the window looks through is the one it always was. It is drawn beyond the night's draw distance only
+## from the cabin (`DistantHouse.cabin_far`).
+const HOUSE_DISTANCE: float = 150.0
+## How far to the side (tower-local x, metres): so that, from where she stands at the window (`TowerCameraSequence.VIEW_SPOT`), the house's lit window falls in the middle of a pane of the cabin's east window and not behind a bar (-4.5 m at 85 m, kept at the same bearing).
+const HOUSE_OFFSET_X: float = -4.5 * HOUSE_DISTANCE / 85.0
+## The house is drawn this much larger than its own plan (see `DistantHouse`).
+const HOUSE_SCALE: float = 1.55
+## Where the focal window is, above the tower's foot (metres): 5.48 m at 85 m, the same elevation angle (1.23 degrees above the eye's level) at the new distance. The house's own ground is put below it (the window is 4.7 m up its plan); the rise under it is the house's own
+## (`DistantHouse.MOUND_HEIGHT`), not the valley's: the house does not depend on what the terrain does there.
+const HOUSE_WINDOW_ABOVE_FOOT: float = 3.79 + (5.48 - 3.79) * HOUSE_DISTANCE / 85.0
+const HOUSE_RISE: float = HOUSE_WINDOW_ABOVE_FOOT - 4.7 * HOUSE_SCALE
+
+
+## The distant house, a long way off along the east windows' line of sight.
+func _build_house() -> void:
+	house = DistantHouse.new()
+	house.name = "DistantHouse"
+	add_child(house)
+	house.scale = Vector3.ONE * HOUSE_SCALE
+	house.position = Vector3(HOUSE_OFFSET_X, HOUSE_RISE, -HOUSE_DISTANCE)
 
 
 ## Inside, the wind outside is heard muffled (`OutdoorAmbience`): less in the cabin, whose windows are broken, than in the brick relay room,
@@ -185,14 +233,9 @@ static func _collision_shape(model: Node3D) -> ConcavePolygonShape3D:
 
 func _build_doors() -> void:
 	var front: Node3D = _make_door(
-		"FrontDoor", Vector3(DOOR_X - DOOR_WIDTH * 0.5, FLOOR_TOP, FRONT_DOOR_Z), 0.0, &"signal_tower_front_door"
+		"FrontDoor", Vector3(DOOR_X - DOOR_WIDTH * 0.5, FLOOR_TOP, FRONT_DOOR_Z), 0.0, &"signal_tower_front_door", front_door_key
 	)
 	lower_door = front as DoorController
-	# A save from when the door wanted the brass key may hold it locked (the door restores itself as it enters the tree, just above): this
-	# door is never locked now, so it is let go at once, open or shut as it was saved, and no key is asked for or taken.
-	# (Not in the editor: there the door's script is a placeholder, which has the exported properties but no `is_locked`.)
-	if lower_door != null and not Engine.is_editor_hint() and lower_door.is_locked:
-		lower_door.unlock()
 
 	upper_door = _make_door(
 		"BalconyDoor", Vector3(UPPER_DOOR_X, BASE_HEIGHT, UPPER_DOOR_Z + DOOR_WIDTH * 0.5), 90.0, &"signal_tower_balcony_door"
@@ -200,11 +243,13 @@ func _build_doors() -> void:
 
 
 ## A standard door (the `door_001` model) hung in an opening of the model: the opening's frame is part of the building.
-func _make_door(door_name: String, hinge_position: Vector3, yaw_degrees: float, persistent: StringName) -> Node3D:
+func _make_door(door_name: String, hinge_position: Vector3, yaw_degrees: float, persistent: StringName, key_id: String = "") -> Node3D:
 	var door: Node3D = (load("res://scenes/objects/door_interactable.tscn") as PackedScene).instantiate() as Node3D
 	door.name = door_name
-	door.set("starts_locked", false)
-	door.set("required_key_id", "")
+	# A door with a key starts locked and the key only unlocks it (the ground floor's door is still held from inside: `TowerGroundEncounter` forces it).
+	door.set("starts_locked", not key_id.is_empty())
+	door.set("required_key_id", key_id)
+	door.set("unlock_only", not key_id.is_empty())
 	door.set("persistent_id", persistent)
 	door.set("leaf_width", DOOR_WIDTH)
 	door.set("leaf_height", DOOR_HEIGHT)

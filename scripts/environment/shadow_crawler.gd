@@ -234,7 +234,7 @@ func _stroke(phase: float) -> float:
 	return 0.03
 
 
-func _pose(phase: float, clock: float, dying: float, paused: bool, t: float) -> void:
+func _pose(phase: float, clock: float, dying: float, paused: bool, _t: float) -> void:
 	var left: float = _stroke(phase)
 	var right: float = _stroke(fmod(phase + 0.5, 1.0))
 	var alive: float = 1.0 - smoothstep(0.0, 0.45, dying)

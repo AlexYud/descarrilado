@@ -1,5 +1,8 @@
 extends CharacterBody3D
 
+## An item has been added to the inventory (picked up).
+signal item_collected(item_id: String)
+
 @onready var movement_controller: PlayerMovementController = $MovementController
 @onready var interaction_controller: PlayerInteractionController = $InteractionController
 @onready var inventory_controller: PlayerInventoryController = $InventoryController
@@ -35,6 +38,8 @@ var view_locked: bool = false
 ## switches it on and moves it).
 var scripted_flashlight: bool = false
 var cutscene_frozen: bool = false
+## True while a scene keeps the player's FEET still but leaves the mouse and the flashlight to them (sitting by the fire, `CampWaiting`): no walking, no using things (the scene itself says what stands them up), the view free.
+var movement_held: bool = false
 var manual_save_blocked: bool = false
 
 var _movement_hold_until_msec: int = 0
@@ -274,7 +279,7 @@ func _physics_process(delta: float) -> void:
 	):
 		map_controller.close()
 
-	var interaction_blocked: bool = cutscene_frozen
+	var interaction_blocked: bool = cutscene_frozen or movement_held
 
 	if (
 		inventory_ui_controller != null
@@ -302,7 +307,7 @@ func _physics_process(delta: float) -> void:
 			interaction_blocked
 		)
 
-	var movement_frozen: bool = gameplay_frozen
+	var movement_frozen: bool = gameplay_frozen or movement_held
 
 	if inspect_controller != null and inspect_controller.blocks_gameplay():
 		movement_frozen = true
@@ -326,6 +331,7 @@ func _physics_process(delta: float) -> void:
 		and inspect_controller != null
 		and not inspect_controller.blocks_gameplay()
 		and not map_holds
+		and not movement_held
 		and Input.is_action_just_pressed("interact")
 	):
 		if interaction_controller != null:
@@ -629,6 +635,9 @@ func add_item_to_inventory(
 		inventory_ui_controller.refresh(
 			inventory_controller.get_slots()
 		)
+
+	if added:
+		item_collected.emit(item_id)
 
 	return added
 

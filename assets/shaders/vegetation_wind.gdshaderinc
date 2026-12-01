@@ -99,7 +99,13 @@ vec3 actor_local_offset(vec3 vertex, mat4 model, float time) {
 	}
 
 	float height_ratio = clamp(vertex.y / max(bend_height, 0.05), 0.0, 1.5);
-	float weight = height_ratio * height_ratio;
+	// How free this vertex is to move: a stem is stiff at its root and free at its tip (height), and a leaf or a branch that sticks out sideways is free by how far it is from the stem (the outer leaves of a low
+	// shrub, which a weight by height alone left still when they were brushed): the larger of the two, the root itself (neither high nor out) staying planted.
+	float radial = length(vertex.xz) / max(bend_height, 0.2);
+	float weight = max(height_ratio * height_ratio, smoothstep(0.12, 0.55, radial) * 0.85);
+	// Thin plants give more than thick ones (the profile's sway is a share of the height: grasses and thin foliage 0.2 to 0.26, big shrubs 0.14), and a trunk (0.04) none.
+	float flex = smoothstep(0.06, 0.14, sway_amount / max(bend_height, 0.05)) * clamp(sway_amount / max(bend_height, 0.05) / 0.2, 0.7, 1.3);
+	weight *= flex;
 	if (weight <= 0.0) {
 		return vec3(0.0);
 	}

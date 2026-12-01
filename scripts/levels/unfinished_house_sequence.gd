@@ -2094,6 +2094,7 @@ func _stop_tension(seconds: float) -> void:
 	if _tension == null or not is_instance_valid(_tension):
 		return
 
+	@warning_ignore("shadowed_variable")
 	var player: AudioStreamPlayer = _tension
 	_tension = null
 	if seconds <= 0.0 or not player.playing:

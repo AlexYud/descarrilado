@@ -94,6 +94,9 @@ func _say_after(line: String, delay: float, which: String) -> void:
 	await get_tree().create_timer(delay).timeout
 	if request != int(_requests[which]):
 		return
+	# Not over a recording at the camp (`CampTapePlayer`): left unsaid, and unmarked, for another look.
+	if CampTapePlayer.tape_holds_lines(get_tree()):
+		return
 
 	if which == "open":
 		_open_done = true

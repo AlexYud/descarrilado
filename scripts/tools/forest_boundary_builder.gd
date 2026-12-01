@@ -42,6 +42,17 @@ var wall_plants: Dictionary = {
 ## Plants smaller than this (scale on Y) do not count as wall.
 var min_plant_scale: float = 0.8
 
+## Dense foliage whose wall follows what is SEEN, not one fixed footprint per plant (empty: every plant is a `wall_plants` circle, as it always was). Terrain3D mesh id ->
+## {"box": the mesh's own box (AABB), "low" and "high": the heights, at scale 1, where its leaves begin and end, "fill": the share of the box (an ellipse in it) that is leaves at eye height (default `visual_fill`), "inset": how far inside its leaves the wall stands (metres)}.
+## A plant of this kind blocks when its leaves reach `block_from_height` at the size it grew to and begin no higher than `block_until_height` (a lower shrub is walked through,
+## a canopy that starts above the head is walked under); its footprint is the ellipse of `visual_fill` of the mesh's box, turned and scaled as it stands, drawn in by `inset`.
+var visual_plants: Dictionary = {}
+var block_from_height: float = 1.25
+var block_until_height: float = 1.55
+var visual_fill: float = 0.85
+## True: dirt under dense foliage (a `visual_plants` kind, after the gaps are closed) is not the trail: the wall stands at the foliage, not out past it where the leaves hang over the dirt.
+var yield_path_to_foliage: bool = false
+
 ## Gaps up to this wide (metres) between wall plants are closed.
 var close_gap: float = 1.2
 
@@ -76,8 +87,8 @@ func build(terrain: Terrain3D) -> Dictionary:
 	_cols = int(ceilf(zone.size.x / CELL))
 	_rows = int(ceilf(zone.size.y / CELL))
 
-	_compute_path_distance()
 	_compute_blocked(terrain)
+	_compute_path_distance()
 	_compute_field()
 
 	var vertices: PackedVector3Array = PackedVector3Array()
@@ -158,7 +169,7 @@ func _compute_path_distance() -> void:
 		for col: int in range(_cols):
 			var center: Vector2 = _cell_center(col, row)
 			_path_distance[row * _cols + col] = (
-				0.0 if _is_path(center.x, center.y) else INF
+				0.0 if _is_path(center.x, center.y) and not (yield_path_to_foliage and _blocked[row * _cols + col] == 1) else INF
 			)
 
 	var diagonal: float = CELL * 1.4142
@@ -228,9 +239,29 @@ func _compute_blocked(terrain: Terrain3D) -> void:
 						radius_at_unit * minf(scale, 1.6)
 					)
 
+		for mesh_id: Variant in visual_plants:
+			if not instances.has(mesh_id):
+				continue
+
+			var config: Dictionary = visual_plants[mesh_id]
+			var visual_cells: Dictionary = instances[mesh_id]
+			for visual_cell: Variant in visual_cells:
+				for placed: Transform3D in visual_cells[visual_cell][0]:
+					stamp_visual(config, Transform3D(placed.basis, placed.origin + Vector3(offset.x, 0.0, offset.y)))
+
 	# Close narrow gaps between plants: dilate, then erode.
 	var reach: int = maxi(1, int(ceilf(close_gap / CELL / 2.0)))
+	var stamped: PackedByteArray = _blocked.duplicate()
 	_blocked = _morph(_morph(_blocked, reach, true), reach, false)
+	# With `yield_path_to_foliage` the closing only bridges ground that is not trail: a trail two metres wide between two masses of leaves stays a trail.
+	if yield_path_to_foliage:
+		for row: int in range(_rows):
+			for col: int in range(_cols):
+				var i: int = row * _cols + col
+				if _blocked[i] == 1 and stamped[i] == 0:
+					var centre: Vector2 = _cell_center(col, row)
+					if _is_path(centre.x, centre.y):
+						_blocked[i] = 0
 
 
 func _stamp(center: Vector2, radius: float) -> void:
@@ -241,6 +272,50 @@ func _stamp(center: Vector2, radius: float) -> void:
 	for row: int in range(maxi(r0, 0), mini(r1, _rows - 1) + 1):
 		for col: int in range(maxi(c0, 0), mini(c1, _cols - 1) + 1):
 			if _cell_center(col, row).distance_to(center) <= radius:
+				_blocked[row * _cols + col] = 1
+
+
+## Marks the cells a plant of a `visual_plants` kind (its `config`, standing as `world`) holds, when it blocks (see `visual_plants`).
+func stamp_visual(config: Dictionary, world: Transform3D) -> void:
+	var scale: float = world.basis.get_scale().y
+	if scale <= 0.0:
+		return
+
+	if float(config["high"]) * scale < block_from_height or float(config["low"]) * scale > block_until_height:
+		return
+
+	var box: AABB = config["box"]
+	var inset: float = float(config["inset"])
+	var local_centre: Vector3 = box.get_center()
+	var centre: Vector3 = world.origin + world.basis * Vector3(local_centre.x, 0.0, local_centre.z)
+	var axis_x: Vector3 = world.basis.x.normalized()
+	var axis_z: Vector3 = world.basis.z.normalized()
+	var fill: float = float(config.get("fill", visual_fill))
+	var sx: float = box.size.x * 0.5 * fill * scale - inset
+	var sz: float = box.size.z * 0.5 * fill * scale - inset
+	if sx < 0.2 or sz < 0.2:
+		return
+
+	_stamp_ellipse(Vector2(centre.x, centre.z), Vector2(axis_x.x, axis_x.z) * sx, Vector2(axis_z.x, axis_z.z) * sz)
+
+
+## The cells inside the ellipse with these two half-axes (world x, z) round `centre`.
+func _stamp_ellipse(centre: Vector2, axis_a: Vector2, axis_b: Vector2) -> void:
+	var determinant: float = axis_a.x * axis_b.y - axis_a.y * axis_b.x
+	if absf(determinant) < 0.0001:
+		return
+
+	var reach: float = maxf(axis_a.length(), axis_b.length())
+	var c0: int = int(floorf((centre.x - reach - zone.position.x) / CELL))
+	var c1: int = int(floorf((centre.x + reach - zone.position.x) / CELL))
+	var r0: int = int(floorf((centre.y - reach - zone.position.y) / CELL))
+	var r1: int = int(floorf((centre.y + reach - zone.position.y) / CELL))
+	for row: int in range(maxi(r0, 0), mini(r1, _rows - 1) + 1):
+		for col: int in range(maxi(c0, 0), mini(c1, _cols - 1) + 1):
+			var d: Vector2 = _cell_center(col, row) - centre
+			var u: float = (d.x * axis_b.y - d.y * axis_b.x) / determinant
+			var v: float = (axis_a.x * d.y - axis_a.y * d.x) / determinant
+			if u * u + v * v <= 1.0:
 				_blocked[row * _cols + col] = 1
 
 

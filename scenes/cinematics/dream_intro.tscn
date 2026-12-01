@@ -58,6 +58,7 @@
 [ext_resource type="Material" path="res://assets/materials/forest/tufts_small_01_tinted.tres" id="tint_tufts1"]
 [ext_resource type="Material" path="res://assets/materials/forest/tufts_small_02_tinted.tres" id="tint_tufts2"]
 [ext_resource type="PackedScene" uid="uid://wulvhnk43k1y" path="res://scenes/levels/fig_clearing.tscn" id="fc_clearing"]
+[ext_resource type="Script" path="res://scripts/environment/clearing_sites.gd" id="cs_sites"]
 [ext_resource type="PackedScene" uid="uid://htjuwv6bri4o" path="res://scenes/levels/unfinished_house.tscn" id="uh_house"]
 [ext_resource type="PackedScene" path="res://scenes/levels/waiting_shed.tscn" id="ws_shed"]
 [ext_resource type="PackedScene" path="res://scenes/levels/signal_tower.tscn" id="st_tower"]
@@ -73,6 +74,7 @@
 [ext_resource type="Texture2D" uid="uid://hi36hnyybhlc" path="res://assets/textures/pine_needle_mulch/pine_needle_mulch_Color.jpg" id="gt_pine_needle_mulch_c"]
 [ext_resource type="Texture2D" uid="uid://bxod1j03kwo7b" path="res://assets/textures/pine_needle_mulch/pine_needle_mulch_NormalGL.jpg" id="gt_pine_needle_mulch_n"]
 [ext_resource type="PackedScene" path="res://scenes/objects/sophia_wagon_letter.tscn" id="tt_ticket"]
+[ext_resource type="PackedScene" path="res://scenes/objects/train_ticket.tscn" id="tt_wagon_ticket"]
 [ext_resource type="Script" path="res://scripts/interactions/tutorial_trigger.gd" id="60_trigger"]
 [ext_resource type="PackedScene" path="res://scenes/objects/forest_map.tscn" id="forest_map_scene"]
 [ext_resource type="Script" path="res://scripts/environment/trailhead_props.gd" id="trailhead_script"]
@@ -369,7 +371,7 @@ name = "Poliigon_GrassPatchyGround_4585_BaseColor"
 albedo_color = Color(0.6, 0.7, 0.56, 1)
 albedo_texture = ExtResource("9_1look")
 normal_texture = ExtResource("10_7i7gg")
-normal_depth = 0.35
+normal_depth = 0.8
 ao_strength = 0.4
 roughness = 0.8
 uv_scale = 0.5
@@ -382,6 +384,7 @@ id = 1
 albedo_color = Color(0.62, 0.54, 0.44, 1)
 albedo_texture = ExtResource("gt_forest_floor_leaves_c")
 normal_texture = ExtResource("gt_forest_floor_leaves_n")
+normal_depth = 1.1
 uv_scale = 0.7
 detiling_rotation = 0.25
 detiling_shift = 0.25
@@ -392,6 +395,7 @@ id = 2
 albedo_color = Color(0.72, 0.7, 0.66, 1)
 albedo_texture = ExtResource("gt_forest_floor_leaves_c")
 normal_texture = ExtResource("gt_forest_floor_leaves_n")
+normal_depth = 1.1
 uv_scale = 0.5
 detiling_rotation = 0.25
 detiling_shift = 0.25
@@ -402,6 +406,7 @@ id = 3
 albedo_color = Color(0.75, 0.78, 0.7, 1)
 albedo_texture = ExtResource("gt_moss_ground_c")
 normal_texture = ExtResource("gt_moss_ground_n")
+normal_depth = 1.1
 uv_scale = 0.5
 detiling_rotation = 0.25
 detiling_shift = 0.25
@@ -411,6 +416,7 @@ name = "dark_humus"
 id = 4
 albedo_texture = ExtResource("gt_dark_humus_c")
 normal_texture = ExtResource("gt_dark_humus_n")
+normal_depth = 1.1
 uv_scale = 0.5
 detiling_rotation = 0.25
 detiling_shift = 0.25
@@ -421,6 +427,7 @@ id = 5
 albedo_color = Color(0.72, 0.66, 0.6, 1)
 albedo_texture = ExtResource("gt_pine_needle_mulch_c")
 normal_texture = ExtResource("gt_pine_needle_mulch_n")
+normal_depth = 1.1
 uv_scale = 0.5
 detiling_rotation = 0.25
 detiling_shift = 0.25
@@ -431,6 +438,7 @@ id = 6
 albedo_color = Color(0.4, 0.4, 0.37, 1)
 albedo_texture = ExtResource("gt_mossy_rock_c")
 normal_texture = ExtResource("gt_mossy_rock_n")
+normal_depth = 1.1
 uv_scale = 0.35
 detiling_rotation = 0.25
 detiling_shift = 0.25
@@ -637,6 +645,9 @@ material = SubResource("StandardMaterial3D_yilg7")
 
 [node name="SophiaLetter" parent="Train/Wagons/TrainWagon" unique_id=863240159 instance=ExtResource("tt_ticket")]
 transform = Transform3D(0.9800666, -0.19866933, -8.684112e-09, 0, -4.371139e-08, 1, -0.19866933, -0.9800666, -4.284007e-08, -0.956, 0.472, 3.223)
+
+[node name="WagonTicket" parent="Train/Wagons/TrainWagon" instance=ExtResource("tt_wagon_ticket")]
+transform = Transform3D(0.9800666, -0.19866933, -8.684112e-09, 0, -4.371139e-08, 1, -0.19866933, -0.9800666, -4.284007e-08, 1.15, 0.474, -0.15)
 
 [node name="TrainWagon2" parent="Train/Wagons" unique_id=392497124 instance=ExtResource("2_5acte")]
 transform = Transform3D(0.9815219, 0, 0.19134931, 0, 1, 0, -0.19134931, 0, 0.9815219, -0.031071901, 0.3, 12.973167)
@@ -1085,6 +1096,9 @@ visible = false
 [node name="ForestBoundaries" parent="Scenery" unique_id=1525361356 instance=ExtResource("99_boundaries")]
 
 [node name="Overlook" parent="Scenery" unique_id=1607981037 instance=ExtResource("99_overlook")]
+
+[node name="ClearingSites" type="Node3D" parent="Scenery"]
+script = ExtResource("cs_sites")
 
 [node name="FigClearing" parent="Scenery" unique_id=1908177356 instance=ExtResource("fc_clearing")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 64, -3.835, -68)
