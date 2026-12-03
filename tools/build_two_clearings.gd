@@ -29,8 +29,8 @@ extends Node
 ##     foliage of the project's own kinds, so that no gap reads as another way ending at an invisible wall.
 ##     It also keeps plants out of authored structures (`STRUCTURES`: the train's wagons, the signal tower's shell, stairs, doors, props and rubble, read from the level as it is built in play, each piece an
 ##     oriented box), keeps the gap fill out of the railway yard (`GAP_SKIP_RECTS`), and clears the lane of the trail from the tower to the overlook (`OVERLOOK_TRAIL`) the way the walk's lane is cleared.
-## Stages can be run alone on terrain that is already built (they read the route from `clearing_sites.json`): `-- grade`, `-- vegetation`, `-- walls`, in any combination, with `apply` to write
-## (`-- vegetation walls apply`). The full build runs them in this order after the trails are cut (`grade`) and framed (`vegetation`), and builds the walls last.
+## Stages can be run alone on terrain that is already built (they read the route from `clearing_sites.json`): `-- grade`, `-- vegetation`, `-- pockets`, `-- walls`, in any combination, with `apply` to write
+## (`-- vegetation walls apply`); `pockets` (`_fill_pockets`) closes the notches at the walk's own edge listed in `POCKETS` and is never part of the full build. The full build runs them in this order after the trails are cut (`grade`) and framed (`vegetation`), and builds the walls last.
 
 const DATA_DIRECTORY: String = "res://terrain_data/dream_intro"
 const LEVEL_SCENE: String = "res://scenes/cinematics/dream_intro.tscn"
@@ -118,7 +118,7 @@ var _tree_cells: Dictionary = {}
 
 func _ready() -> void:
 	apply = OS.get_cmdline_user_args().has("apply")
-	for stage_name: String in ["grade", "vegetation", "walls"]:
+	for stage_name: String in ["grade", "vegetation", "pockets", "walls"]:
 		if OS.get_cmdline_user_args().has(stage_name):
 			partial.append(stage_name)
 	grade_only = not partial.is_empty()
@@ -898,6 +898,8 @@ func _grade_only_run() -> void:
 		_grade_a_exit()
 	if "vegetation" in partial:
 		await _polish_vegetation()
+	if "pockets" in partial:
+		_fill_pockets()
 	var written: Dictionary = {}
 	if "walls" in partial:
 		var sites_file: Dictionary = parsed as Dictionary
@@ -2393,3 +2395,138 @@ func _ease_trail(line: PackedVector2Array, max_grade: float) -> void:
 			region.instances = instances
 			touched[region.location] = true
 	report.append("T1 eased into the bank: %d ground points moved (largest %.2f m), %d plants moved with them; grades now %s" % [moved.size(), largest, shifted, str(_grades(line))])
+
+
+## Pockets at the walk's own edge (playtest after the two clearings): where the walk bends, open ground at the very edge of its lane (nearer the dirt than the gap fill's `GAP_NEAR`, which leaves the trail's own
+## edge alone) can carry the eye straight on past the bend into a notch that ends at the invisible wall a metre or two in: from the walk it reads as another way. Each of `POCKETS` ([a rect, the side of the walk: 1 is
+## its left going from the gate, -1 its right]) is closed with dense foliage of the gap fill's own kinds (`FILL_KINDS`, the tints those kinds already have there, the same scales and random turns): every cell of it that
+## no leaf covers (the walls' model of the leaves, as the gap fill reads it) and that is on that side gets a plant if the plant keeps out of the walk's lane (`_lane_clearance`, the rule the whole walk is framed by),
+## the cells farthest from the walk first (the notch fills from the back, and the leaves come to the lane's edge without standing in it); each plant covers what it reaches before the next is placed, so they stand
+## as a thicket, not a row. The dense kinds reach far, so only the back of a notch keeps them out of the lane; its floor, nearer the lane, is then grown over with the trail edges' own lower plants (`POCKET_UNDER`:
+## the medium foliage, the kelp-like fronds, the tall thin stems, whose reach lets them stand nearer: their own `_lane_clearance`), one every `POCKET_UNDER_SPACING` metres at most, so that the pale ground there is forest
+## floor under leaves and not a way. None of these kinds casts shadows, and all of them are drawn already in the cells the pockets lie in (no new draw calls). The walls are not rebuilt: the wall at the back of the
+## notch is inside the new leaves. Run alone: `-- pockets [apply]`.
+const POCKETS: Array = [
+	# T1, the bend 37-43 m from the gate: the walk turns right toward A, and the edge of its lane went straight on, west, into a notch with the wall at (14, -17.3).
+	[Rect2(12.5, -21.0, 8.0, 6.5), 1],
+]
+const POCKET_UNDER: Array = [[6, 0.45], [10, 0.35], [13, 0.2]]
+const POCKET_UNDER_SPACING: float = 0.75
+
+
+func _fill_pockets() -> void:
+	var cover_config: Dictionary = {}
+	for id: int in WALL_FOLIAGE:
+		var box: AABB = terrain.assets.get_mesh_asset(id).get_mesh(0).get_aabb()
+		cover_config[id] = {"box": box, "low": 0.0, "high": box.end.y, "fill": float(WALL_FOLIAGE[id][0]), "inset": 0.0}
+	var cover: FillAwareBuilder = FillAwareBuilder.new()
+	cover.zone = VEG_ZONE
+	cover.wall_plants = {}
+	cover.visual_plants = cover_config
+	cover.block_from_height = 1.0
+	cover.close_gap = 0.0
+	cover.prepare_plants(terrain)
+	var cols: int = int(ceilf(VEG_ZONE.size.x / cover.CELL))
+	var rows: int = int(ceilf(VEG_ZONE.size.y / cover.CELL))
+	var pocket_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	pocket_rng.seed = 20261202
+	var adds: Array = []
+	for pocket: Array in POCKETS:
+		var rect: Rect2 = pocket[0]
+		var side: int = pocket[1]
+		var colours: Dictionary = {}
+		for e: Array in _instances_in(rect.grow(12.0)):
+			if WALL_FOLIAGE.has(e[0]) or POCKET_UNDER.any(func(kind: Array) -> bool: return int(kind[0]) == int(e[0])):
+				if not colours.has(e[0]):
+					colours[e[0]] = []
+				(colours[e[0]] as Array).append(e[2])
+		var cells: Array = []
+		var c0: int = clampi(int(floorf((rect.position.x - VEG_ZONE.position.x) / cover.CELL)), 0, cols - 1)
+		var c1: int = clampi(int(ceilf((rect.end.x - VEG_ZONE.position.x) / cover.CELL)), 0, cols - 1)
+		var r0: int = clampi(int(floorf((rect.position.y - VEG_ZONE.position.y) / cover.CELL)), 0, rows - 1)
+		var r1: int = clampi(int(ceilf((rect.end.y - VEG_ZONE.position.y) / cover.CELL)), 0, rows - 1)
+		for row: int in range(r0, r1 + 1):
+			for col: int in range(c0, c1 + 1):
+				var i: int = row * cols + col
+				var p: Vector2 = cover._cell_center(col, row)
+				if cover._blocked[i] == 1 or not rect.has_point(p) or _walk_side(p) != side or is_nan(h(p)):
+					continue
+				cells.append([dist_to_line(p, route_line), i])
+		cells.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+		var placed_here: int = 0
+		for c: Array in cells:
+			var i: int = c[1]
+			if cover._blocked[i] == 1:
+				continue
+			var p: Vector2 = cover._cell_center(i % cols, i / cols) + Vector2(pocket_rng.randf_range(-0.2, 0.2), pocket_rng.randf_range(-0.2, 0.2))
+			var pick: float = pocket_rng.randf()
+			var id: int = 4
+			var acc: float = 0.0
+			for kind: Array in FILL_KINDS:
+				acc += float(kind[1])
+				if pick <= acc:
+					id = int(kind[0])
+					break
+			var s: float = pocket_rng.randf_range(1.05, 1.35) if id == 9 else pocket_rng.randf_range(0.85, 1.15)
+			var basis: Basis = Basis(Vector3.UP, pocket_rng.randf() * TAU).scaled(Vector3(s, s, s))
+			var ground: float = h(p)
+			if is_nan(ground):
+				continue
+			var placed: Transform3D = Transform3D(basis, Vector3(p.x, ground, p.y))
+			if dist_to_line(p, route_line) < _lane_clearance(id, placed):
+				continue
+			var tints: Array = colours.get(id, [Color.WHITE])
+			adds.append([id, placed, tints[pocket_rng.randi() % tints.size()]])
+			cover.stamp_visual(cover_config[id], placed)
+			placed_here += 1
+			report.append("pocket %s: id %d at (%.2f, %.2f) scale %.2f, %.2f m from the walk" % [str(rect), id, p.x, p.y, s, dist_to_line(p, route_line)])
+		# The floor of the notch, nearer the lane: the lower plants of the trail edges, far side first.
+		var under_here: int = 0
+		for c: Array in cells:
+			var i: int = c[1]
+			if cover._blocked[i] == 1:
+				continue
+			var p: Vector2 = cover._cell_center(i % cols, i / cols) + Vector2(pocket_rng.randf_range(-0.2, 0.2), pocket_rng.randf_range(-0.2, 0.2))
+			var crowded: bool = false
+			for e: Array in adds:
+				if Vector2((e[1] as Transform3D).origin.x, (e[1] as Transform3D).origin.z).distance_to(p) < POCKET_UNDER_SPACING:
+					crowded = true
+					break
+			if crowded:
+				continue
+			var pick: float = pocket_rng.randf()
+			var id: int = 6
+			var acc: float = 0.0
+			for kind: Array in POCKET_UNDER:
+				acc += float(kind[1])
+				if pick <= acc:
+					id = int(kind[0])
+					break
+			var s: float = pocket_rng.randf_range(0.85, 1.15)
+			var ground: float = h(p)
+			if is_nan(ground):
+				continue
+			var placed: Transform3D = Transform3D(Basis(Vector3.UP, pocket_rng.randf() * TAU).scaled(Vector3(s, s, s)), Vector3(p.x, ground, p.y))
+			if dist_to_line(p, route_line) < _lane_clearance(id, placed):
+				continue
+			var under_tints: Array = colours.get(id, [Color.WHITE])
+			adds.append([id, placed, under_tints[pocket_rng.randi() % under_tints.size()]])
+			under_here += 1
+			report.append("pocket %s: id %d at (%.2f, %.2f) scale %.2f, %.2f m from the walk" % [str(rect), id, p.x, p.y, s, dist_to_line(p, route_line)])
+		report.append("pocket %s: %d open cells on its side, %d dense plants and %d lower ones set down" % [str(rect), cells.size(), placed_here, under_here])
+	_add_instances(adds)
+
+
+## Which side of the walk `p` is on: 1 its left (going from the gate), -1 its right.
+func _walk_side(p: Vector2) -> int:
+	var best: float = INF
+	var side: int = 0
+	for i: int in range(1, route_line.size()):
+		var a: Vector2 = route_line[i - 1]
+		var b: Vector2 = route_line[i]
+		var d: float = Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
+		if d < best:
+			best = d
+			var t: Vector2 = b - a
+			side = 1 if (p - a).dot(Vector2(t.y, -t.x)) > 0.0 else -1
+	return side

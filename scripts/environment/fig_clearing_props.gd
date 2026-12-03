@@ -48,7 +48,7 @@ const TREE_SCENE_PATH: String = "res://assets/models/trees/medium_generic_tree/m
 
 const KIND_THERMOS: StringName = &"camp_thermos"
 const KIND_LOCKBOX: StringName = &"js_lockbox"
-## Sophia's Polaroid, broken (the altered camp's lockbox holds it): `PolaroidCameraModel.build_broken`, the same broken camera the signal tower's throw leaves on the cabin floor.
+## A piece of Sophia's Polaroid (the altered camp's lockbox holds it): `PolaroidCameraModel.build_fragment`, the cracked lens ring in a shard of the faceplate, the piece the signal tower's throw breaks off.
 const KIND_BROKEN_POLAROID: StringName = &"broken_polaroid"
 
 # The clothesline (the clearing's frame: the path enters from the west, the camp lies east of the middle).
@@ -117,11 +117,11 @@ const LOCKBOX_KEY_ALONE_AT: Vector3 = Vector3(0.0, 0.0773, 0.01)
 ## Juliana's bedroll in the picture, and asks on its back whether she still keeps that ticket (`PHOTO_NOTE_SOPHIA`). Inside: the signal tower's brass key.
 const LOCKBOX_CODE: Array[int] = [0, 4, 1, 2]
 ## The altered camp's lockbox (`build_altered_table_things`): the same box, in the same place, with a state of its own (`ALTERED_LOCKBOX_ID`), the code the altered photograph's back gives
-## (03:17), and Sophia's camera in it, broken; no key.
+## (03:17), and a piece of Sophia's camera in it (the cracked lens ring in a shard of its faceplate); no key.
 const ALTERED_LOCKBOX_ID: StringName = &"js_lockbox_altered"
 const ALTERED_LOCKBOX_CODE: Array[int] = [0, 3, 1, 7]
 const BROKEN_POLAROID_SCENE_PATH: String = "res://scenes/objects/fig_clearing/broken_polaroid.tscn"
-## Where the broken camera lies in the box (the box's frame: on the padding, a little left of the middle) and how it is turned.
+## Where the piece of the camera lies in the box (the box's frame: on the padding, a little left of the middle) and how it is turned.
 const BROKEN_POLAROID_IN_BOX: Vector3 = Vector3(-0.035, 0.0755, 0.0)
 const BROKEN_POLAROID_YAW: float = -8.0
 ## The photograph beside it: the same "Asleep", as the altered camp remembers it (`photo_sophia_altered.tscn`: not a collectible; its back gives 03:17).
@@ -130,6 +130,9 @@ const ALTERED_PHOTO_SCENE_PATH: String = "res://scenes/objects/photo_sophia_alte
 const SOPHIA_PHOTO_SCENE_PATH: String = "res://scenes/objects/photo_sophia.tscn"
 const SOPHIA_PHOTO_ON_TABLE: Vector3 = Vector3(0.24, 0.0, -0.13)
 const SOPHIA_PHOTO_YAW: float = -14.0
+## The altered camp's scenes (`build_altered_table_things`), read on a worker thread as soon as the camp is built and kept (`_scene`): the camp is altered in a single frame on the North Trail
+## (`ClearingSites.switch_to_b`), and reading them in that frame (the photograph's picture above all: about 36 ms on an RX 580) was most of the frame drop there.
+const ALTERED_TABLE_SCENES: Array[String] = [LOCKBOX_SCENE_PATH, BROKEN_POLAROID_SCENE_PATH, ALTERED_PHOTO_SCENE_PATH]
 
 ## The pieces the tests look for.
 var trees: Array[Node3D] = []
@@ -166,6 +169,9 @@ var _rope: StandardMaterial3D
 var _wood: StandardMaterial3D
 var _wood_pale: StandardMaterial3D
 var _bark: StandardMaterial3D
+## The scenes of `ALTERED_TABLE_SCENES` that have been read (path: PackedScene), and those still being read on a worker thread.
+var _scenes: Dictionary = {}
+var _scenes_loading: Array[String] = []
 
 
 func _ready() -> void:
@@ -186,6 +192,14 @@ func _ready() -> void:
 	if lights_out:
 		put_out_lights()
 	_add_camp_life()
+	if not Engine.is_editor_hint():
+		_read_altered_scenes_ahead()
+
+
+func _exit_tree() -> void:
+	# A read still under way is finished and let go (the loader keeps what it read until it is taken).
+	for path: String in _scenes_loading.duplicate():
+		_take_scene(path)
 
 
 # ============================================================
@@ -665,21 +679,21 @@ func _place_on_table() -> void:
 
 
 ## The altered camp's own things on Table B, in the places of the first camp's (which `AlteredClearing` puts away): the lockbox, a box of its own (`ALTERED_LOCKBOX_ID`,
-## 0317, Sophia's broken camera in it, no key), and the photograph "Asleep" as it is now (not a collectible). Returns them, so that the caller can take them away again; nothing
+## 0317, a piece of Sophia's camera in it, no key), and the photograph "Asleep" as it is now (not a collectible). Returns them, so that the caller can take them away again; nothing
 ## if the table is gone.
 func build_altered_table_things() -> Array[Node3D]:
 	var made: Array[Node3D] = []
 	if log_table == null or not is_instance_valid(log_table):
 		return made
 
-	var box: JSLockbox = (load(LOCKBOX_SCENE_PATH) as PackedScene).instantiate() as JSLockbox
+	var box: JSLockbox = _scene(LOCKBOX_SCENE_PATH).instantiate() as JSLockbox
 	box.name = "JSLockboxAltered"
 	box.persistent_id = ALTERED_LOCKBOX_ID
 	box.starts_open = false
 	box.code = ALTERED_LOCKBOX_CODE.duplicate()
 	box.key_scene = null
 	box.photo_scene = null
-	box.content_scene = load(BROKEN_POLAROID_SCENE_PATH) as PackedScene
+	box.content_scene = _scene(BROKEN_POLAROID_SCENE_PATH)
 	box.content_at = BROKEN_POLAROID_IN_BOX
 	box.content_yaw = BROKEN_POLAROID_YAW
 	box.position = LOCKBOX_ON_TABLE + Vector3(0.0, TABLE_TOP_Y + 0.0005, 0.0)
@@ -688,7 +702,7 @@ func build_altered_table_things() -> Array[Node3D]:
 	log_table.add_child(box)
 	made.append(box)
 
-	var photo: Node3D = (load(ALTERED_PHOTO_SCENE_PATH) as PackedScene).instantiate() as Node3D
+	var photo: Node3D = _scene(ALTERED_PHOTO_SCENE_PATH).instantiate() as Node3D
 	photo.name = "PhotoSophiaAltered"
 	photo.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(SOPHIA_PHOTO_YAW)) * Basis(Vector3.RIGHT, -PI * 0.5), SOPHIA_PHOTO_ON_TABLE + Vector3(0.0, TABLE_TOP_Y + 0.0025, 0.0))
 	log_table.add_child(photo)
@@ -696,26 +710,41 @@ func build_altered_table_things() -> Array[Node3D]:
 	return made
 
 
-## Sophia's Polaroid, broken, as it lies in the altered camp's lockbox (its own frame: on y 0, about 27 by 16 cm in all): the broken camera (`PolaroidCameraModel.build_broken`,
-## the cracked, skewed housing and the sprung film door the tower's throw leaves), its lens ring beside it with the cracked glass up, and the flash bar.
+## Starts reading `ALTERED_TABLE_SCENES` on a worker thread (nothing waits for them) and keeps each one as it is ready.
+func _read_altered_scenes_ahead() -> void:
+	for path: String in ALTERED_TABLE_SCENES:
+		if not _scenes.has(path) and not _scenes_loading.has(path) and ResourceLoader.load_threaded_request(path, "PackedScene") == OK:
+			_scenes_loading.append(path)
+	while not _scenes_loading.is_empty() and is_inside_tree():
+		await get_tree().process_frame
+		for path: String in _scenes_loading.duplicate():
+			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				_take_scene(path)
+
+
+## A scene of `ALTERED_TABLE_SCENES`: as it was read ahead, waited for if it is still being read, or read now.
+func _scene(path: String) -> PackedScene:
+	if _scenes_loading.has(path):
+		_take_scene(path)
+	var scene: PackedScene = _scenes.get(path) as PackedScene
+	if scene == null:
+		scene = load(path) as PackedScene
+		_scenes[path] = scene
+	return scene
+
+
+func _take_scene(path: String) -> void:
+	_scenes_loading.erase(path)
+	_scenes[path] = ResourceLoader.load_threaded_get(path) as PackedScene
+
+
+## One piece of Sophia's Polaroid, as it lies in the altered camp's lockbox (its own frame: on y 0, about 8 by 5 cm): the cracked lens ring in its shard of the faceplate, the stripe's colours on it, and a chip of
+## the housing (`PolaroidCameraModel.build_fragment`). Not the camera: the camera is still whole on the tower's sill.
 static func _build_broken_polaroid(root: Node3D) -> void:
-	var camera: Node3D = Node3D.new()
-	camera.name = "Camera"
-	root.add_child(camera)
-	var pieces: Array[Node3D] = PolaroidCameraModel.build_broken(camera)
-	for piece: Node3D in pieces:
-		match piece.name:
-			"PieceLensRing":
-				piece.position = Vector3(0.095, 0.004, 0.035)
-				piece.rotation_degrees = Vector3(-90.0, 0.0, 25.0)
-			"PieceFlash":
-				piece.position = Vector3(0.1, 0.008, -0.045)
-				piece.rotation_degrees = Vector3(0.0, 70.0, 84.0)
-			"PieceChip0":
-				piece.position = Vector3(0.06, 0.002, 0.075)
-				piece.rotation_degrees = Vector3.ZERO
-			_:
-				piece.queue_free()
+	var piece: Node3D = Node3D.new()
+	piece.name = "Fragment"
+	root.add_child(piece)
+	PolaroidCameraModel.build_fragment(piece)
 
 
 ## A bench of a plank on two log stumps, on the fire's side of the table.

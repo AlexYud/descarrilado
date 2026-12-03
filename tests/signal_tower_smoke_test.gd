@@ -95,7 +95,7 @@ func _check_shape() -> void:
 	var back: Vector3 = _first_hit(inside, inside + Vector3(0.0, 0.0, -6.0))
 	var right: Vector3 = _first_hit(Vector3(0.0, 1.3, 1.65), Vector3(6.0, 1.3, 1.65))
 	var left: Vector3 = _first_hit(inside, inside + Vector3(-6.0, 0.0, 0.0))
-	var front: Vector3 = _first_hit(Vector3(1.5, 1.3, 0.0), Vector3(1.5, 1.3, 6.0))
+	var front: Vector3 = _first_hit(Vector3(1.5, 1.3, 1.1), Vector3(1.5, 1.3, 6.0))
 	_expect(absf(front.z - 2.0) < 0.03 and absf(back.z + 2.0) < 0.03, "the relay room is 4 m deep (front %.2f, back %.2f)" % [front.z, back.z])
 	_expect(absf(left.x + 2.0) < 0.03 and absf(right.x - 2.0) < 0.03, "and 4 m wide (left %.2f, right %.2f)" % [left.x, right.x])
 	var outer: Vector3 = _first_hit(Vector3(1.6, 1.3, 6.0), Vector3(1.6, 1.3, -6.0))
@@ -240,10 +240,13 @@ func _check_zones() -> void:
 	var note_in_table: Vector3 = table.to_local(juliana_note.global_position)
 	_expect(note_in_table.y < 0.7 and absf(note_in_table.x) < 0.2, "under the plank, between the crates (%s)" % str(note_in_table))
 
-	# Zone 2: the railway workbench (1.86 m by 0.86 m, its top 0.93 m high), with Sophia's folded letter on its top.
-	var daybed: Node3D = props.get_node("HeadQuarters/Workbench")
+	# Zone 2: the staff wardrobe on the right wall (1.2 m wide, 0.7 m deep, 2.05 m high, its two doors shut), and Sophia's folded letter on the short shelf on the wall beside it.
+	var wardrobe: Node3D = props.wardrobe
+	_expect(wardrobe != null and wardrobe.get_parent().name == "HeadQuarters" and is_zero_approx(props.wardrobe_right_door.rotation_degrees.y) and is_zero_approx(props.wardrobe_left_door.rotation_degrees.y), "a tall two-door wardrobe stands on the right wall, shut")
+	var daybed: Node3D = props.get_node("HeadQuarters/LetterShelf")
 	var note: Node3D = props.ground_items[&"sophia_note"]
-	_expect(daybed.is_ancestor_of(note) and absf(daybed.to_local(note.global_position).y - (SignalTowerProps.BENCH_TOP + 0.0022)) < 0.01, "Sophia's folded letter lies on the workbench's top")
+	_expect(daybed.is_ancestor_of(note) and absf(daybed.to_local(note.global_position).y - (SignalTowerProps.LEDGE_TOP + 0.0022)) < 0.01, "Sophia's folded letter lies on the shelf beside it")
+	_expect(note.global_position.distance_to(wardrobe.global_position) < 1.6, "near the wardrobe")
 	_expect(note.global_basis.z.dot(Vector3.UP) > 0.99, "lying face up")
 	_expect(note.get_visual_node().find_child("Squares", true, false) != null, "it is a sheet of graph paper")
 	_expect(props.find_child("WalkieTalkie", true, false) == null and props.find_child("SophiaJacket", true, false) == null, "there is no walkie-talkie and no jacket")

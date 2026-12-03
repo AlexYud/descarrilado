@@ -117,16 +117,16 @@ func _pose_standing() -> void:
 
 
 
-## Hanging, limp: straight down, the head and neck dropped forward, the arms at the sides and the feet pointing at the ground.
+## Hanging, limp: straight down from the neck, the head pulled over to one side and the chin down (the noose holds it up: it does not fall forward on the chest), the shoulders dropped, the arms at the sides and the feet pointing at the ground.
 func _pose_hanging() -> void:
 	skeleton.reset_bone_poses()
 	var angles: Dictionary = {
 		"Hips": Vector3(2.0, 0.0, 0.0), "Spine": Vector3(5.0, 0.0, 0.0), "Spine1": Vector3(6.0, 0.0, 0.0), "Spine2": Vector3(6.0, 0.0, 0.0),
-		"Neck": Vector3(38.0, 0.0, 0.0), "Head": Vector3(40.0, 0.0, 8.0),
+		"Neck": Vector3(16.0, 0.0, 14.0), "Head": Vector3(18.0, 4.0, 18.0),
 		"LeftUpLeg": Vector3(0.0, 0.0, -5.0), "RightUpLeg": Vector3(0.0, 0.0, 5.0), "LeftLeg": Vector3(2.0, 0.0, 0.0), "RightLeg": Vector3(2.0, 0.0, 0.0),
 		"LeftFoot": Vector3(46.0, 0.0, 0.0), "RightFoot": Vector3(52.0, 0.0, 0.0),
-		"LeftShoulder": Vector3(0.0, 0.0, -4.0), "RightShoulder": Vector3(0.0, 0.0, 4.0),
-		"LeftArm": Vector3(0.0, 0.0, -62.0), "RightArm": Vector3(0.0, 0.0, 62.0), "LeftForeArm": Vector3(0.0, -6.0, 0.0), "RightForeArm": Vector3(0.0, 6.0, 0.0),
+		"LeftShoulder": Vector3(0.0, 0.0, -12.0), "RightShoulder": Vector3(0.0, 0.0, 12.0),
+		"LeftArm": Vector3(0.0, 0.0, -70.0), "RightArm": Vector3(0.0, 0.0, 70.0), "LeftForeArm": Vector3(0.0, -6.0, 0.0), "RightForeArm": Vector3(0.0, 6.0, 0.0),
 	}
 	for bone_name: String in angles:
 		var bone: int = skeleton.find_bone(PREFIX + bone_name)
@@ -135,13 +135,14 @@ func _pose_hanging() -> void:
 		var degrees: Vector3 = angles[bone_name] as Vector3
 		skeleton.set_bone_pose_rotation(bone, Basis.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), deg_to_rad(degrees.z))).get_rotation_quaternion())
 
-## After `_pose_hanging`: limper, and wrong: the head lolled further to one side and forward, one arm hanging a little away from the body and turned, the other close; the shoulders uneven. Read from the posture, not from detail.
+## After `_pose_hanging`: limper, and wrong: the head lolled further over to one side (the noose under the other ear), the chin down; one arm hanging a little away from the body and turned, the other close; the shoulders uneven and
+## dropped. Read from the posture, not from detail.
 func loll() -> void:
 	if skeleton == null:
 		return
 	var angles: Dictionary = {
-		"Neck": Vector3(44.0, 0.0, 10.0), "Head": Vector3(46.0, 6.0, 24.0),
-		"LeftShoulder": Vector3(0.0, 0.0, -10.0), "RightShoulder": Vector3(0.0, 0.0, 9.0),
+		"Neck": Vector3(20.0, 0.0, 20.0), "Head": Vector3(22.0, 6.0, 26.0),
+		"LeftShoulder": Vector3(0.0, 0.0, -16.0), "RightShoulder": Vector3(0.0, 0.0, 13.0),
 		"LeftArm": Vector3(8.0, 0.0, -52.0), "LeftForeArm": Vector3(0.0, -14.0, 0.0), "LeftHand": Vector3(18.0, 0.0, 0.0),
 		"RightArm": Vector3(0.0, 0.0, 66.0),
 	}

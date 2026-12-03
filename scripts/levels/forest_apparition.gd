@@ -5,8 +5,10 @@ class_name ForestApparition
 ##
 ## It is built in the real forest, ahead of the window along the line to the distant house, long before the flash, and kept HIDDEN: nothing of it is there in the dark. Built from:
 ##   - a tree: the nearest of the forest's own trees (the dream intro's Terrain3D instances: `find_tree`) to the chosen place, whose trunk is the anchor; where there is no such tree (a test scene, a bare floor) a plain trunk is made;
-##   - a branch, a small bare limb from the trunk (the forest's trees have none at the right height and place) running sideways and a little toward the window, and a rope hanging from its tip;
-##   - the rigged silhouette (`SilhouetteFigure`, pose `hanging`) at the end of the rope, motionless, seen nearly in profile (the head fallen forward reads best from the side), the feet well off the ground;
+##   - a branch, a small bare limb from the trunk (the forest's trees have none at the right height and place) running sideways and a little toward the window, and a rope hanging taut from its tip;
+##   - the rigged silhouette (`SilhouetteFigure`, pose `hanging`) at the end of the rope, motionless, seen nearly in profile, the feet clear of the ground. The suspension is meant to be understood at a glance: the rope is pale
+##     hemp that catches the flash (the figure is black), it comes straight down from the branch to a knot under the ear and the noose round the neck (`_noose`), and the body hangs from that point (it is moved so that the knot is
+##     right under the branch: the weight is under the rope), the head pulled over to the other side and the chin down, the shoulders dropped, the arms and feet hanging (`SilhouetteFigure.loll`);
 ##   - a couple of leafy twigs (the forest's own foliage meshes) hanging from the branch, between the window and the body, so that vegetation partly covers it;
 ##   - one cold light (`lamp`) between the window and the tree, that the flash is: it lights the real trunks, branches, leaves and ground round about so that the body is a black shape against lit forest, not alone.
 ## The silhouette is depth-tested (the real forest in front of it hides what it should), and the whole thing stays hidden until `reveal`, which happens under the flash, and goes again (`conceal`) once the light has gone out, in the dark.
@@ -29,6 +31,10 @@ const CLEARANCE: float = 1.3
 const PELVIS_ABOVE_FEET: float = 0.93
 const NECK_ABOVE_PELVIS: float = 0.62
 const BARK: Color = Color(0.2, 0.15, 0.11)
+## The rope: pale old hemp (lighter than anything round it, so that a short stretch of it catches the flash), its thickness, and the noose's loop round the neck.
+const ROPE: Color = Color(0.52, 0.45, 0.34)
+const ROPE_RADIUS: float = 0.017
+const NOOSE_RADIUS: float = 0.072
 const EXPOSURE_GLIMPSE: int = 0
 const EXPOSURE_PARTIAL: int = 1
 const EXPOSURE_FULL: int = 2
@@ -51,6 +57,8 @@ var _full_light: float = 6.0
 var tree_foot: Vector3 = Vector3.ZERO
 var real_tree: bool = false
 var rope_top: Vector3 = Vector3.ZERO
+## Where the rope meets the noose (the knot, under the ear), once built.
+var knot: Vector3 = Vector3.ZERO
 var ground_y: float = 0.0
 var exposure: int = EXPOSURE_FULL
 var _light_scale: float = 1.0
@@ -138,10 +146,7 @@ func build(eye: Vector3, forward: Vector3, distance: float, lateral: float, grou
 	_limb(start, tip, 0.15, 0.04, bark)
 	# A short side twig, so that the branch does not read as a pole.
 	_limb(start + branch_direction * over.length() * 0.5 + Vector3.UP * 0.05, start + branch_direction * over.length() * 0.75 + across * side * 0.2 + Vector3.UP * 0.6, 0.045, 0.015, bark)
-	# The rope, to the back of the neck.
-	var neck: Vector3 = Vector3(rope_top.x, pelvis_y + NECK_ABOVE_PELVIS, rope_top.z)
-	_limb(rope_top, neck, 0.03, 0.03, bark)
-	# The figure: seen nearly in profile, its face turned a little toward the window, the head fallen forward.
+	# The figure: seen nearly in profile, its face turned a little toward the window, the head pulled over and down by the noose.
 	figure = SilhouetteFigure.new()
 	figure.name = "Figure"
 	figure.pose = &"hanging"
@@ -150,6 +155,16 @@ func build(eye: Vector3, forward: Vector3, distance: float, lateral: float, grou
 		figure.loll()
 	var facing: Basis = Basis.looking_at(flat, Vector3.UP) * Basis(Vector3.UP, deg_to_rad(66.0 * side))
 	figure.global_transform = Transform3D(facing, Vector3(rope_top.x, pelvis_y, rope_top.z))
+	# The knot is under the ear on the side the head is pulled away from; the body is moved (level) so that the knot is right under the branch's tip: it hangs from there.
+	knot = _knot_point()
+	figure.global_position += Vector3(rope_top.x - knot.x, 0.0, rope_top.z - knot.z)
+	knot = _knot_point()
+	# The rope, taut, straight down from the branch to the knot, and the noose round the neck.
+	var hemp: StandardMaterial3D = StandardMaterial3D.new()
+	hemp.albedo_color = ROPE
+	hemp.roughness = 1.0
+	_limb(rope_top + Vector3.UP * 0.03, knot, ROPE_RADIUS, ROPE_RADIUS, hemp)
+	_noose(hemp)
 	figure.set_rim(0.5, Color(0.3, 0.36, 0.42), 3.0)
 	figure.set_rim_band(pelvis_y + float(look[0]), pelvis_y + float(look[1]))
 	figure.material.render_priority = 1
@@ -172,6 +187,62 @@ func build(eye: Vector3, forward: Vector3, distance: float, lateral: float, grou
 	mist_strength = float(look[4])
 	_make_mist(Vector3(rope_top.x, pelvis_y + float(look[3]), rope_top.z) + flat * 3.5 + across * side * float(look[5]), float(look[2]))
 	visible = false
+
+
+## The bone `bone_name`'s origin in the world (the posed figure).
+func _bone_world(bone_name: String) -> Vector3:
+	var skeleton: Skeleton3D = figure.skeleton
+	var bone: int = skeleton.find_bone(SilhouetteFigure.PREFIX + bone_name)
+	if bone < 0:
+		return figure.global_position + Vector3.UP * NECK_ABOVE_PELVIS
+	return skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
+
+
+## Where the knot sits: at the top of the neck, under the ear on the side away from where the head has fallen (the rope pulls up on that side), a little behind.
+func _knot_point() -> Vector3:
+	var neck: Vector3 = _bone_world("Neck")
+	var head: Vector3 = _bone_world("Head")
+	var right: Vector3 = figure.global_basis.x.normalized()
+	var lean: float = signf((head - neck).dot(right))
+	if lean == 0.0:
+		lean = 1.0
+	var back: Vector3 = -figure.global_basis.z.normalized()
+	return head.lerp(neck, 0.2) - right * lean * NOOSE_RADIUS * 0.9 + back * 0.02 + Vector3.UP * 0.03
+
+
+## The noose: a loop of the same rope round the neck, tilted up toward the knot (the rope pulls it there), and the knot itself, a thick wrap.
+func _noose(hemp: Material) -> void:
+	var neck: Vector3 = _bone_world("Neck").lerp(_bone_world("Head"), 0.45)
+	var loop: TorusMesh = TorusMesh.new()
+	loop.inner_radius = NOOSE_RADIUS - ROPE_RADIUS * 1.6
+	loop.outer_radius = NOOSE_RADIUS
+	loop.rings = 16
+	loop.ring_segments = 6
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	ring.name = "Noose"
+	ring.mesh = loop
+	ring.material_override = hemp
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	# Its plane: level round the neck, then tipped so that its high side is the knot's.
+	var middle: Vector3 = Vector3(neck.x, (neck.y + knot.y) * 0.5 - 0.02, neck.z)
+	var to_knot: Vector3 = (knot - middle)
+	var flat_to_knot: Vector3 = Vector3(to_knot.x, 0.0, to_knot.z)
+	var tilt_axis: Vector3 = Vector3.UP.cross(flat_to_knot).normalized() if flat_to_knot.length() > 0.001 else Vector3.RIGHT
+	ring.global_transform = Transform3D(Basis(tilt_axis, deg_to_rad(-28.0)), middle + flat_to_knot.normalized() * 0.005)
+	var wrap: CylinderMesh = CylinderMesh.new()
+	wrap.top_radius = ROPE_RADIUS * 1.9
+	wrap.bottom_radius = ROPE_RADIUS * 2.1
+	wrap.height = 0.07
+	wrap.radial_segments = 6
+	wrap.rings = 1
+	var tie: MeshInstance3D = MeshInstance3D.new()
+	tie.name = "Knot"
+	tie.mesh = wrap
+	tie.material_override = hemp
+	tie.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(tie)
+	tie.global_position = knot + Vector3.DOWN * 0.01
 
 
 ## A tapered limb from `from` to `to` (world): a cylinder, thick end at `from`.

@@ -2,9 +2,10 @@
 
 [ext_resource type="Script" path="res://scripts/interactions/inspectable_interactable.gd" id="1_inspectable"]
 [ext_resource type="Script" path="res://scripts/environment/procedural_prop.gd" id="2_prop"]
+[ext_resource type="Script" path="res://scripts/interactions/inspect_reaction.gd" id="3_reaction"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_area"]
-size = Vector3(0.26, 0.12, 0.16)
+size = Vector3(0.13, 0.06, 0.1)
 
 [node name="BrokenPolaroid" type="Node3D"]
 script = ExtResource("1_inspectable")
@@ -21,5 +22,12 @@ metadata/inspect_fit_scale = 0.8
 [node name="InteractArea" type="Area3D" parent="."]
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="InteractArea"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 0.05, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.012, 0.02, 0.004)
 shape = SubResource("BoxShape3D_area")
+
+[node name="Reaction" type="Node" parent="."]
+script = ExtResource("3_reaction")
+inspect_id = &"broken_polaroid_altered"
+open_line = "CAPTION_JULIANA_CAMERA_PIECE"
+open_line_delay = 1.0
+persistent_id = &"broken_polaroid_altered"

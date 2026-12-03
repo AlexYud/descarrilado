@@ -11,7 +11,7 @@ class_name SignalTowerProps
 ##         1. the HQ desk, back left (a makeshift table of two crates and a plank with a drawer under it, two stools, a desk
 ##            lamp): Scraped Knee lies flat in the middle of the plank, and in the drawer (`DeskDrawer`, which slides out when it
 ##            is used) lies the note Juliana wrote;
-##         2. the railway workbench on the right wall (1.86 m by 0.86 m, with a dark, boarded space under it): Sophia's folded letter on graph paper;
+##         2. the staff wardrobe on the right wall (an old two-door coat wardrobe, 1.2 m wide, 0.7 m deep and 2.05 m high, shut), and beside it a short wall shelf with Sophia's folded letter on it;
 ##         3. the low shelf on the back wall: an open tin, with a few of a child's things on the lower board.
 ##       Also a relay cabinet, pipes, crates and a barrel, all kept out of the aisle.
 ##   Control cabin (upper level, floor at y 3.006)  the signal box's levers (a model), a stove under the stovepipe, a desk with a telegraph and a bench.
@@ -236,7 +236,7 @@ func _build_zones() -> void:
 	corner.name = "HeadQuarters"
 	add_child(corner)
 	_build_desk_zone(corner)
-	_build_workbench_zone(corner)
+	_build_wardrobe_zone(corner)
 	_build_shelf_zone(corner)
 
 	# Days counted in scratches on the wall beside the desk, in fives.
@@ -308,91 +308,190 @@ func _build_desk_zone(corner: Node3D) -> void:
 	_stool(corner, "StoolB", HQ_TABLE + Vector3(-0.45, 0.0, 0.78), -35.0)
 
 
-## Zone 2, the railway workbench along the right wall: a big, old, heavy maintenance bench of the signal box, 1.86 m long and 0.86 m deep, its top 0.93 m over the floor on four square legs, with the dark space under
-## it nearly 0.8 m high and a good deal longer than that: the wall side and the foot end are boarded up (old planks nailed to the legs, against the damp), an old canvas tarpaulin is thrown over the foot half and hangs down
-## the aisle side to 0.12 m over the floor, and only the head end (and the short stretch of the aisle side by it) is open: a black, deep recess a person could crawl into. On the top the tools of the place (a vise, an oil can, a coil
-## of cable, two wrenches) and Sophia's folded letter on graph paper. (The first visit to the room: nobody could think of the bench as a hiding place. After the loop `TowerGroundEncounter` puts her jacket far under it.)
-## The bench's frame: its origin on the floor at the middle, X across (the aisle is -X), Z along (the head end, the open one, is -Z).
-const BENCH_LENGTH: float = 1.86
-const BENCH_DEPTH: float = 0.86
-## The top's surface above the floor, and its thickness (the letter lies on it).
-const BENCH_TOP: float = 0.93
-const BENCH_TOP_THICK: float = 0.07
-## The aisle side's tarpaulin hangs from the bench's underside over this stretch of its length (bench frame, Z), down to `BENCH_TARP_HEM` over the floor.
-const BENCH_TARP_FROM: float = -0.42
-const BENCH_TARP_TO: float = 0.93
-const BENCH_TARP_HEM: float = 0.12
-## Before the tarpaulin, at the head end, the aisle side has a short valance of the same canvas hanging from the apron to this height over the floor: the opening there is a low slot (the eye comes down to it), so that from standing no line
-## of sight passes it to the recess.
-const BENCH_VALANCE_HEM: float = 0.45
-## The clear height under the aprons.
-const BENCH_CLEAR: float = 0.79
+## Zone 2, the staff wardrobe on the right wall: the signal box's old coat wardrobe (where the linemen's oilskins and caps were kept), a tall, plain cupboard of dark, aged boards on a plinth under a heavy cornice, 1.2 m wide,
+## 0.7 m deep and 2.05 m high (a grown person could stand in it), with two full-height panelled doors, each hung on two iron hinges at its outer edge and with a small iron knob by the middle. Inside it is all dark: a hat shelf, a
+## rail under it with two empty hangers, a linesman's cap left on the shelf. Shut on the first visit and nothing is offered at it; after the loop `TowerGroundEncounter` puts Sophia's torn jacket in it (crumpled on the floor of the right-hand
+## side) and its right door is the encounter's. Beside it, on the wall toward the front of the room, a short shelf on two brackets: Sophia's folded letter, two wrenches and a flat tin.
+## The wardrobe's frame: its origin on the floor at the middle of its foot, +X to the right as one faces its doors (the room's +Z), +Z out of its front (the room's -X).
+const WARDROBE_WIDTH: float = 1.2
+const WARDROBE_DEPTH: float = 0.7
+const WARDROBE_HEIGHT: float = 2.05
+## Where it stands (the middle of its foot, tower frame): its back a centimetre off the right wall, between the relay cabinet and the front corner.
+const WARDROBE_AT: Vector3 = Vector3(SignalTowerBuilder.ROOM_HALF - 0.01 - WARDROBE_DEPTH * 0.5, SignalTowerBuilder.FLOOR_TOP, 0.45)
+const WARDROBE_BOARD: float = 0.025
+## The inside's floor (over the plinth) and the underside of its top, over the room's floor.
+const WARDROBE_FLOOR: float = 0.125
+const WARDROBE_CEILING: float = 1.925
+## The doors: their thickness, their foot and head over the floor, each one's width (they meet in the middle with a hairline between), and the knob (its height over the floor, how far in from the leaf's free edge).
+const WARDROBE_DOOR_THICK: float = 0.025
+const WARDROBE_DOOR_BOTTOM: float = 0.105
+const WARDROBE_DOOR_TOP: float = 1.945
+const WARDROBE_DOOR_WIDTH: float = 0.598
+const WARDROBE_KNOB_HEIGHT: float = 1.05
+const WARDROBE_KNOB_IN: float = 0.055
+## The carcass's front edge (the doors close on it) and its back (wardrobe frame, Z).
+const WARDROBE_FRONT: float = WARDROBE_DEPTH * 0.5 - WARDROBE_DOOR_THICK - 0.003
+const WARDROBE_BACK: float = -WARDROBE_DEPTH * 0.5
+## The centre stile behind the meeting doors (both close against it): its width across the middle and its depth back from the carcass's front.
+const WARDROBE_MULLION_WIDTH: float = 0.09
+const WARDROBE_MULLION_DEPTH: float = 0.05
+## The hat shelf and the rail under it (over the floor), the shelf's depth from the back.
+const WARDROBE_SHELF_Y: float = 1.6
+const WARDROBE_SHELF_DEPTH: float = 0.3
+const WARDROBE_RAIL_Y: float = 1.5
+## The wood of the furniture models (`wood_cabinet_*`), darkened and aged for this one.
+const WOOD_COLOR_PATH: String = "res://assets/models/furniture/wood_cabinet_large/wood_cabinet_large_Wood051_1K-JPG_Color.jpg"
+const WOOD_NORMAL_PATH: String = "res://assets/models/furniture/wood_cabinet_large/wood_cabinet_large_Wood051_1K-JPG_NormalGL.jpg"
+const WOOD_ROUGHNESS_PATH: String = "res://assets/models/furniture/wood_cabinet_large/wood_cabinet_large_Wood051_1K-JPG_Roughness.png"
+## The letter's shelf on the right wall, toward the front of the room from the wardrobe (tower frame): its top over the floor, how far it stands out from the wall, its stretch along the wall (Z).
+const LEDGE_TOP: float = 1.02
+const LEDGE_DEPTH: float = 0.26
+const LEDGE_FROM: float = 1.3
+const LEDGE_TO: float = 1.8
+
+## The wardrobe and its two doors (each a hinge node at the leaf's outer edge, turned about Y to open: the right door opens with a positive angle, the left with a negative one). `TowerGroundEncounter` drives the right one.
+var wardrobe: Node3D = null
+var wardrobe_right_door: Node3D = null
+var wardrobe_left_door: Node3D = null
 
 
-func _build_workbench_zone(corner: Node3D) -> void:
-	var inner: float = SignalTowerBuilder.ROOM_HALF
-	var bench: Node3D = Node3D.new()
-	bench.name = "Workbench"
-	bench.position = Vector3(inner - 0.07 - BENCH_DEPTH * 0.5, SignalTowerBuilder.FLOOR_TOP, 0.45)
-	corner.add_child(bench)
-	var half_d: float = BENCH_DEPTH * 0.5
-	var half_l: float = BENCH_LENGTH * 0.5
-	var timber: StandardMaterial3D = _wood_pale
-	var skirt_wood: StandardMaterial3D = JunctionProps.weathered(Color(0.075, 0.058, 0.045), 4.0, 1.0)
-	# The top: heavy planks (one slab, with the seams between them), and a lip of oak at the ends.
-	HouseProps.add_box(bench, "Top", Vector3(BENCH_DEPTH, BENCH_TOP_THICK, BENCH_LENGTH), Vector3(0.0, BENCH_TOP - BENCH_TOP_THICK * 0.5, 0.0), timber)
-	for seam_x: float in [-0.14, 0.14]:
-		HouseProps.add_box(bench, "Seam", Vector3(0.006, 0.004, BENCH_LENGTH - 0.02), Vector3(seam_x, BENCH_TOP + 0.001, 0.0), HouseProps.black_material())
-	for end_z: float in [-half_l + 0.04, half_l - 0.04]:
-		HouseProps.add_box(bench, "Cleat", Vector3(BENCH_DEPTH + 0.02, 0.05, 0.08), Vector3(0.0, BENCH_TOP - BENCH_TOP_THICK - 0.025, end_z), _wood)
-	# The legs, square and heavy, and the aprons that tie them under the top (the clear height under them is `BENCH_CLEAR`).
-	# (None on the aisle side at the head end, where the eye comes in: the top is carried there by its apron and the wall side's legs, and a leg beside the lens would fill the view. The aisle side's are under the tarpaulin.)
-	for leg_x: float in [-half_d + 0.06, half_d - 0.06]:
-		for leg_z: float in [-half_l + 0.07, 0.2, half_l - 0.07]:
-			if leg_x < 0.0 and leg_z < -0.5:
-				continue
+func _build_wardrobe_zone(corner: Node3D) -> void:
+	wardrobe = Node3D.new()
+	wardrobe.name = "Wardrobe"
+	wardrobe.position = WARDROBE_AT
+	wardrobe.rotation_degrees = Vector3(0.0, -90.0, 0.0)
+	corner.add_child(wardrobe)
+	var half_w: float = WARDROBE_WIDTH * 0.5
+	var depth: float = WARDROBE_FRONT - WARDROBE_BACK
+	var mid_z: float = (WARDROBE_FRONT + WARDROBE_BACK) * 0.5
+	var board: float = WARDROBE_BOARD
+	var body_top: float = WARDROBE_CEILING + board
+	var outside: StandardMaterial3D = _aged_wood(Color(0.62, 0.49, 0.37))
+	var panel: StandardMaterial3D = _aged_wood(Color(0.5, 0.39, 0.29))
+	var inside: StandardMaterial3D = HouseProps.material(Color(0.05, 0.042, 0.035), 1.0)
+	var iron: StandardMaterial3D = HouseProps.material(Color(0.08, 0.075, 0.07), 0.55, 0.6)
 
-			HouseProps.add_box(bench, "Leg", Vector3(0.1, BENCH_CLEAR, 0.1), Vector3(leg_x, BENCH_CLEAR * 0.5, leg_z), _wood)
-	var apron_h: float = BENCH_TOP - BENCH_TOP_THICK - BENCH_CLEAR
-	HouseProps.add_box(bench, "ApronAisle", Vector3(0.05, apron_h, BENCH_LENGTH - 0.2), Vector3(-half_d + 0.06, BENCH_CLEAR + apron_h * 0.5, 0.0), _wood)
-	HouseProps.add_box(bench, "ApronHead", Vector3(BENCH_DEPTH - 0.2, apron_h, 0.05), Vector3(0.0, BENCH_CLEAR + apron_h * 0.5, -half_l + 0.07), _wood)
-	# The wall side and the foot end are boarded up to the aprons (planks nailed to the legs' outer faces): from under the bench the far side is dark old wood in shadow, not the lit brick of the tower's wall a hand's
-	# width away, and the space under reads as an enclosed, deep recess.
-	HouseProps.add_box(bench, "SkirtWall", Vector3(0.03, BENCH_CLEAR, BENCH_LENGTH - 0.02), Vector3(half_d - 0.005, BENCH_CLEAR * 0.5, 0.0), skirt_wood)
-	HouseProps.add_box(bench, "SkirtFoot", Vector3(BENCH_DEPTH - 0.02, BENCH_CLEAR, 0.03), Vector3(0.0, BENCH_CLEAR * 0.5, half_l - 0.005), skirt_wood)
-	# The tarpaulin: thrown over the aisle half of the foot end of the top, and hanging down the aisle side to the hem (the underside is not seen through it); a fold gathers at the floor.
-	var tarp: StandardMaterial3D = HouseProps.material(Color(0.07, 0.075, 0.065), 1.0)
-	var tarp_len: float = BENCH_TARP_TO - BENCH_TARP_FROM
-	var tarp_mid: float = (BENCH_TARP_FROM + BENCH_TARP_TO) * 0.5
-	HouseProps.add_box(bench, "TarpTop", Vector3(0.5, 0.02, 0.9), Vector3(-half_d + 0.25, BENCH_TOP + 0.011, 0.45), tarp, Vector3(0.0, 0.0, -1.5))
-	var hang_h: float = BENCH_TOP - BENCH_TARP_HEM
-	HouseProps.add_box(bench, "TarpHang", Vector3(0.025, hang_h, tarp_len), Vector3(-half_d - 0.005, BENCH_TARP_HEM + hang_h * 0.5, tarp_mid), tarp, Vector3(0.0, 0.0, 3.0))
-	var valance_len: float = BENCH_TARP_FROM + half_l
-	HouseProps.add_box(bench, "TarpValance", Vector3(0.025, BENCH_TOP - BENCH_VALANCE_HEM, valance_len), Vector3(-half_d - 0.005, BENCH_VALANCE_HEM + (BENCH_TOP - BENCH_VALANCE_HEM) * 0.5, -half_l + valance_len * 0.5), tarp, Vector3(0.0, 0.0, 2.0))
-	HouseProps.add_box(bench, "TarpFold", Vector3(0.05, 0.22, 0.55), Vector3(-half_d - 0.025, 0.2, 0.45), tarp, Vector3(0.0, 7.0, 6.0))
-	# Things stored under it, against the foot end, in the dark: a crate, a roll of canvas and a bucket, so that the recess is full of shapes (nothing in it but the jacket moves, ever).
-	var stored: StandardMaterial3D = JunctionProps.weathered(Color(0.1, 0.08, 0.06), 3.0, 1.0)
-	HouseProps.add_box(bench, "StoredCrate", Vector3(0.34, 0.26, 0.3), Vector3(0.2, 0.13, 0.72), stored, Vector3(0.0, 14.0, 0.0))
-	HouseProps.add_cylinder(bench, "StoredRoll", 0.07, 0.6, Vector3(-0.1, 0.07, 0.82), tarp, Vector3(0.0, 0.0, 90.0))
-	HouseProps.add_cylinder(bench, "StoredBucket", 0.1, 0.25, Vector3(-0.26, 0.125, 0.6), _rust)
-	# Only the top and the legs are solid: the space under the bench is open (nobody can go under it, and the beam and the eye can).
-	HouseProps.add_solid(bench, "Solid", Vector3(BENCH_DEPTH, 0.3, BENCH_LENGTH), Vector3(0.0, BENCH_TOP - 0.15, 0.0))
+	# The carcass: the plinth, two sides, the bottom, the top, the back; a heavy cornice over it, proud of the front and the sides.
+	HouseProps.add_box(wardrobe, "Plinth", Vector3(WARDROBE_WIDTH - 0.02, 0.1, depth - 0.04), Vector3(0.0, 0.05, mid_z - 0.01), panel)
+	for side: float in [-1.0, 1.0]:
+		HouseProps.add_box(wardrobe, "Side", Vector3(board, body_top - 0.1, depth), Vector3(side * (half_w - board * 0.5), 0.1 + (body_top - 0.1) * 0.5, mid_z), outside)
+	HouseProps.add_box(wardrobe, "Bottom", Vector3(WARDROBE_WIDTH - board * 2.0, board, depth), Vector3(0.0, WARDROBE_FLOOR - board * 0.5, mid_z), outside)
+	HouseProps.add_box(wardrobe, "Top", Vector3(WARDROBE_WIDTH, board, depth), Vector3(0.0, WARDROBE_CEILING + board * 0.5, mid_z), outside)
+	HouseProps.add_box(wardrobe, "Back", Vector3(WARDROBE_WIDTH - board * 2.0, body_top - 0.1, 0.012), Vector3(0.0, 0.1 + (body_top - 0.1) * 0.5, WARDROBE_BACK + 0.006), outside)
+	HouseProps.add_box(wardrobe, "Cornice", Vector3(WARDROBE_WIDTH + 0.05, 0.07, WARDROBE_DEPTH + 0.025), Vector3(0.0, body_top + 0.035, 0.0125), outside)
+	HouseProps.add_box(wardrobe, "CorniceCap", Vector3(WARDROBE_WIDTH + 0.08, 0.03, WARDROBE_DEPTH + 0.04), Vector3(0.0, WARDROBE_HEIGHT - 0.015, 0.02), panel)
 
-	# What lies on the top (the head half; the foot half is under the tarpaulin): an iron bench vise bolted at the wall side, a rusty oil can, a coil of cable, two wrenches, a flat tin.
-	var vise: StandardMaterial3D = HouseProps.material(Color(0.1, 0.1, 0.1), 0.6, 0.5)
-	HouseProps.add_box(bench, "ViseBase", Vector3(0.2, 0.05, 0.24), Vector3(half_d - 0.17, BENCH_TOP + 0.025, -0.6), vise)
-	HouseProps.add_box(bench, "ViseJaw", Vector3(0.16, 0.1, 0.05), Vector3(half_d - 0.17, BENCH_TOP + 0.1, -0.5), vise)
-	HouseProps.add_cylinder(bench, "ViseScrew", 0.014, 0.28, Vector3(half_d - 0.17, BENCH_TOP + 0.07, -0.67), vise, Vector3(90.0, 0.0, 0.0))
-	HouseProps.add_cylinder(bench, "ViseHandle", 0.01, 0.2, Vector3(half_d - 0.17, BENCH_TOP + 0.07, -0.81), vise, Vector3(0.0, 0.0, 90.0))
-	HouseProps.add_cylinder(bench, "OilCan", 0.05, 0.16, Vector3(-0.06, BENCH_TOP + 0.08, -0.28), _rust)
-	HouseProps.add_cylinder(bench, "OilCanSpout", 0.008, 0.14, Vector3(-0.1, BENCH_TOP + 0.19, -0.28), _rust, Vector3(0.0, 0.0, 50.0))
-	HouseProps.add_cylinder(bench, "CableCoil", 0.13, 0.07, Vector3(0.12, BENCH_TOP + 0.035, -0.12), HouseProps.material(Color(0.06, 0.06, 0.06), 0.8))
-	HouseProps.add_box(bench, "WrenchA", Vector3(0.02, 0.008, 0.3), Vector3(-0.2, BENCH_TOP + 0.004, -0.72), _iron, Vector3(0.0, 12.0, 0.0))
-	HouseProps.add_box(bench, "WrenchB", Vector3(0.022, 0.008, 0.24), Vector3(-0.27, BENCH_TOP + 0.004, -0.58), _iron, Vector3(0.0, -18.0, 0.0))
-	HouseProps.add_box(bench, "FlatTin", Vector3(0.14, 0.03, 0.1), Vector3(0.18, BENCH_TOP + 0.015, 0.14), _brass, Vector3(0.0, 20.0, 0.0))
+	# Inside: every face lined with dark, old boards (the light from the door dies in it), the hat shelf, the rail on two brackets, two empty wire hangers on the right-hand side and a linesman's cap on the shelf.
+	var in_w: float = WARDROBE_WIDTH - board * 2.0 - 0.004
+	var in_h: float = WARDROBE_CEILING - WARDROBE_FLOOR
+	var in_d: float = depth - 0.012
+	HouseProps.add_box(wardrobe, "InnerBack", Vector3(in_w, in_h, 0.004), Vector3(0.0, WARDROBE_FLOOR + in_h * 0.5, WARDROBE_BACK + 0.014), inside)
+	HouseProps.add_box(wardrobe, "InnerFloor", Vector3(in_w, 0.004, in_d), Vector3(0.0, WARDROBE_FLOOR + 0.002, mid_z + 0.006), inside)
+	HouseProps.add_box(wardrobe, "InnerTop", Vector3(in_w, 0.004, in_d), Vector3(0.0, WARDROBE_CEILING - 0.002, mid_z + 0.006), inside)
+	for side: float in [-1.0, 1.0]:
+		HouseProps.add_box(wardrobe, "InnerSide", Vector3(0.004, in_h, in_d), Vector3(side * (half_w - board - 0.002), WARDROBE_FLOOR + in_h * 0.5, mid_z + 0.006), inside)
+	# The centre stile, floor to top, between the two doors' openings.
+	HouseProps.add_box(wardrobe, "Mullion", Vector3(WARDROBE_MULLION_WIDTH, in_h, WARDROBE_MULLION_DEPTH), Vector3(0.0, WARDROBE_FLOOR + in_h * 0.5, WARDROBE_FRONT - WARDROBE_MULLION_DEPTH * 0.5), outside)
+	var shelf_z: float = WARDROBE_BACK + 0.012 + WARDROBE_SHELF_DEPTH * 0.5
+	HouseProps.add_box(wardrobe, "HatShelf", Vector3(in_w, 0.02, WARDROBE_SHELF_DEPTH), Vector3(0.0, WARDROBE_SHELF_Y, shelf_z), panel)
+	var rail_z: float = WARDROBE_BACK + 0.012 + WARDROBE_SHELF_DEPTH * 0.7
+	HouseProps.add_cylinder(wardrobe, "Rail", 0.011, in_w - 0.01, Vector3(0.0, WARDROBE_RAIL_Y, rail_z), iron, Vector3(0.0, 0.0, 90.0))
+	for side: float in [-1.0, 1.0]:
+		HouseProps.add_box(wardrobe, "RailBracket", Vector3(0.012, 0.12, 0.03), Vector3(side * (half_w - board - 0.01), WARDROBE_RAIL_Y + 0.04, rail_z), iron)
+	for hanger_x: float in [0.17, 0.43]:
+		_hanger(wardrobe, Vector3(hanger_x, WARDROBE_RAIL_Y, rail_z), iron)
+	var cap: Node3D = Node3D.new()
+	cap.name = "LinesmanCap"
+	cap.position = Vector3(0.3, WARDROBE_SHELF_Y + 0.01, shelf_z - 0.03)
+	cap.rotation_degrees = Vector3(0.0, 24.0, 0.0)
+	wardrobe.add_child(cap)
+	var serge: StandardMaterial3D = HouseProps.material(Color(0.07, 0.08, 0.1), 0.95)
+	HouseProps.add_cylinder(cap, "Crown", 0.1, 0.065, Vector3(0.0, 0.0325, 0.0), serge)
+	HouseProps.add_cylinder(cap, "Band", 0.102, 0.022, Vector3(0.0, 0.011, 0.0), HouseProps.material(Color(0.02, 0.02, 0.02), 0.5))
+	HouseProps.add_box(cap, "Peak", Vector3(0.13, 0.006, 0.07), Vector3(0.0, 0.006, 0.12), HouseProps.material(Color(0.015, 0.015, 0.015), 0.3), Vector3(-8.0, 0.0, 0.0))
 
-	# Sophia's folded letter lies on the top, a little turned.
-	_place_ground_item(&"sophia_note", "res://scenes/objects/signal_tower/tower_sophia_note.tscn", bench, Vector3(-0.17, BENCH_TOP + 0.0022, -0.46), Vector3(-90.0, 12.0, 0.0))
+	# The doors: the left one (hinged on the left side) and the right one (hinged on the right side), overlaying the front; each a framed leaf (stiles and rails proud of two sunk panels) with a small iron knob by the middle.
+	wardrobe_left_door = _wardrobe_door("DoorLeft", -1.0, outside, panel, iron)
+	wardrobe_right_door = _wardrobe_door("DoorRight", 1.0, outside, panel, iron)
+	for side: float in [-1.0, 1.0]:
+		for hinge_y: float in [0.3, 1.72]:
+			HouseProps.add_cylinder(wardrobe, "Hinge", 0.008, 0.07, Vector3(side * half_w, hinge_y, WARDROBE_DEPTH * 0.5 - 0.004), iron)
+
+	# Solid: the plinth and the bottom, the two sides, the back, the top with its cornice (the inside is open: only its doors close it), and each door on its hinge.
+	HouseProps.add_solid(wardrobe, "SolidBottom", Vector3(WARDROBE_WIDTH, WARDROBE_FLOOR, depth), Vector3(0.0, WARDROBE_FLOOR * 0.5, mid_z))
+	for side: float in [-1.0, 1.0]:
+		HouseProps.add_solid(wardrobe, "SolidSide", Vector3(board, body_top, depth), Vector3(side * (half_w - board * 0.5), body_top * 0.5, mid_z))
+	HouseProps.add_solid(wardrobe, "SolidMullion", Vector3(WARDROBE_MULLION_WIDTH, in_h, WARDROBE_MULLION_DEPTH), Vector3(0.0, WARDROBE_FLOOR + in_h * 0.5, WARDROBE_FRONT - WARDROBE_MULLION_DEPTH * 0.5))
+	HouseProps.add_solid(wardrobe, "SolidBack", Vector3(WARDROBE_WIDTH, body_top, 0.026), Vector3(0.0, body_top * 0.5, WARDROBE_BACK + 0.013))
+	HouseProps.add_solid(wardrobe, "SolidTop", Vector3(WARDROBE_WIDTH + 0.05, WARDROBE_HEIGHT - WARDROBE_CEILING, WARDROBE_DEPTH + 0.025), Vector3(0.0, (WARDROBE_HEIGHT + WARDROBE_CEILING) * 0.5, 0.0125))
+
+	# Beside it on the wall, toward the front: the short shelf on two iron brackets with two wrenches and a flat tin, and Sophia's folded letter on it, a little turned.
+	var ledge: Node3D = Node3D.new()
+	ledge.name = "LetterShelf"
+	ledge.position = Vector3(SignalTowerBuilder.ROOM_HALF - LEDGE_DEPTH * 0.5, SignalTowerBuilder.FLOOR_TOP, (LEDGE_FROM + LEDGE_TO) * 0.5)
+	corner.add_child(ledge)
+	var ledge_len: float = LEDGE_TO - LEDGE_FROM
+	HouseProps.add_box(ledge, "Board", Vector3(LEDGE_DEPTH, 0.04, ledge_len), Vector3(0.0, LEDGE_TOP - 0.02, 0.0), _wood_pale)
+	for bracket_z: float in [-ledge_len * 0.5 + 0.08, ledge_len * 0.5 - 0.08]:
+		HouseProps.add_box(ledge, "Bracket", Vector3(LEDGE_DEPTH - 0.04, 0.03, 0.02), Vector3(0.02, LEDGE_TOP - 0.12, bracket_z), iron, Vector3(0.0, 0.0, -24.0))
+	HouseProps.add_solid(ledge, "Solid", Vector3(LEDGE_DEPTH, 0.06, ledge_len), Vector3(0.0, LEDGE_TOP - 0.03, 0.0))
+	HouseProps.add_box(ledge, "WrenchA", Vector3(0.02, 0.008, 0.24), Vector3(0.05, LEDGE_TOP + 0.004, ledge_len * 0.5 - 0.15), _iron, Vector3(0.0, 12.0, 0.0))
+	HouseProps.add_box(ledge, "WrenchB", Vector3(0.022, 0.008, 0.2), Vector3(-0.04, LEDGE_TOP + 0.004, ledge_len * 0.5 - 0.22), _iron, Vector3(0.0, -18.0, 0.0))
+	HouseProps.add_box(ledge, "FlatTin", Vector3(0.12, 0.03, 0.09), Vector3(0.0, LEDGE_TOP + 0.015, -ledge_len * 0.5 + 0.1), _brass, Vector3(0.0, 20.0, 0.0))
+	_place_ground_item(&"sophia_note", "res://scenes/objects/signal_tower/tower_sophia_note.tscn", ledge, Vector3(-0.02, LEDGE_TOP + 0.0022, -0.03), Vector3(-90.0, 12.0, 0.0))
+
+
+## One of the wardrobe's doors: `side` -1 is the left one, +1 the right one. A hinge node at the leaf's outer front corner (it turns about Y; the leaf runs from it toward the middle), the leaf with its frame and panels, the knob.
+func _wardrobe_door(door_name: String, side: float, frame: StandardMaterial3D, panel: StandardMaterial3D, iron: StandardMaterial3D) -> Node3D:
+	var hinge: Node3D = Node3D.new()
+	hinge.name = door_name
+	hinge.position = Vector3(side * WARDROBE_WIDTH * 0.5, WARDROBE_DOOR_BOTTOM, WARDROBE_DEPTH * 0.5)
+	wardrobe.add_child(hinge)
+	var w: float = WARDROBE_DOOR_WIDTH
+	var h: float = WARDROBE_DOOR_TOP - WARDROBE_DOOR_BOTTOM
+	var t: float = WARDROBE_DOOR_THICK
+	# (The leaf's middle, along it from the hinge toward the wardrobe's middle.)
+	var mid_x: float = -side * w * 0.5
+	HouseProps.add_box(hinge, "Leaf", Vector3(w, h, t), Vector3(mid_x, h * 0.5, -t * 0.5), panel)
+	var stile: float = 0.07
+	for edge: float in [0.0, 1.0]:
+		HouseProps.add_box(hinge, "Stile", Vector3(stile, h, 0.008), Vector3(-side * (stile * 0.5 + edge * (w - stile)), h * 0.5, 0.004), frame)
+	for rail: Vector2 in [Vector2(0.05, 0.1), Vector2(0.6, 0.08), Vector2(h - 0.04, 0.08)]:
+		HouseProps.add_box(hinge, "Rail", Vector3(w - stile * 2.0, rail.y, 0.008), Vector3(mid_x, rail.x, 0.004), frame)
+	var knob_x: float = -side * (w - WARDROBE_KNOB_IN)
+	var knob_y: float = WARDROBE_KNOB_HEIGHT - WARDROBE_DOOR_BOTTOM
+	HouseProps.add_cylinder(hinge, "KnobStem", 0.007, 0.03, Vector3(knob_x, knob_y, 0.015), iron, Vector3(90.0, 0.0, 0.0))
+	HouseProps.add_cylinder(hinge, "Knob", 0.017, 0.016, Vector3(knob_x, knob_y, 0.034), iron, Vector3(90.0, 0.0, 0.0))
+	HouseProps.add_box(hinge, "KnobRose", Vector3(0.03, 0.05, 0.004), Vector3(knob_x, knob_y, 0.009), iron)
+	HouseProps.add_solid(hinge, "Solid", Vector3(w, h, t), Vector3(mid_x, h * 0.5, -t * 0.5))
+	return hinge
+
+
+## An empty wire hanger hanging from the rail at `at` (its hook on the rail, its shoulders along the wardrobe's depth).
+func _hanger(parent: Node3D, at: Vector3, wire: StandardMaterial3D) -> void:
+	var hanger: Node3D = Node3D.new()
+	hanger.name = "Hanger"
+	hanger.position = at
+	parent.add_child(hanger)
+	HouseProps.add_cylinder(hanger, "Hook", 0.003, 0.07, Vector3(0.0, -0.025, 0.0), wire)
+	for shoulder: float in [-1.0, 1.0]:
+		HouseProps.add_cylinder(hanger, "Shoulder", 0.003, 0.21, Vector3(0.0, -0.1025, shoulder * 0.095), wire, Vector3(-shoulder * 66.0, 0.0, 0.0))
+	HouseProps.add_cylinder(hanger, "Bar", 0.003, 0.38, Vector3(0.0, -0.145, 0.0), wire, Vector3(90.0, 0.0, 0.0))
+
+
+## The furniture models' wood (`wood_cabinet_*`: their colour, normal and roughness maps), tinted to `tint` (darker and duller for an old piece), mapped on the box's own faces at a metre a tile.
+func _aged_wood(tint: Color) -> StandardMaterial3D:
+	var result: StandardMaterial3D = StandardMaterial3D.new()
+	result.albedo_color = tint
+	result.albedo_texture = load(WOOD_COLOR_PATH) as Texture2D
+	result.normal_enabled = true
+	result.normal_texture = load(WOOD_NORMAL_PATH) as Texture2D
+	result.normal_scale = 0.6
+	result.roughness_texture = load(WOOD_ROUGHNESS_PATH) as Texture2D
+	result.roughness = 1.0
+	result.uv1_triplanar = true
+	result.uv1_scale = Vector3(1.0, 1.0, 1.0)
+	return result
 
 
 ## Zone 3, the low shelf on the back wall: an open tin, and a few of a child's things on the lower board.
@@ -521,8 +620,9 @@ func _build_polaroid(cabin: Node3D) -> void:
 	polaroid.stand_on_sill()
 
 
-## Where the lantern stands (on the desk, toward the window end, tower frame), how strong its light is and how far it reaches; where the moon comes from and what it falls on (the sill).
-const LANTERN_AT: Vector3 = Vector3(0.3, SignalTowerBuilder.BASE_HEIGHT + 0.775, -1.84)
+## Where the lantern stands (on the desk, tower frame), how strong its light is and how far it reaches; where the moon comes from and what it falls on (the sill). The lantern is at the desk's end by the camera's window,
+## the back corner, at the sill's height: its warm light rakes along the sill and picks the camera out from the room (and from the door, its glow leads the eye to it), while the moon comes in on it cold from outside.
+const LANTERN_AT: Vector3 = Vector3(-0.12, SignalTowerBuilder.BASE_HEIGHT + 0.775, -1.86)
 const LANTERN_ENERGY: float = 0.3
 const LANTERN_RANGE: float = 2.9
 const MOON_FROM: Vector3 = Vector3(-0.2, 6.5, -4.7)
@@ -687,8 +787,7 @@ func _build_desk(cabin: Node3D) -> void:
 	HouseProps.add_box(desk, "Sounder", Vector3(0.07, 0.07, 0.05), Vector3(-0.47, 0.84, 0.0), _iron)
 	HouseProps.add_box(desk, "LogCover", Vector3(0.34, 0.012, 0.24), Vector3(0.1, 0.781, 0.05), HouseProps.material(Color(0.2, 0.1, 0.07), 0.9), Vector3(0.0, 8.0, 0.0))
 	HouseProps.add_box(desk, "LogPages", Vector3(0.3, 0.014, 0.21), Vector3(0.1, 0.789, 0.05), HouseProps.material(HouseProps.PAPER, 0.96), Vector3(0.0, 8.0, 0.0))
-
-	_stool(cabin, "DeskStool", desk.position + Vector3(0.1, 0.0, 0.75), 140.0)
+	# (No stool by it: the one that stood here was in the way from the door to the camera on the sill, and in the line of sight to it.)
 
 
 ## A plain wooden bench along the +X wall, between the balcony door and the small window.

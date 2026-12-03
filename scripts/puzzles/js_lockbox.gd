@@ -48,7 +48,7 @@ const DIM_FROM_DEGREES: float = 40.0
 @export var persistent_id: StringName = &"js_lockbox"
 @export var key_scene: PackedScene
 @export var photo_scene: PackedScene
-## Anything else the box holds (an inspectable thing, not taken: the altered camp's broken camera), lying on the padding at `content_at` (the box's frame, the padding's top at y = `FigClearingProps.LOCKBOX_PADDING_TOP`), turned `content_yaw` degrees.
+## Anything else the box holds (an inspectable thing, not taken: the altered camp's piece of Sophia's camera), lying on the padding at `content_at` (the box's frame, the padding's top at y = `FigClearingProps.LOCKBOX_PADDING_TOP`), turned `content_yaw` degrees.
 @export var content_scene: PackedScene
 @export var content_at: Vector3 = Vector3.ZERO
 @export var content_yaw: float = 0.0

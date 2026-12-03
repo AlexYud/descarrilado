@@ -100,9 +100,13 @@ func _run() -> void:
 	light.set("flashlight_on", true)
 	player.global_position = tower.to_global(Vector3(-0.6, 0.1, 1.0))
 	await _frames(8)
-	encounter.press_look(player)
-	await _until(func() -> bool: return encounter.phase == TowerGroundEncounter.Phase.WAIT_F, 3000)
-	encounter.confirm_flashlight()
+	# The wardrobe: E takes hold of its right door, and the mouse opens it (pixels of `screen_relative`, to the right) until the jacket is seen; the sounds upstairs follow.
+	encounter.press_wardrobe(player)
+	await _until(func() -> bool: return encounter.is_gripping_wardrobe(), 3000)
+	var open_wardrobe: Callable = func() -> bool:
+		encounter.drag_wardrobe(12.0)
+		return encounter.reveal_fired
+	await _until(open_wardrobe, 3000)
 	# The game's own clock (scaled), from the first footfall: when the shutter is heard and when the presence first sounds.
 	var st: Dictionary = {"t": -1.0, "shutter": -1.0, "start": -1.0, "before_end": false}
 	var ok: bool = await _until(func() -> bool:

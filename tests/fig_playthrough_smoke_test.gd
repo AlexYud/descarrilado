@@ -106,7 +106,7 @@ func _run() -> void:
 		_expect(altered.is_applied and clearing.get_node("Scenery/Tent2").visible == false and not album.visible and altered.note != null, "(altered run) Sophia's tent gone, the album gone, the page on Table A")
 		_expect((clearing.get_node("CampDressing") as FigClearingProps).lockbox == null and not (clearing.get_node("CampDressing") as FigClearingProps).seats[0].visible and (clearing.get_node("CampDressing") as FigClearingProps).seats[1].visible and clearing.fire.baseline < 1.0, "(altered run) Table B is emptied, one log is left round a weaker fire")
 
-	# 3c. The tower's ground floor, as the story has it (the camera upstairs only appears after it): the key unlocks the door, four presses force it, the look under the cot, the jacket, the sounds from above.
+	# 3c. The tower's ground floor, as the story has it (the camera upstairs only appears after it): the key unlocks the door, four presses force it, the wardrobe's two presses, the jacket, the sounds from above.
 	var camera_before: TowerPolaroid = tower.props.polaroid
 	_expect(not camera_before.available and not camera_before.can_interact(player), "before the ground floor the cabin has no camera")
 	await _ground_floor()
@@ -268,7 +268,7 @@ func _slot_data(item_id: String) -> Dictionary:
 	return {}
 
 
-## "The Barricade" with the game's own interactions (`TowerGroundEncounter`): barricaded door, four presses, the room, the look, the key, the jacket, the climax overhead, control back; nothing of the cabin is started.
+## "The Barricade" with the game's own interactions (`TowerGroundEncounter`): barricaded door, four presses, the room, the wardrobe, the jacket, the climax overhead, control back; nothing of the cabin is started.
 func _ground_floor() -> void:
 	var encounter: TowerGroundEncounter = tower.ground_encounter
 	await _until(func() -> bool: return encounter.state == TowerGroundEncounter.State.BARRICADED, 5.0)
@@ -300,10 +300,14 @@ func _ground_floor() -> void:
 	player.velocity = Vector3.ZERO
 	for i: int in 6:
 		await get_tree().physics_frame
-	encounter.press_look(player)
-	await _until(func() -> bool: return encounter.phase == TowerGroundEncounter.Phase.WAIT_F, 30.0)
-	_expect(encounter.flash_level == 0.0 and encounter.hint_shown, "(ground floor) the gap is black and waits for the flashlight key")
-	encounter.confirm_flashlight()
+	encounter.press_wardrobe(player)
+	await _until(func() -> bool: return encounter.is_gripping_wardrobe(), 30.0)
+	_expect(encounter.is_gripping_wardrobe() and encounter.wardrobe_door_angle() < 0.01 and not encounter.reveal_fired, "(ground floor) E takes hold of the wardrobe's right door; nothing opens until the mouse moves it")
+	# The mouse on the door (pixels of `screen_relative`, to the right) until the jacket is seen.
+	var open_wardrobe: Callable = func() -> bool:
+		encounter.drag_wardrobe(12.0)
+		return encounter.reveal_fired
+	await _until(open_wardrobe, 30.0)
 	await _until(func() -> bool: return events.has(&"sophia_line"), 40.0)
 	await _until(func() -> bool: return not encounter.climax_started, 10.0)
 	_expect(encounter.state == TowerGroundEncounter.State.DONE and not player.view_locked and not tower.camera_sequence.running and not bool(SaveManager.get_state_value(&"puzzles", &"fig_tower_cinematic_done", false)), "(ground floor) the jacket, the scream and the shutter are over, the player is free and the cabin's cinematic has not started")

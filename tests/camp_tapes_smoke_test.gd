@@ -6,7 +6,7 @@ extends Node
 ##     stops it (its line cleared, the reels still); left alone it stops by itself at its end. The lockbox is 0412 (a wrong code does nothing), the key is in it and is not given by the opening;
 ##     Photo 2 shows the ticket (its texture) and asks about it on its back.
 ##   - B (altered): the recorder is still there (FIG_TAPE_B), the album is not, the note is; the first camp's lockbox and photograph are put away, the altered camp's own are in their places: a
-##     lockbox of its own state (0317, the broken camera in it as an inspectable, no key: the tower's key is not touched) and the altered photograph (an inspectable, not a collectible; its back says
+##     lockbox of its own state (0317, a piece of Sophia's camera in it as an inspectable (its lens ring in a shard of the faceplate, not the whole camera), no key: the tower's key is not touched) and the altered photograph (an inspectable, not a collectible; its back says
 ##     03:17). A saved and reloaded B keeps the altered box open. Moving the story on under a playing tape (the wake-up) stops it, unheard, and clears its line.
 ##   - The restored camp: the recorder offers nothing by hand; the album's finale plays FIG_RECORDING (the new tape; no line after it).
 ##   - The wagon's train ticket: front and back as written (the back's English in every language).
@@ -70,6 +70,20 @@ func _at_recorder() -> void:
 		player.global_position = stand
 		player.velocity = Vector3.ZERO
 		await get_tree().physics_frame
+
+
+## The bounds of every mesh under `root`, in `root`'s own frame.
+func _visual_bounds(root: Node3D) -> AABB:
+	var box: AABB = AABB()
+	var first: bool = true
+	if root == null:
+		return box
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		var local: AABB = (root.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
+		box = local if first else box.merge(local)
+		first = false
+	return box
 
 
 func _seconds(seconds: float) -> void:
@@ -155,9 +169,9 @@ func _run() -> void:
 	var face: MeshInstance3D = photo.get_node("Visual/Face") as MeshInstance3D if photo != null else null
 	var tex: Texture2D = (face.get_surface_override_material(0) as StandardMaterial3D).albedo_texture if face != null else null
 	_expect(tex != null and tex.resource_path.ends_with("photo_sophia_0412.png"), "Photo 2 is the picture with the 0412 ticket in it (%s)" % (tex.resource_path if tex != null else "none"))
-	_expect(tr("PHOTO_NOTE_SOPHIA").begins_with("You fell asleep holding the ticket") and not tr("PHOTO_NOTE_SOPHIA").contains("03:17"), "and its back speaks of the ticket in her hand (no 03:17 on it)")
+	_expect(tr("PHOTO_NOTE_SOPHIA").begins_with("You fell asleep holding your 0412 ticket") and not tr("PHOTO_NOTE_SOPHIA").contains("03:17"), "and its back speaks of the ticket in her hand (no 03:17 on it)")
 	GameSettings.set_text_locale("pt_BR", false)
-	_expect(tr("PHOTO_NOTE_SOPHIA").begins_with("Você dormiu segurando a passagem"), "(in Portuguese: 'Você dormiu segurando a passagem')")
+	_expect(tr("PHOTO_NOTE_SOPHIA").begins_with("Você dormiu segurando a passagem do 0412"), "(in Portuguese: 'Você dormiu segurando a passagem')")
 	GameSettings.set_text_locale("en", false)
 
 	# ---- B: the altered camp (Photo 2 read, the key taken, the switch made).
@@ -183,7 +197,12 @@ func _run() -> void:
 			box_b.turn_wheel(int(step[0]), 1)
 	await _seconds(1.0)
 	var camera_b: Node3D = box_b.find_child("Content", true, false) as Node3D
-	_expect(box_b.is_unlocked and camera_b != null and camera_b is Inspectable and not (camera_b is Collectible) and box_b.find_child("Key", true, false) == null, "0317 opens it: Sophia's broken camera lies in it, to be looked at, not taken; no key")
+	_expect(box_b.is_unlocked and camera_b != null and camera_b is Inspectable and not (camera_b is Collectible) and box_b.find_child("Key", true, false) == null, "0317 opens it: a piece of Sophia's camera lies in it, to be looked at, not taken; no key")
+	var fragment_visual: Node3D = camera_b.get_node_or_null("Visual") as Node3D if camera_b != null else null
+	var fragment_box: AABB = _visual_bounds(fragment_visual)
+	_expect(fragment_visual != null and fragment_visual.find_child("Fragment", true, false) != null and fragment_visual.find_child("Camera", true, false) == null and fragment_box.size.x < 0.11 and fragment_box.size.z < 0.11, "it is one piece (the cracked lens ring in a shard of the faceplate), not the whole camera (%s)" % str(fragment_box.size))
+	var reaction: Node = camera_b.get_node_or_null("Reaction") if camera_b != null else null
+	_expect(reaction != null and reaction.get("open_line") == "CAPTION_JULIANA_CAMERA_PIECE" and tr("CAPTION_JULIANA_CAMERA_PIECE") == "Looks like... a piece of Sophia's camera.", "looked at, Juliana says only: 'Looks like... a piece of Sophia's camera.'")
 	_expect(bool(SaveManager.get_state_value(&"puzzles", &"js_lockbox_altered_open", false)) and bool(SaveManager.get_state_value(&"puzzles", &"js_lockbox_open", false)), "its opening is saved on its own (the first box's state untouched)")
 	_expect(not player.has_inventory_item("brass_signal_key") and bool(SaveManager.get_state_value(&"collectibles", &"brass_signal_key", false)), "the tower's key is neither given again nor taken")
 	# The tape, and the story moving on under it.

@@ -5,7 +5,7 @@ class_name PolaroidCameraModel
 ## dark film compartment, a black faceplate with the lens in a ribbed barrel, the flash bar and the viewfinder above it, a red shutter
 ## button, the coloured stripe down the front, the slot the print comes out of, a neck strap), and the same camera broken (`build_broken`:
 ## the housing cracked and skewed on its base, the film door sprung, the lens barrel knocked off its seat and the flash bar and a few
-## chips of plastic as loose pieces).
+## chips of plastic as loose pieces), and one piece of it on its own (`build_fragment`: the cracked lens ring still caught in a shard of the faceplate, the one the altered camp's lockbox holds).
 ##
 ## Its own frame: metres, the camera stands on y 0, its front (the lens) faces +Z, its middle is on the Y axis. About 12 cm wide, 10 cm
 ## tall and 15 cm deep. Meshes only: no collision, no light, no interaction (the tower's sequence owns those).
@@ -75,12 +75,7 @@ static func build_broken(root: Node3D) -> Array[Node3D]:
 	_recentre(flash, Vector3(-0.026, 0.083, 0.046))
 	pieces.append(flash)
 	var ring: Node3D = _group(root, "PieceLensRing")
-	HouseProps.add_cylinder(ring, "Ring", 0.0245, 0.007, Vector3.ZERO, materials["dark"], Vector3(90.0, 0.0, 0.0))
-	HouseProps.add_cylinder(ring, "Glass", 0.0165, 0.0075, Vector3.ZERO, materials["glass"], Vector3(90.0, 0.0, 0.0))
-	# The glass is cracked: a few pale lines across its face (they show when the ring is back on the lens: it is mended and it is not).
-	for i: int in 4:
-		var length: float = 0.032 - 0.005 * float(i)
-		HouseProps.add_box(ring, "Crack%d" % i, Vector3(0.0007, length, 0.0003), Vector3(0.002 * float(i % 2) - 0.001, 0.0, 0.0041), materials["reflector"], Vector3(0.0, 0.0, 17.0 + 49.0 * float(i)))
+	_lens_ring(ring, materials)
 	ring.position = Vector3(0.0, 0.056, 0.07)
 	pieces.append(ring)
 	for i: int in 2:
@@ -100,9 +95,48 @@ static func build_broken(root: Node3D) -> Array[Node3D]:
 	return pieces
 
 
+## One piece of the broken camera on its own, lying under `root` (its own frame: on y 0, about 8 by 5 cm): the lens's front ring with its cracked glass (the very piece the throw knocks off, `_lens_ring`), still caught
+## in a jagged shard of the black faceplate with the stripe's colours across its lower edge (the shard the broken camera is missing, `_cracks`), and a chip of the cream housing beside it. Small enough for the lockbox,
+## and recognizably that camera.
+static func build_fragment(root: Node3D) -> void:
+	_clear(root)
+	var materials: Dictionary = _materials()
+	var shard: Node3D = _group(root, "Shard")
+	shard.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	shard.position = Vector3(0.0, 0.0016, 0.0)
+	# The shard: three plates at angles to each other make its broken outline (the faceplate's black, 3 mm thick, lying flat, face up).
+	HouseProps.add_box(shard, "PlateA", Vector3(0.05, 0.034, 0.003), Vector3.ZERO, materials["face"])
+	HouseProps.add_box(shard, "PlateB", Vector3(0.026, 0.022, 0.003), Vector3(0.026, -0.008, 0.0), materials["face"], Vector3(0.0, 0.0, 27.0))
+	HouseProps.add_box(shard, "PlateC", Vector3(0.022, 0.018, 0.003), Vector3(-0.025, 0.006, 0.0), materials["face"], Vector3(0.0, 0.0, -21.0))
+	# The lower lip of the face, below the barrel, with the stripe's colours across it, snapped off short at one end.
+	HouseProps.add_box(shard, "PlateD", Vector3(0.042, 0.016, 0.003), Vector3(-0.002, -0.033, 0.0), materials["face"], Vector3(0.0, 0.0, -4.0))
+	_stripe(shard, materials, Vector3(-0.004, -0.035, 0.0018), 0.006)
+	# The base of the barrel still on it, and the cracked ring and glass seated in it (glass up).
+	HouseProps.add_cylinder(shard, "BarrelBase", 0.031, 0.006, Vector3(0.002, 0.004, 0.0045), materials["dark"], Vector3(90.0, 0.0, 0.0))
+	var ring: Node3D = _group(shard, "LensRing")
+	_lens_ring(ring, materials)
+	ring.position = Vector3(0.002, 0.004, 0.011)
+	# A crack through the plate from the barrel to the edge.
+	HouseProps.add_box(shard, "PlateCrack", Vector3(0.0012, 0.03, 0.0035), Vector3(0.024, -0.004, 0.0002), materials["seam"], Vector3(0.0, 0.0, 38.0))
+	# A chip of the cream housing beside it.
+	var chip: Node3D = _group(root, "Chip")
+	HouseProps.add_box(chip, "Chip", Vector3(0.022, 0.004, 0.016), Vector3.ZERO, materials["cream"], Vector3(0.0, 31.0, 0.0))
+	chip.position = Vector3(0.052, 0.002, 0.026)
+	FigClearingProps._merge_by_material(root, [], false)
+
+
 # ============================================================
 # PARTS
 # ============================================================
+
+## The lens's front ring with its glass, cracked (a few pale lines across its face: they show when the ring is back on the lens, mended and not), in its own frame facing +Z.
+static func _lens_ring(ring: Node3D, materials: Dictionary) -> void:
+	HouseProps.add_cylinder(ring, "Ring", 0.0245, 0.007, Vector3.ZERO, materials["dark"], Vector3(90.0, 0.0, 0.0))
+	HouseProps.add_cylinder(ring, "Glass", 0.0165, 0.0075, Vector3.ZERO, materials["glass"], Vector3(90.0, 0.0, 0.0))
+	for i: int in 4:
+		var length: float = 0.032 - 0.005 * float(i)
+		HouseProps.add_box(ring, "Crack%d" % i, Vector3(0.0007, length, 0.0003), Vector3(0.002 * float(i % 2) - 0.001, 0.0, 0.0041), materials["reflector"], Vector3(0.0, 0.0, 17.0 + 49.0 * float(i)))
+
 
 static func _materials() -> Dictionary:
 	var glass: StandardMaterial3D = HouseProps.material(Color(0.03, 0.035, 0.05), 0.12)
@@ -240,6 +274,8 @@ static func _cracks(housing: Node3D, materials: Dictionary) -> void:
 	# A piece of the top is missing (dark where it was).
 	HouseProps.add_box(housing, "Gap", Vector3(0.03, 0.002, 0.022), Vector3(0.018, HEIGHT - 0.0006, 0.018), materials["seam"], Vector3(0.0, 18.0, 0.0))
 	HouseProps.add_box(housing, "FaceCrack", Vector3(0.0014, 0.05, 0.001), Vector3(-0.03, 0.056, 0.0502), materials["silver"], Vector3(0.0, 0.0, 24.0))
+	# Where a shard of the faceplate broke away under the lens (the stripe gone with it): the housing's dark inside shows (the same shard the altered camp's lockbox holds, `build_fragment`).
+	HouseProps.add_box(housing, "FaceShardGap", Vector3(0.042, 0.02, 0.0012), Vector3(-0.012, 0.034, 0.0503), materials["seam"], Vector3(0.0, 0.0, -9.0))
 
 
 # ============================================================

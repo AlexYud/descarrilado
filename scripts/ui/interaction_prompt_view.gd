@@ -80,3 +80,13 @@ func _layout() -> void:
 	var panel_size: Vector2 = get_combined_minimum_size()
 	size = panel_size
 	position = Vector2((screen.x - panel_size.x) * 0.5, screen.y * HEIGHT_RATIO - panel_size.y * 0.5).round()
+	# A caption has the bottom first (`HudLayout`): a tall one (big captions, long lines) would reach the prompt, which then rises clear of it.
+	position.y = round(HudLayout.top_clear_of_captions(position.y, panel_size.y))
+
+
+func _process(_delta: float) -> void:
+	if visible and not _text.is_empty():
+		var wanted: float = get_viewport().get_visible_rect().size.y * HEIGHT_RATIO - size.y * 0.5
+		var top: float = round(HudLayout.top_clear_of_captions(wanted, size.y))
+		if absf(top - position.y) > 0.5:
+			position.y = top

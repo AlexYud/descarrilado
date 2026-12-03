@@ -35,6 +35,9 @@ const KEPT_SEAT_INDEX: int = 1
 const LANTERN_LEVEL: float = 0.75
 ## The altered fire's strength (`CampfireFire.baseline`): 45 % less light, a smaller reach (76 %) and a few less flames than the first clearing's; it stays plainly burning. The table's lantern is dimmer too (`LANTERN_LEVEL`). Only this clearing's own lights: no global exposure or environment is touched.
 const FIRE_BASELINE: float = 0.5
+## `alter_now(true)` (the North Trail's switch): the frame after the switch's own at which the altered camp's table things are built (the frame between is left to what the switch's frame hands on to
+## the next physics step and the drawing: the forest's walls, the moved camp); the page the frame after them.
+const SPREAD_FROM_FRAME: int = 2
 
 ## The ground under Sophia's tent and bedroll: the terrain's pale needle mulch (see `EastExitPath.WORN_ID`) over the footprint, soft at the edge; the base id and how much of it shows.
 @export var ground_id: int = 5
@@ -57,6 +60,9 @@ var _fire_before: float = 1.0
 var _lantern_before: float = 1.0
 ## The altered camp's own things on Table B (`FigClearingProps.build_altered_table_things`), freed by `revert()`.
 var _altered_things: Array[Node3D] = []
+## Counts each `apply()` and `revert()`: what `alter_now(true)` leaves to later frames is not done if the clearing has been changed again in between.
+var _apply_round: int = 0
+var _terrain: Terrain3D = null
 
 
 func _ready() -> void:
@@ -81,12 +87,16 @@ static func is_altered_state() -> bool:
 
 
 ## The player is in the middle of the loop trail, out of sight of the camp: the camp changes now (saved first).
-func alter_now() -> void:
+## Alters the clearing now (the flag saved first). With `spread` (the North Trail's switch, `ClearingSites.switch_to_b`, made where neither camp can be seen) only what is taken away goes in this frame;
+## the costly things nobody can see from there follow in the frames after it, one in each, so that no frame of the walk is long: the altered camp's own lockbox and photograph
+## (`FigClearingProps.build_altered_table_things`: the box's model, its dial's 46 labels and its view, about 13 ms of a frame on an RX 580 at Low), then the page on Table A (`sync_table_a`, about 5 ms).
+## `applied` is raised when all of it is in place.
+func alter_now(spread: bool = false) -> void:
 	if is_applied:
 		return
 
 	SaveManager.set_state_value(STATE_SECTION, KEY_CAMP_ALTERED, true)
-	apply()
+	apply(spread)
 
 
 func _apply_when_ready() -> void:
@@ -95,24 +105,49 @@ func _apply_when_ready() -> void:
 		apply()
 
 
-## Switches the clearing to its altered state (idempotent).
-func apply() -> void:
+## Switches the clearing to its altered state (idempotent). `spread`: see `alter_now`.
+func apply(spread: bool = false) -> void:
 	if is_applied or props == null or sequence == null:
 		return
 
 	is_applied = true
+	_apply_round += 1
 	_take_the_tent()
 	_take_the_bedroll()
 	_take_the_jacket()
 	_take_the_cup()
-	_take_the_table_things()
+	_take_the_table_things(not spread)
 	_take_the_logs()
 	_weaken_the_fire()
 	_switch_the_album()
+	if spread:
+		_finish_later(_apply_round)
+		return
+
+	_finish()
+
+
+func _finish() -> void:
 	sync_table_a()
 	_ground_pending = true
 	_paint_the_ground.call_deferred()
 	applied.emit()
+
+
+## The rest of `apply(true)`, a frame for each piece (`SPREAD_FROM_FRAME`), unless the clearing has been changed again in between (`_apply_round`) or has left the game.
+func _finish_later(apply_round: int) -> void:
+	for _frame: int in SPREAD_FROM_FRAME:
+		await get_tree().process_frame
+		if not is_inside_tree() or apply_round != _apply_round:
+			return
+
+	if _altered_things.is_empty():
+		_altered_things = props.build_altered_table_things()
+	await get_tree().process_frame
+	if not is_inside_tree() or apply_round != _apply_round:
+		return
+
+	_finish()
 
 
 ## The camp as it was before the loop (Juliana wakes in it after the tower; called under the black): Sophia's things, the logs, the fire's and the lantern's strength, the album's photographs, Table A and the ground. Idempotent.
@@ -125,6 +160,7 @@ func revert() -> void:
 		return
 
 	is_applied = false
+	_apply_round += 1
 	var scenery: Node = _scenery()
 	var tent: Node3D = scenery.get_node_or_null(SOPHIA_TENT) as Node3D if scenery != null else null
 	if tent != null:
@@ -317,13 +353,13 @@ func _take_the_bedroll() -> void:
 
 ## The first camp's J & S lockbox, its photograph and the thermos on Table B go (the table and its bench stay for the finale); the altered camp's own lockbox and photograph take their places. Put away (and
 ## the altered ones taken away again) by `revert()`.
-func _take_the_table_things() -> void:
+func _take_the_table_things(build_now: bool = true) -> void:
 	_put_away(&"thermos")
 	_put_away(&"lockbox")
 	# (Sophia's photograph beside it has always been taken by then: the camp only changes after it has been read.)
 	_put_away(&"sophia_photo")
-	# In their places, the altered camp's own: the same lockbox with a state of its own (0317, Sophia's broken camera in it) and the photograph as it is now (`FigClearingProps.build_altered_table_things`).
-	if _altered_things.is_empty():
+	# In their places, the altered camp's own: the same lockbox with a state of its own (0317, a piece of Sophia's camera in it) and the photograph as it is now (`FigClearingProps.build_altered_table_things`).
+	if build_now and _altered_things.is_empty():
 		_altered_things = props.build_altered_table_things()
 
 
@@ -471,11 +507,16 @@ func _wear_footprint(data: Terrain3DData, frame: Transform3D, half: Vector2, ble
 			painted += 1
 
 
+## The level's terrain: the one found before while it is still in the game (looking through the whole tree takes about 4.5 ms).
 func _find_terrain() -> Terrain3D:
 	if not is_inside_tree():
 		return null
 
+	if is_instance_valid(_terrain) and _terrain.is_inside_tree():
+		return _terrain
+
 	for node: Node in get_tree().root.find_children("*", "Terrain3D", true, false):
-		return node as Terrain3D
+		_terrain = node as Terrain3D
+		return _terrain
 
 	return null

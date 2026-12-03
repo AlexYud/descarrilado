@@ -135,6 +135,40 @@ static func build_torn(parent: Node3D, node_name: String = "TornJacket") -> Node
 	return root
 
 
+## The torn jacket (`build_torn`) as the signal tower's wardrobe holds it: dropped in a corner and slumped there, its back against the side `lean` degrees off upright, its hem on the floor and its collar up against the side, its
+## sleeves drawn in along it, the torn-off length of sleeve fallen on the floor by its foot. The root's origin is on the floor under the middle of the hem; +X toward the side it leans on, +Z along that side (the whole sleeve's
+## way), Y up; the collar is 0.58 m from the hem along the lean (at 50 degrees, 0.44 m toward +X and 0.37 m up). Nothing moves and nothing is solid.
+static func build_slumped(parent: Node3D, node_name: String = "TornJacket", lean: float = 25.0) -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.name = node_name
+	root.add_to_group(GROUP)
+	root.set_meta(OWNER_META, OWNER_ID)
+	root.set_meta(&"state", TORN_STATE)
+	parent.add_child(root)
+
+	var body: Node3D = build_torn(root, "Slumped")
+	body.remove_from_group(GROUP)
+	body.remove_meta(OWNER_META)
+	body.remove_meta(&"state")
+	# The whole sleeve drawn in along the body (it fell in a heap, it was not laid out).
+	(body.get_node("SleeveWhole") as Node3D).position.x = 0.27
+	(body.get_node("SleeveWholeEnd") as Node3D).position.x = 0.31
+	# The torn-off length of sleeve, off the body and on the floor by its foot.
+	var torn: Node3D = body.get_node("HookedSleeve") as Node3D
+	body.remove_child(torn)
+	root.add_child(torn)
+	torn.position = Vector3(-0.07, 0.0, 0.1)
+	torn.rotation_degrees = Vector3(0.0, -20.0, 0.0)
+	# Stood up: across the shoulders along +Z, the collar up and toward +X by `lean`, the open front facing away from the side (and a little up).
+	var a: float = deg_to_rad(lean)
+	var up: Vector3 = Vector3(sin(a), cos(a), 0.0)
+	var across: Vector3 = Vector3(0.0, 0.0, 1.0)
+	body.basis = Basis(across, (-up).cross(across), -up)
+	# The hem's edge on the floor at the origin (the body's middle is half its length up the lean).
+	body.position = up * 0.29 + Vector3(0.0, 0.01, 0.0)
+	return root
+
+
 ## A soft piece of cloth lying on the floor: a capsule of `radius` and `length` along the floor at `yaw` degrees (0: along -Z), flattened to `flat` of its round height. `yaw` < 0 keeps the parent's frame (a piece of a
 ## piece: the cuff on its sleeve).
 static func _soft(parent: Node3D, node_name: String, radius: float, length: float, pos: Vector3, mat: Material, yaw: float, flat: float) -> MeshInstance3D:

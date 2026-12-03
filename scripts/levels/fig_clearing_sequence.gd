@@ -28,9 +28,9 @@ class_name FigClearingSequence
 ##      her, nothing is said, no objective is shown: a human shadow already sits on its bench at Table B with its back to her (`SeatedFigure`, the basic model as a shadow), a token in its hand over
 ##      the table, hard to see without the light. It stays there, however long she takes, wherever she goes, until the BEAM finds it (`_beam_on_the_shadow`: the light on, within `discover_distance`, a point of the
 ##      shadow within `discover_cone_degrees` of the beam's real direction, and nothing solid between the light and it) for `discover_hold_seconds` (her mind catching up);
-##   6. then she is held (stage REVEAL): the head and the beam go to it in a moment (`discover_turn_seconds`, the lens punching in) and she stares at it for two seconds (`figure_hold_seconds`);
+##   6. then she is held (stage REVEAL): the head and the beam go to it in a moment (`discover_turn_seconds`, the lens punching in) and she stares at it for a second (`figure_hold_seconds`; the whole reveal is about two seconds);
 ##   7. it flickers out and the token falls onto the table, with a clink (no light is added anywhere: the flashlight is the only one);
-##   8. the token lies there two seconds, its mark visible from where she stands (`Interactable.mark_notice_distance`), then the player has the view,
+##   8. the token lands and its mark is visible from where she stands (`Interactable.mark_notice_distance`), the light flickers back and the player has the view,
 ##      the controls and the flashlight (on or off, as it was) back.
 ## Table B is cleared of its thermos and lockbox when it is first off camera (`FigClearingProps.clear_log_table`).
 ##
@@ -138,16 +138,21 @@ const LINE_WHY_THIS_PLACE: String = "CAPTION_JULIANA_WHY_THIS_PLACE"
 @export var torch_on_after_line_seconds: float = 1.5
 ## The picture stays on the dark recorder shot until this long before the flashlight comes on, and then cuts to Juliana's own view.
 @export var cut_before_torch_seconds: float = 0.2
-## The cue that starts at the beam's finding of the shadow, once (`_found`, which runs once): `placeholder_tension_string.mp3`, 3.7 s: it swells to its peak in the first second of the stare and has died away by about 2.5 s, so it is gone
-## before the scene ends (anything left of it is faded out when the player has control back, `_fade_tension`).
+## The cue that starts at the beam's finding of the shadow, once (`_found`, which runs once): `placeholder_tension_string.mp3`, 3.68 s. Measured (RMS, 50 ms windows): its first 0.2 s are a near-silent
+## lead-in (under -47 dB), it swells from there to its peak at 0.65-0.7 s, then dies away on its own (-30 dB at 1.0 s, -50 at 2.0, under -60 from 2.35 s). It is begun `tension_start_at` in (where the swell becomes
+## audible, about -40 dB, under a `tension_fade_in` ramp so the seek cannot click), so its peak lands about 0.45 s after the finding, as her head and the lens have settled on the shadow; it is left to decay
+## through the flicker and the token's fall, and when the player has control back (about 2 s after the finding, its own level then near -56 dB) what is left eases out over `tension_tail_seconds` (`_fade_tension`).
 const TENSION_STREAM: AudioStream = preload("res://assets/audios/placeholder_tension_string.mp3")
 @export var tension_db: float = -3.0
+@export var tension_start_at: float = 0.2
+@export var tension_fade_in: float = 0.04
+@export var tension_tail_seconds: float = 0.7
 ## The finding (the player's): how far the light reaches the shadow (m), how far from the beam's real direction a point of it may be (degrees: forgiving), how long the beam must be on it (s, a little forgiving of a
 ## flicker or a twitch: it ebbs at twice the rate when off it), and how fast her head and the beam then go to it (s).
 @export var discover_distance: float = 13.0
 @export var discover_cone_degrees: float = 11.0
 @export var discover_hold_seconds: float = 0.35
-@export var discover_turn_seconds: float = 0.4
+@export var discover_turn_seconds: float = 0.25
 ## Once found: her hands shake this much (degrees of the scared tremble) while the head and beam go to it and while she stares; the lens punches in to `stare_fov` (its usual is 75) in `zoom_in_seconds`, the
 ## picture smearing, and creeps on to `stare_fov_end` while she stares for `figure_hold_seconds`.
 @export_range(0.0, 3.0, 0.05) var search_shake: float = 1.0
@@ -158,13 +163,13 @@ const TENSION_STREAM: AudioStream = preload("res://assets/audios/placeholder_ten
 @export var beam_notice_degrees: float = 14.0
 @export var head_bow_degrees: float = 22.0
 @export var head_bow_seconds: float = 1.4
-@export var figure_hold_seconds: float = 1.8
+@export var figure_hold_seconds: float = 1.0
 ## How long after the flashlight's flicker (which takes the shadow) the token starts to fall, how long it falls, and how long it lies before the light returns to normal. The whole of it, from the beam's finding to the player's control
-## back, is about 3.5 s: the head settles on the shadow (`discover_turn_seconds`, 0.4), a short fixed stare (`figure_hold_seconds`, counted from the finding: 1.8), the flicker that takes the shadow (0.34), the token's fall (0.07 + 0.38 + the clink's
-## settle 0.11, landed at about 2.7), the rest (0.2) and the light's flicker back to normal (0.62).
-@export var token_delay_seconds: float = 0.07
-@export var token_fall_seconds: float = 0.38
-@export var landing_rest_seconds: float = 0.2
+## back, is about 2 s: the head settles on the shadow (`discover_turn_seconds`, 0.25), a short fixed stare (`figure_hold_seconds`, counted from the finding: to 1.0), the flicker that takes the shadow (0.34, gone by 1.35), the token's fall
+## (0.03 + 0.3 + the clink's settle 0.11, landed at about 1.8) and, with no rest, the light's quick flicker back to normal (0.2: control back at about 2.0).
+@export var token_delay_seconds: float = 0.03
+@export var token_fall_seconds: float = 0.3
+@export var landing_rest_seconds: float = 0.0
 ## The flashlight from the end of the last line to the end of the scene: very weak (this share of its usual strength) and never steady: a slow
 ## uneven wavering with sudden near-dark dropouts. It is the only light there.
 @export_range(0.02, 1.0, 0.01) var torch_level: float = 0.12
@@ -496,7 +501,7 @@ func _flicker_the_shadow_away() -> void:
 func _flicker_to_normal() -> void:
 	_returning_to_normal = true
 	_flickering = false
-	var steps: Array = [[0.0, 0.08], [0.3, 0.05], [0.0, 0.1], [0.6, 0.05], [0.0, 0.14], [1.0, 0.2]]
+	var steps: Array = [[0.0, 0.05], [0.5, 0.04], [0.0, 0.06], [1.0, 0.05]]
 	for step: Array in steps:
 		_torch.call("set_scripted_light", float(step[0]) > 0.01, float(step[0]))
 		await _wait(float(step[1]))
@@ -849,21 +854,23 @@ func _found(target: Node3D) -> void:
 	_creep_zoom(target)
 	await _wait(maxf(figure_hold_seconds - (_flash_time - _focus_started_at), 0.0))
 
-	# 7. The flashlight flickers out and the shadow is gone when it comes back; the token falls.
+	# 7. The flashlight flickers out and the shadow is gone when it comes back; the token falls. The string's climax was the stare: it dies away on its own from here (its recorded decay).
 	await _flicker_the_shadow_away()
 	await _wait(token_delay_seconds)
 	await _drop_the_token(target)
 
 	# 8. The token lies there; then the light flickers back to its normal strength and the player has the view, the controls and the flashlight again.
-	await _wait(landing_rest_seconds)
+	if landing_rest_seconds > 0.0:
+		await _wait(landing_rest_seconds)
 	await _flicker_to_normal()
 	_end_with_light_on = true
 	_release_view()
-	_fade_tension(0.4)
+	_fade_tension(tension_tail_seconds)
 	_end_scene()
 
 
-## The tension string, once, from the finding: it plays from its start and is not looped, and nothing starts it again (the stage guard in `_found` lets it run only once).
+## The tension string, once, from the finding: it plays from `tension_start_at` (past the silent lead-in) under a short ramp and is not looped, and nothing starts it again (the stage guard in `_found` lets it
+## run only once). It is a child of the sequence, so it goes with the clearing if the scene is left.
 func _start_tension() -> void:
 	if _tension != null and is_instance_valid(_tension):
 		_tension.queue_free()
@@ -871,21 +878,26 @@ func _start_tension() -> void:
 	_tension = AudioStreamPlayer.new()
 	_tension.name = "ShadowTension"
 	_tension.stream = TENSION_STREAM
-	_tension.volume_db = tension_db
+	_tension.volume_db = -30.0 if tension_fade_in > 0.0 else tension_db
 	add_child(_tension)
 	var player_node: AudioStreamPlayer = _tension
 	player_node.finished.connect(player_node.queue_free)
-	player_node.play()
+	player_node.play(clampf(tension_start_at, 0.0, maxf(TENSION_STREAM.get_length() - 0.5, 0.0)))
+	if tension_fade_in > 0.0:
+		create_tween().tween_property(player_node, "volume_db", tension_db, tension_fade_in)
 
 
-## What is left of the cue (its tail) fades out over `seconds` and the player goes: if the scene ended first, it does not run on into the player's control.
+## What is left of the cue (its tail) eases out over `seconds` (slow at first, so the decay is not cut) and the player goes: it does not run on far into the player's control, and a second call only ever shortens it.
 func _fade_tension(seconds: float) -> void:
 	if _tension == null or not is_instance_valid(_tension) or not _tension.playing:
 		return
+	if _tension.has_meta(&"fading") and seconds >= float(_tension.get_meta(&"fading")):
+		return
+	_tension.set_meta(&"fading", seconds)
 
 	var player_node: AudioStreamPlayer = _tension
 	var fade: Tween = create_tween()
-	fade.tween_property(player_node, "volume_db", -60.0, seconds)
+	fade.tween_property(player_node, "volume_db", -60.0, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fade.tween_callback(player_node.queue_free)
 
 

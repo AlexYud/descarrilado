@@ -1470,7 +1470,7 @@ msgstr ""
 msgid "PROMPT_TOWER_PUSH_DOOR"
 msgstr ""
 
-msgid "PROMPT_TOWER_LOOK_UNDER"
+msgid "PROMPT_WARDROBE_DRAG"
 msgstr ""
 
 msgid "CAPTION_JULIANA_TOWER_JACKET"
@@ -1609,4 +1609,10 @@ msgid "ITEM_BROKEN_POLAROID_NAME"
 msgstr ""
 
 msgid "ITEM_BROKEN_POLAROID_DESCRIPTION"
+msgstr ""
+
+msgid "CAPTION_JULIANA_CAMERA_PIECE"
+msgstr ""
+
+msgid "CAPTION_JULIANA_PUSH_HARDER"
 msgstr ""

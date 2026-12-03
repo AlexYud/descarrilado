@@ -66,6 +66,9 @@ func _ready() -> void:
 	cinema_light.light_color = Color(0.9, 0.82, 0.7)
 	cinema_light.light_energy = 0.0
 	cinema_light.omni_range = 2.4
+	# No specular, as the desk lantern (`SignalTowerProps`): the cabin's boards are glossy, and from her kneeling eye this light over and beyond the camera made a soft bright highlight on the
+	# floor in front of it that slid as the view breathed and turned (a highlight follows the eye). Its diffuse pool, which lights the camera and its pieces and grounds them, is unchanged.
+	cinema_light.light_specular = 0.0
 	cinema_light.shadow_enabled = false
 	cinema_light.light_volumetric_fog_energy = 0.0
 	cinema_light.visible = false

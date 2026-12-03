@@ -27,7 +27,8 @@ class_name TutorialHintController
 ## again): once the player is back in the game, a second later, "Press {inventory} to open the
 ## inventory" / "Press {map} to open the map" comes up at the bottom, in the same style. It goes
 ## away the moment they do it (open the inventory, or the map), or after a while if ignored, and
-## comes back once, then gives up. It is the only hint on screen while it shows (the walking one
+## comes back once, then gives up. A caption has the bottom of the screen first (`HudLayout`): while one is shown (a tape's recorded voice, a line) a hint
+## takes the safe place near the top instead, and keeps it until it goes; it is never dropped for a caption. It is the only hint on screen while it shows (the walking one
 ## waits), it never shows over a cutscene, a dialogue, a close-up, the inventory or the pause
 ## menu, it is remembered per saved game, and the same "Tutorial hints" setting turns it off.
 
@@ -60,6 +61,9 @@ const LESSONS: Array[Dictionary] = [
 @export var bottom_margin: float = 170.0
 @export var fade_seconds: float = 0.35
 
+## How long a hint takes to move to its safe place when a caption comes while it shows (out, then in there).
+@export var move_fade_seconds: float = 0.18
+
 ## How long after the player is back in the game (the thing's own view closed) the hint of the inventory or the map comes up, and how
 ## long the player is left alone before it comes back.
 @export var lesson_delay: float = 1.0
@@ -89,6 +93,9 @@ var _paused_while_showing: bool = false
 var _triggered: bool = false
 var _needs_trigger: bool = false
 var _trigger_checked: bool = false
+## The hint labels that are in the safe place now (`HudLayout`: a caption had the bottom when they came, or came while they showed), and those moving there.
+var _in_safe_place: Dictionary = {}
+var _moving: Dictionary = {}
 
 
 func _ready() -> void:
@@ -113,6 +120,8 @@ func _process(delta: float) -> void:
 	if _player == null:
 		return
 
+	_keep_clear_of_captions()
+
 	var lesson_on_screen: bool = _process_lessons(delta)
 	if lesson_on_screen:
 		# One lesson on screen at a time: the walking one waits.
@@ -136,6 +145,7 @@ func _process(delta: float) -> void:
 		_showing_time = 0.0
 		is_showing = true
 		_refresh_text()
+		_place_label(_label, HudLayout.caption_showing())
 		_fade_to(1.0)
 
 	var movement: Node = _player.get("movement_controller") as Node
@@ -266,6 +276,7 @@ func _show_lesson(id: StringName) -> void:
 	state["showing_time"] = 0.0
 	state["showing"] = true
 	_refresh_text()
+	_place_label(state["label"], HudLayout.caption_showing())
 	_fade_label(state, 1.0)
 
 
@@ -418,6 +429,7 @@ func _show() -> void:
 	_showing_time = 0.0
 	is_showing = true
 	_refresh_text()
+	_place_label(_label, HudLayout.caption_showing())
 	_fade_to(1.0)
 
 
@@ -512,6 +524,75 @@ func _on_tutorial_hints_changed(enabled: bool) -> void:
 
 func _on_sprint_toggle_changed(_enabled: bool) -> void:
 	_refresh_text()
+
+
+## The HUD's rule (`HudLayout`): a hint never lies over a caption. A hint that is on screen when a caption comes moves to the safe place near the top (a quick fade out and in there); one that is
+## hidden goes back to its own place, ready for the next time.
+func _keep_clear_of_captions() -> void:
+	var caption: bool = HudLayout.caption_showing()
+	for label: RichTextLabel in _all_labels():
+		var shown: bool = label.visible and label.modulate.a > 0.0
+		if not shown:
+			if bool(_in_safe_place.get(label, false)) and not bool(_moving.get(label, false)):
+				_place_label(label, false)
+			continue
+		if caption and not bool(_in_safe_place.get(label, false)) and not bool(_moving.get(label, false)):
+			_move_to_safe_place(label)
+
+
+func _all_labels() -> Array[RichTextLabel]:
+	var labels: Array[RichTextLabel] = []
+	if _label != null:
+		labels.append(_label)
+	for id: StringName in _lessons:
+		var label: RichTextLabel = _lessons[id]["label"]
+		if label != null:
+			labels.append(label)
+	return labels
+
+
+## Puts `label` in its own place above the captions' band, or in the safe place near the top (`safe`).
+func _place_label(label: RichTextLabel, safe: bool) -> void:
+	if label == null:
+		return
+	_in_safe_place[label] = safe
+	var height: float = 44.0
+	if safe:
+		var top: float = HudLayout.hint_safe_top(get_viewport().get_visible_rect().size.y if is_inside_tree() else 720.0)
+		label.anchor_top = 0.0
+		label.anchor_bottom = 0.0
+		label.offset_top = top
+		label.offset_bottom = top + height
+	else:
+		label.anchor_top = 1.0
+		label.anchor_bottom = 1.0
+		label.offset_top = -bottom_margin
+		label.offset_bottom = -bottom_margin + height
+
+
+## A hint on screen when a caption comes: out quickly, into the safe place, and in again (its own fade and its time on screen are not touched).
+func _move_to_safe_place(label: RichTextLabel) -> void:
+	_moving[label] = true
+	var alpha: float = label.modulate.a
+	var move: Tween = create_tween()
+	move.tween_property(label, "modulate:a", 0.0, move_fade_seconds * 0.5)
+	move.tween_callback(func() -> void: _place_label(label, true))
+	move.tween_method(func(a: float) -> void:
+		# (Only if it is still wanted: a hint that was put away meanwhile stays away.)
+		if _label_wanted(label):
+			label.modulate.a = a,
+		0.0, maxf(alpha, 1.0), move_fade_seconds * 0.5)
+	move.tween_callback(func() -> void: _moving.erase(label))
+
+
+## Whether the hint `label` shows is meant to be on screen now.
+func _label_wanted(label: RichTextLabel) -> bool:
+	if label == _label:
+		return is_showing
+	for id: StringName in _lessons:
+		if _lessons[id]["label"] == label:
+			return bool(_lessons[id]["showing"])
+	return false
 
 
 func _build_ui() -> void:

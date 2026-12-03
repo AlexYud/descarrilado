@@ -117,7 +117,7 @@ func _run_story() -> void:
 	player.inspect_controller.inspect_closed.emit("photo_sophia")
 	await _until(func() -> bool: return memory.done, 10.0)
 	_expect(player.has_inventory_item("photo_sophia") and memory.done, "Photo 2 is taken and read (Sophia went up the tower)")
-	_expect(tr("PHOTO_NOTE_SOPHIA").begins_with("You fell asleep holding the ticket") and tr("PHOTO_NOTE_SOPHIA").contains("tower") and tr("PHOTO_NOTE_SOPHIA").contains("Five minutes"), "its back speaks of the ticket, and still says she went up the tower for five minutes")
+	_expect(tr("PHOTO_NOTE_SOPHIA").begins_with("You fell asleep holding your 0412 ticket") and tr("PHOTO_NOTE_SOPHIA").contains("tower") and tr("PHOTO_NOTE_SOPHIA").contains("Five minutes"), "its back speaks of the ticket, and still says she went up the tower for five minutes")
 	# (Photo 1 is left on Table A on purpose: it must come back at B after the tower.)
 
 	if not bypass:
@@ -159,10 +159,18 @@ func _run_story() -> void:
 	_expect(encounter.state == TowerGroundEncounter.State.OPENED and door.is_open, "two more presses (the gap, the last shove) force the door")
 	_expect(not polaroid.available and not polaroid.can_interact(player), "the cabin still has no camera")
 	await _stand(tower.to_global(Vector3(-0.5, SignalTowerBuilder.FLOOR_TOP, 0.5)), 6, false)
-	encounter.press_look(player)
-	await _until(func() -> bool: return encounter.phase == TowerGroundEncounter.Phase.WAIT_F, 30.0)
-	_expect(not polaroid.available, "nor while she looks under the cot")
-	encounter.confirm_flashlight()
+	encounter.press_wardrobe(player)
+	await _until(func() -> bool: return encounter.is_gripping_wardrobe(), 30.0)
+	# The mouse on the door (pixels of `screen_relative`, to the right): half way, then on until the jacket is seen.
+	var half_open: Callable = func() -> bool:
+		encounter.drag_wardrobe(12.0)
+		return encounter.wardrobe_door_angle() >= 40.0
+	await _until(half_open, 30.0)
+	_expect(not polaroid.available and not encounter.reveal_fired, "nor while she holds the wardrobe's door half open")
+	var open_wardrobe: Callable = func() -> bool:
+		encounter.drag_wardrobe(12.0)
+		return encounter.reveal_fired
+	await _until(open_wardrobe, 30.0)
 	await _until(func() -> bool: return encounter.state == TowerGroundEncounter.State.DONE, 40.0)
 	_expect(polaroid.available and polaroid.intact.visible, "the shutter overhead: now the camera is on the sill")
 	await _until(func() -> bool: return not encounter.climax_started and not encounter.busy, 15.0)

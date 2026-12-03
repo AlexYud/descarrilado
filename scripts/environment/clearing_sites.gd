@@ -48,6 +48,8 @@ var _walls: Dictionary = {}
 var _forest: Dictionary = {}
 var _painted_forest: Dictionary = {}
 var _terrain: Terrain3D = null
+## True once the control maps have been sent to the GPU whole (`_send_control`).
+var _sent_control: bool = false
 var _camp_hidden_at: Transform3D = Transform3D.IDENTITY
 
 ## False while a build tool loads the level to edit and save the terrain (`scripts/tools/align_ground_leaves`, `snap_vegetation`): the floors' paint of the forest states is the running game's, never saved into the terrain.
@@ -226,6 +228,9 @@ func follow_story() -> void:
 
 
 ## State B: the camp leaves A for B and is altered, in this frame, saved first. Idempotent (and nothing while a developer preview is on).
+## It is made where neither camp can be seen, so the altered camp's costly new things, which cannot be seen from there, are built in the frames after this one, a piece in each, so that no frame of the
+## walk is long (`AlteredClearing.alter_now`; the switch was a single frame of 76 to 106 ms on an RX 580 at Low, 2026-12-02). The camp's place, the forest's plants and walls, the floors' paint, the save
+## and everything taken away from the camp change in this frame.
 func switch_to_b() -> void:
 	if frames.is_empty() or preview_active or camp_site == &"b":
 		return
@@ -234,7 +239,7 @@ func switch_to_b() -> void:
 	set_layout(&"b")
 	var change: AlteredClearing = _altered()
 	if change != null:
-		change.alter_now()
+		change.alter_now(true)
 	camp_switched.emit()
 
 
@@ -598,7 +603,8 @@ func _build_fill() -> void:
 		_fill[site] = root
 
 
-## The floors' paint follows the states (the terrain may not be ready yet when the game loads: it is waited for).
+## The floors' paint follows the states (the terrain may not be ready yet when the game loads: it is waited for). After the first paint only the regions painted are sent to the GPU again
+## (`_send_control`): the switch paints in the frame it is made, and all 323 regions took about 3 ms more.
 func _paint_when_ready() -> void:
 	if not paint_terrain:
 		return
@@ -612,18 +618,38 @@ func _paint_when_ready() -> void:
 	if _terrain == null or _terrain.data == null:
 		return
 
-	var changed: bool = false
+	var regions: Dictionary = {}
 	for site: StringName in SITES:
 		var want: bool = is_forest(site)
 		if bool(_painted_forest.get(site, false)) == want:
 			continue
 		var cells: Array = _data["paint"].get(String(site), [])
 		for i: int in range(0, cells.size() - 3, 4):
-			_terrain.data.set_control(Vector3(cells[i], 0.0, cells[i + 1]), int(cells[i + 3] if want else cells[i + 2]))
+			var at: Vector3 = Vector3(cells[i], 0.0, cells[i + 1])
+			_terrain.data.set_control(at, int(cells[i + 3] if want else cells[i + 2]))
+			var region: Terrain3DRegion = _terrain.data.get_regionp(at)
+			if region != null:
+				regions[region] = true
 		_painted_forest[site] = want
-		changed = true
-	if changed:
+	if not regions.is_empty():
+		_send_control(regions.keys())
+
+
+## The terrain's control maps to the GPU: all of them the first time (a game being loaded), then only `regions` (marked edited for it, as the terrain's own editor does).
+func _send_control(regions: Array) -> void:
+	if not _sent_control:
+		_sent_control = true
 		_terrain.data.update_maps(Terrain3DRegion.TYPE_CONTROL, true, false)
+		return
+
+	var marked: Array[Terrain3DRegion] = []
+	for region: Terrain3DRegion in regions:
+		if not region.is_edited():
+			region.set_edited(true)
+			marked.append(region)
+	_terrain.data.update_maps(Terrain3DRegion.TYPE_CONTROL, false, false)
+	for region: Terrain3DRegion in marked:
+		region.set_edited(false)
 
 
 func _ground(at: Vector3) -> float:
@@ -634,9 +660,12 @@ func _ground(at: Vector3) -> float:
 	return at.y if is_nan(height) else height
 
 
+## The level's terrain: the one found before while it is still in the game (looking through the whole tree took about 4.5 ms, in the frame of the switch).
 func _find_terrain() -> Terrain3D:
 	if not is_inside_tree():
 		return null
+	if is_instance_valid(_terrain) and _terrain.is_inside_tree():
+		return _terrain
 	for node: Node in get_tree().root.find_children("*", "Terrain3D", true, false):
 		return node as Terrain3D
 	return null

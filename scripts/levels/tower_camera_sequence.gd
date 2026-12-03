@@ -131,10 +131,10 @@ const LINES: Array = [
 ## How far ahead of her the body hangs (metres along the line to the house) and how far to the side of that line (negative: to the left, in the clear glass beside the window's bars), how high the body's feet are over the ground and how long the rope is (so that the branch is a believable way above), how long the vision is there (the
 ## flash, then the forest in the dark light: the flash is quick and not white so that it is the forest and the figure that are seen), how long the flash takes to clear, how strong the white of the flash is (a share of full), and
 ## how bright the cold light on the forest is at the flash and a moment after.
-@export var vision_distance: float = 10.0
+@export var vision_distance: float = 9.0
 @export var vision_lateral: float = -0.9
-@export var vision_feet_above_ground: float = 3.0
-@export var vision_rope_length: float = 1.5
+@export var vision_feet_above_ground: float = 2.3
+@export var vision_rope_length: float = 1.3
 @export var vision_seconds: float = 0.75
 @export var vision_flash_seconds: float = 0.28
 @export_range(0.0, 1.0, 0.05) var vision_flash_strength: float = 0.4
@@ -160,7 +160,13 @@ const LINES: Array = [
 @export var dialogue_delay_seconds: float = 0.3
 
 @export_category("Timing (seconds)")
-@export var lift_seconds: float = 0.7
+## Taking the camera off the sill (`_take_camera`): how far her eyes go from the house to it (a share of the way), how long that takes, how long the camera takes from the sill to her hand (its path rises
+## `pickup_lift_height` over the straight line, as it is lifted before it is brought in), and from what share of that her eyes go back to the house.
+@export_range(0.0, 1.0, 0.05) var pickup_glance: float = 0.5
+@export var pickup_glance_seconds: float = 0.6
+@export var lift_seconds: float = 1.0
+@export var pickup_lift_height: float = 0.16
+@export_range(0.0, 1.0, 0.05) var look_back_from: float = 0.35
 ## A print slides out of the camera over this long, and then the inspection takes it (it has no other presentation).
 @export var eject_seconds: float = 0.55
 @export var flash_seconds: float = 0.45
@@ -216,6 +222,10 @@ var _develop_on: bool = false
 ## Seconds since the shutter was pressed: the one clock of a photograph (the sound, the flash, the lowering of the camera and the print all read it, so that nothing drifts from the recording), and whether this press has a print.
 var _press_clock: float = 0.0
 var _fov_tween: Tween = null
+## The glance down and the lift off the sill (`_take_camera`): killed by `release`, so that a sequence let go of half way never goes on with it (a killed tween never finishes: what waits on it never resumes).
+var _take_tween: Tween = null
+## Counts the runs: a wait that comes back in a later run than the one it started in goes no further (`_take_camera`).
+var _run_serial: int = 0
 var _look_tween: Tween = null
 var _gaze_yaw: float = 0.0
 var _gaze_pitch: float = 0.0
@@ -312,6 +322,7 @@ func _on_examined(who: Node) -> void:
 
 func _run(target: Node3D) -> void:
 	running = true
+	_run_serial += 1
 	photo_index = -1
 	photos_shown = 0
 	lights_triggered = false
@@ -336,19 +347,18 @@ func _run(target: Node3D) -> void:
 		return
 
 	_lock_view()
+	stage = Stage.RAISING
+	# She takes the camera off the sill (`_take_camera`): her eyes go to it, it lifts and comes to her hand, and her eyes go back to the house.
+	var serial: int = _run_serial
+	await _take_camera()
+	if not running or serial != _run_serial:
+		return
+
 	# The aim starts exactly where the head ended (the house plus `arrival_aim`): nothing is applied that she did not just turn to.
 	aim_offset = _aim_from_current()
 	_clamp_aim()
 	_aim_ready = true
 	_build_apparition()
-	stage = Stage.RAISING
-	_polaroid.pick_up()
-	_make_held_camera()
-	var rise: Tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	rise.tween_property(held_camera, "position", HOLD_AT, lift_seconds)
-	await rise.finished
-	if not running:
-		return
 
 	for i: int in 2:
 		await _photograph(i)
@@ -366,6 +376,77 @@ func _run(target: Node3D) -> void:
 		return
 
 	release()
+
+
+## She takes the camera from the sill: no hand is drawn, so it is the camera itself that is seen to be taken. Her eyes go down to it a little (`pickup_glance`, over `pickup_glance_seconds`); in one frame the camera on the sill
+## is taken out of the scene and the held copy is put exactly where it stood (the same model, the same place and the same turn: one object, never two, never none); it lifts off the sill and comes to her hand along a
+## short curve (up first, then in toward her, `pickup_lift_height`), turning as it comes into the pose it is held in, while her eyes go back to the house over the second part of it (`look_back_from`); the small light
+## that the held camera has of its own comes up as it nears her (the world's light is all it has on the sill). `lift_seconds` in all.
+func _take_camera() -> void:
+	var movement: Object = held.get("movement_controller") as Object
+	var house_view: Vector2 = Vector2(float(movement.get("look_yaw")), float(movement.get("look_pitch")))
+	var sill: Transform3D = _polaroid.intact.global_transform
+	var at_camera: Vector2 = _angles_to(sill.origin + Vector3.UP * 0.05)
+	var glance: Vector2 = Vector2(house_view.x + wrapf(at_camera.x - house_view.x, -180.0, 180.0) * pickup_glance, lerpf(house_view.y, at_camera.y, pickup_glance))
+	var serial: int = _run_serial
+	var down: Tween = create_tween()
+	_take_tween = down
+	down.tween_method(
+		func(t: float) -> void:
+			var k: float = smoothstep(0.0, 1.0, t)
+			movement.set("look_yaw", lerpf(house_view.x, glance.x, k))
+			movement.set("look_pitch", lerpf(house_view.y, glance.y, k)),
+		0.0, 1.0, maxf(pickup_glance_seconds, 0.05)
+	)
+	await down.finished
+	if not running or serial != _run_serial:
+		return
+
+	# The same frame: off the sill, into her hand's copy, at the same place.
+	_polaroid.pick_up()
+	_make_held_camera()
+	held_camera.global_transform = sill
+	if _fill != null:
+		_fill.light_energy = 0.0
+	var from_position: Vector3 = sill.origin
+	var from_turn: Quaternion = sill.basis.orthonormalized().get_rotation_quaternion()
+	var scale: Vector3 = sill.basis.get_scale()
+	var back_yaw: float = glance.x + wrapf(house_view.x - glance.x, -180.0, 180.0)
+	var lift: Tween = create_tween()
+	_take_tween = lift
+	lift.tween_method(
+		func(t: float) -> void:
+			if held_camera == null or not is_instance_valid(held_camera) or eyes == null:
+				return
+			var k: float = smoothstep(0.0, 1.0, t)
+			# Where the hand holds it now (it follows the view as her eyes go back to the house).
+			var hold: Transform3D = eyes.global_transform * _hold_pose()
+			var bend: Vector3 = from_position + Vector3.UP * pickup_lift_height + (hold.origin - from_position) * 0.3
+			var at: Vector3 = from_position.lerp(bend, k).lerp(bend.lerp(hold.origin, k), k)
+			var turn: Quaternion = from_turn.slerp(hold.basis.orthonormalized().get_rotation_quaternion(), smoothstep(0.1, 1.0, t))
+			held_camera.global_transform = Transform3D(Basis(turn).scaled(scale), at)
+			if _fill != null and is_instance_valid(_fill):
+				_fill.light_energy = 0.9 * smoothstep(0.35, 1.0, t)
+			var v: float = smoothstep(look_back_from, 1.0, t)
+			movement.set("look_yaw", lerpf(glance.x, back_yaw, v))
+			movement.set("look_pitch", lerpf(glance.y, house_view.y, v)),
+		0.0, 1.0, maxf(lift_seconds, 0.1)
+	)
+	await lift.finished
+	if not running or serial != _run_serial or held_camera == null or not is_instance_valid(held_camera):
+		return
+
+	held_camera.transform = _hold_pose()
+	movement.set("look_yaw", back_yaw)
+	movement.set("look_pitch", house_view.y)
+	if _fill != null and is_instance_valid(_fill):
+		_fill.light_energy = 0.9
+
+
+## The view's yaw and pitch (the movement controller's, as `_angles_to_window`) from the eyes to `point` (world).
+func _angles_to(point: Vector3) -> Vector2:
+	var local: Vector3 = held.global_basis.inverse() * (point - eyes.global_position).normalized()
+	return Vector2(rad_to_deg(atan2(local.x, -local.z)), rad_to_deg(atan2(-local.y, Vector2(local.x, local.z).length())))
 
 
 ## The horizontal distance from the player's feet to `spot` (world).
@@ -1307,6 +1388,8 @@ func release(restore_camera: bool = true) -> void:
 		_fov_tween.kill()
 	if _look_tween != null and _look_tween.is_valid():
 		_look_tween.kill()
+	if _take_tween != null and _take_tween.is_valid():
+		_take_tween.kill()
 	if held != null and is_instance_valid(held):
 		var walker: Object = held.get("movement_controller") as Object
 		if walker != null and walker.has_method("cancel_guided_walk"):

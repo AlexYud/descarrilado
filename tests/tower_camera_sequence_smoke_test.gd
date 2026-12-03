@@ -7,6 +7,8 @@ extends Node
 const TEST_SAVE_DIRECTORY: String = "res://.godot/codex_tower_camera_sequence_smoke"
 const TEST_SCENE_PATH: String = "res://scenes/levels/signal_tower_playtest.tscn"
 const TIME_SCALE: float = 6.0
+## The fastest her view may turn while she takes the camera off the sill (degrees a second of the game's time): a calm glance, not a snap.
+const GLANCE_DEGREES_PER_SECOND: float = 140.0
 
 var test_failed: bool = false
 var tower: SignalTowerBuilder = null
@@ -151,6 +153,37 @@ func _run() -> void:
 	while sequence.stage == TowerCameraSequence.Stage.WALKING:
 		await get_tree().process_frame
 	_expect(sequence.running and player.view_locked, "using it holds the view (once she has walked to the window)")
+	# The pickup: the camera comes off the sill and to her hand as one object (the sill's camera and the held one never both seen, never neither), starting where it stood and moving in steps, not a jump.
+	var sill_at: Vector3 = camera.intact.global_position
+	var both_seen: int = 0
+	var none_seen: int = 0
+	var first_held_off: float = -1.0
+	var biggest_step: float = 0.0
+	var last_at: Vector3 = Vector3.INF
+	var pickup_frames: int = 0
+	# (At the game's own speed: at the test's, the first frame in the hand would already be a step of the lift.)
+	Engine.time_scale = 1.0
+	var pickup_started: int = Time.get_ticks_msec()
+	while sequence.stage == TowerCameraSequence.Stage.RAISING and sequence.photo_index < 0 and Time.get_ticks_msec() - pickup_started < 20000:
+		pickup_frames += 1
+		var sill_seen: bool = camera.intact.is_visible_in_tree()
+		var held_seen: bool = sequence.held_camera != null and is_instance_valid(sequence.held_camera) and sequence.held_camera.is_visible_in_tree()
+		if sill_seen and held_seen:
+			both_seen += 1
+		if not sill_seen and not held_seen:
+			none_seen += 1
+		if held_seen:
+			var now: Vector3 = sequence.held_camera.global_position
+			if first_held_off < 0.0:
+				first_held_off = now.distance_to(sill_at)
+			elif last_at != Vector3.INF:
+				biggest_step = maxf(biggest_step, now.distance_to(last_at))
+			last_at = now
+		await get_tree().process_frame
+	Engine.time_scale = TIME_SCALE
+	_expect(both_seen == 0 and none_seen == 0, "taking it, the camera is one object: never two, never none (%d frames with both, %d with neither)" % [both_seen, none_seen])
+	_expect(first_held_off >= 0.0 and first_held_off < 0.01, "it leaves the sill from exactly where it stood (%.3f m)" % first_held_off)
+	_expect(biggest_step < 0.25 and sequence.held_camera.position.distance_to(TowerCameraSequence.HOLD_AT) < 0.01, "and comes to her hand along a path, not in a jump (largest step in a frame %.3f m), ending in the holding pose" % biggest_step)
 	_expect(dread.state == CampDread.State.STOPPED, "the camp's dread is stopped")
 	var waited: float = 0.0
 	while not over[0] and waited < 300.0:
@@ -215,7 +248,7 @@ func _run() -> void:
 				vision_distance = figure.global_position.distance_to(sequence.eyes.global_position)
 				var at: Vector2 = sequence.eyes.unproject_position(figure.global_position)
 				var size: Vector2 = get_viewport().get_visible_rect().size
-				vision_in_frame = not sequence.eyes.is_position_behind(figure.global_position) and at.x > size.x * 0.25 and at.x < size.x * 0.75 and at.y > size.y * 0.25 and at.y < size.y * 0.75
+				vision_in_frame = not sequence.eyes.is_position_behind(figure.global_position) and at.x > size.x * 0.25 and at.x < size.x * 0.75 and at.y > size.y * 0.15 and at.y < size.y * 0.9
 				vision_at = Vector2(at.x / size.x, at.y / size.y)
 		elif vision_seen:
 			vision_gone = true
@@ -466,22 +499,35 @@ func _check_approach(sequence: TowerCameraSequence, camera: TowerPolaroid) -> vo
 		var error: float = absf(wrapf(float(movement.get("look_yaw")) - goal.x, -180.0, 180.0)) + absf(float(movement.get("look_pitch")) - goal.y)
 		_expect(error < 1.0, tag + "she ends looking at the house (%.2f degrees off the window)" % error)
 		_expect(not camera.can_interact(player) and camera.busy, tag + "the camera cannot be used a second time while she is at it")
-		# From the end of the approach to the first aiming frame the view must not jump: the head is where it ended, the aim starts from it, and the first viewfinder frame has the house on its window.
+		# From the end of the approach to the first aiming frame the view must not jump: her eyes go down to the camera on the sill and back to the house (`_take_camera`) at the pace of a calm glance, never faster than
+		# `GLANCE_DEGREES_PER_SECOND` (in the game's own time), the aim starts from where the head ended, and the first viewfinder frame has the house on its window.
 		var yaw_before: float = float(movement.get("look_yaw"))
 		var pitch_before: float = float(movement.get("look_pitch"))
 		var biggest_yaw: float = 0.0
 		var biggest_pitch: float = 0.0
 		var waited_aim: float = 0.0
+		# The rate over each tenth of a second of game time (at the test's speed several of the sequence's steps can fall between two of the test's frames), and no single frame's step a snap.
+		var window_time: float = 0.0
+		var window_yaw: float = yaw_before
+		var window_pitch: float = pitch_before
+		var biggest_frame: float = 0.0
 		while sequence.running and sequence.stage != TowerCameraSequence.Stage.AIMING and waited_aim < 4.0:
-			await get_tree().physics_frame
-			waited_aim += 1.0 / ticks
+			await get_tree().process_frame
+			var frame_dt: float = get_process_delta_time()
+			waited_aim += frame_dt / Engine.time_scale
+			window_time += frame_dt
 			var yaw_now: float = float(movement.get("look_yaw"))
 			var pitch_now: float = float(movement.get("look_pitch"))
-			biggest_yaw = maxf(biggest_yaw, absf(wrapf(yaw_now - yaw_before, -180.0, 180.0)))
-			biggest_pitch = maxf(biggest_pitch, absf(pitch_now - pitch_before))
+			biggest_frame = maxf(biggest_frame, maxf(absf(wrapf(yaw_now - yaw_before, -180.0, 180.0)), absf(pitch_now - pitch_before)))
 			yaw_before = yaw_now
 			pitch_before = pitch_now
-		_expect(sequence.stage == TowerCameraSequence.Stage.AIMING and biggest_yaw < 0.6 and biggest_pitch < 0.6, tag + "the view does not jump between the end of the approach and the first aiming frame (biggest step %.2f / %.2f degrees)" % [biggest_yaw, biggest_pitch])
+			if window_time >= 0.1:
+				biggest_yaw = maxf(biggest_yaw, absf(wrapf(yaw_now - window_yaw, -180.0, 180.0)) / window_time)
+				biggest_pitch = maxf(biggest_pitch, absf(pitch_now - window_pitch) / window_time)
+				window_time = 0.0
+				window_yaw = yaw_now
+				window_pitch = pitch_now
+		_expect(sequence.stage == TowerCameraSequence.Stage.AIMING and biggest_yaw < GLANCE_DEGREES_PER_SECOND and biggest_pitch < GLANCE_DEGREES_PER_SECOND and biggest_frame < 10.0, tag + "the view does not jump between the end of the approach and the first aiming frame: only the glance to the camera and back (fastest %.0f / %.0f degrees a second, biggest step %.1f degrees)" % [biggest_yaw, biggest_pitch, biggest_frame])
 		var gesture_left: float = absf(float(movement.get("_gesture_roll_applied"))) + absf(float(movement.get("_gesture_pitch_applied"))) + (movement.get("_gesture_offset_applied") as Vector3).length()
 		_expect(gesture_left < 0.02, tag + "the walk's gestures are gone before the camera comes up (%.4f left)" % gesture_left)
 		if start_distance > 0.8:

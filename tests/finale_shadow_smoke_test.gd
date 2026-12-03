@@ -179,7 +179,7 @@ func _run() -> void:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
 	_expect(clearing.stage == FigClearingSequence.Stage.DONE and clearing._figure == null, "it flickers away and the scene ends (%.1f s)" % waited)
-	_expect(waited > 2.8 and waited < 4.4, "the whole moment, from the finding to her control back, takes about 3.5 s (%.2f s)" % waited)
+	_expect(waited > 1.5 and waited < 2.8, "the whole moment, from the finding to her control back, takes about 2 s (%.2f s)" % waited)
 	await _seconds(0.8)
 	_expect(clearing.get_node_or_null("ShadowTension") == null, "and the tension string is over (or faded out) by then: it does not run on")
 	ficha = clearing._ficha

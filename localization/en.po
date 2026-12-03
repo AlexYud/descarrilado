@@ -1472,7 +1472,7 @@ msgid "ITEM_PHOTO_SOPHIA_DESCRIPTION"
 msgstr "Juliana asleep on her bedroll, a train ticket slipping from her open hand. Sophia took it before she went out."
 
 msgid "PHOTO_NOTE_SOPHIA"
-msgstr "You fell asleep holding the ticket again.\n\nI'm going up the signal tower to see if that strange house has its light on. Five minutes, I promise.\n\n— S."
+msgstr "You fell asleep holding your 0412 ticket again.\n\nI'm going up the signal tower to see if that strange house has its light on. Five minutes, I promise.\n\n— S."
 
 msgid "PHOTO_DETAIL_SOPHIA"
 msgstr "In the open album, a small photograph of a house. One window is lit."
@@ -1664,8 +1664,8 @@ msgstr "Sophia went to the tower... and she hasn't come back. I have to go after
 msgid "PROMPT_TOWER_PUSH_DOOR"
 msgstr "Push"
 
-msgid "PROMPT_TOWER_LOOK_UNDER"
-msgstr "Look underneath"
+msgid "PROMPT_WARDROBE_DRAG"
+msgstr "Move the mouse to open"
 
 msgid "CAPTION_JULIANA_TOWER_JACKET"
 msgstr "That's Sophia's jacket..."
@@ -1800,7 +1800,13 @@ msgid "ITEM_PHOTO_SOPHIA_ALTERED_DESCRIPTION"
 msgstr "Juliana's bedroll. The bag lies flat. Nobody has slept in it."
 
 msgid "ITEM_BROKEN_POLAROID_NAME"
-msgstr "Sophia's Polaroid"
+msgstr "Broken piece"
 
 msgid "ITEM_BROKEN_POLAROID_DESCRIPTION"
-msgstr "The lens is cracked. The film door won't close."
+msgstr "A cracked lens ring, still caught in a shard of black plastic. Thin coloured stripes along its edge."
+
+msgid "CAPTION_JULIANA_CAMERA_PIECE"
+msgstr "Looks like... a piece of Sophia's camera."
+
+msgid "CAPTION_JULIANA_PUSH_HARDER"
+msgstr "I'll have to push harder."

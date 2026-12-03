@@ -474,7 +474,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 			end_dark += 1
 		if figure != null and figure.visible and not t.has("figure"):
 			t["figure"] = elapsed
-		if figure != null and figure.visible and not t.has("figure_seen_ok") and t.has("found") and elapsed - float(t["found"]) > 1.0:
+		if figure != null and figure.visible and not t.has("figure_seen_ok") and t.has("found") and elapsed - float(t["found"]) > 0.6:
 			t["figure_seen_ok"] = elapsed
 			var eye: Vector3 = head_camera.global_position
 			var forward: Vector3 = figure.global_basis.z
@@ -508,7 +508,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 			t["landed"] = elapsed
 			seen["landed_flat"] = ficha.global_position.distance_to(clearing.token_landing()) < 0.005 and ficha.global_basis.z.dot(Vector3.UP) > 0.99
 			seen["mark_reaches_player"] = ficha.mark_while_held and ficha.mark_notice_distance > head_camera.global_position.distance_to(ficha.global_position)
-		if t.has("landed") and not t.has("marked") and elapsed - float(t["landed"]) > 1.0 and ficha != null and is_instance_valid(ficha):
+		if t.has("landed") and not t.has("marked") and elapsed - float(t["landed"]) > 0.15 and ficha != null and is_instance_valid(ficha):
 			t["marked"] = elapsed
 			var reticle: Node = player.interaction_controller.get("reticle") as Node
 			seen["mark_drawn_while_held"] = reticle != null and (reticle.get("_seen") as Array).has(ficha) and player.view_locked
@@ -582,7 +582,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 	_expect(bool(seen.get("head_bowed", false)), "the shadow has lowered its head as she stared at it")
 	_expect(bool(seen.get("token_in_hand", false)) and bool(seen.get("token_cannot_be_taken", false)), "the token is in its hand above the tabletop and cannot be taken yet")
 	_expect(bool(seen.get("held_tabletop_visible", false)), "the hand actually holds the token (hold error under 12 cm)")
-	_expect(t.has("figure_gone") and t.has("found") and float(t["figure_gone"]) - float(t["found"]) > 1.4 and float(t["figure_gone"]) - float(t["found"]) < 2.6, "from the finding: the turn to it and her short fixed stare, about 1.8 s (%.1f s)" % (float(t.get("figure_gone", 0.0)) - float(t.get("found", 0.0))))
+	_expect(t.has("figure_gone") and t.has("found") and float(t["figure_gone"]) - float(t["found"]) > 0.7 and float(t["figure_gone"]) - float(t["found"]) < 1.6, "from the finding: the turn to it and her short fixed stare, about 1 s (%.1f s)" % (float(t.get("figure_gone", 0.0)) - float(t.get("found", 0.0))))
 
 	# The token.
 	_expect(clinks == 1, "the token lands with exactly one clink (%d)" % clinks)
@@ -590,7 +590,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 	_expect(bool(seen.get("landed_flat", false)), "and lands flat, face up, at the landing anchor")
 	_expect(bool(seen.get("mark_reaches_player", false)), "its mark is visible from where she stands while she is held")
 	_expect(bool(seen.get("mark_drawn_while_held", false)), "and the reticle really draws it while the view is held")
-	_expect(t.has("landed") and elapsed - float(t["landed"]) > 0.5 and elapsed - float(t["landed"]) < 1.7, "it lies there only a moment (the rest, then the light's flicker back) before the handoff (%.1f s)" % (elapsed - float(t.get("landed", 0.0))))
+	_expect(t.has("landed") and elapsed - float(t["landed"]) > 0.1 and elapsed - float(t["landed"]) < 1.0, "it lies there only a moment (the light's quick flicker back) before the handoff (%.1f s)" % (elapsed - float(t.get("landed", 0.0))))
 
 	# The handoff.
 	_expect(get_viewport().get_camera_3d() == head_camera and not player.view_locked and not player.scripted_flashlight and not bool(flashlight.get("toggle_locked")), "the player has the view, the flashlight and its key again")

@@ -130,6 +130,13 @@ func clear_background_caption() -> void:
 	set_background_caption("")
 
 
+## Where the caption is on screen now (the viewport's pixels; empty when none is shown): what the rest of the HUD keeps clear of (`HudLayout`).
+func get_caption_rect() -> Rect2:
+	if panel == null or not panel.visible or not visible:
+		return Rect2()
+	return panel.get_global_rect()
+
+
 ## The background line now (empty: none), for the tests.
 func get_background_caption() -> String:
 	return _background_key

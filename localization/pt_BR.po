@@ -1472,7 +1472,7 @@ msgid "ITEM_PHOTO_SOPHIA_DESCRIPTION"
 msgstr "Juliana dormindo no colchonete, uma passagem de trem escorregando da mão aberta. A Sophia tirou antes de sair."
 
 msgid "PHOTO_NOTE_SOPHIA"
-msgstr "Você dormiu segurando a passagem de novo.\n\nVou subir na torre de sinalização ver se aquela casa estranha está com a luz acesa. Cinco minutos, prometo.\n\n— S."
+msgstr "Você dormiu segurando a passagem do 0412 de novo.\n\nVou subir na torre de sinalização ver se aquela casa estranha tá com a luz acesa. Cinco minutos, prometo.\n\n— S."
 
 msgid "PHOTO_DETAIL_SOPHIA"
 msgstr "No álbum aberto, uma foto pequena de uma casa. Uma janela está acesa."
@@ -1664,8 +1664,8 @@ msgstr "A Sophia foi até a torre... e ela não voltou. Eu preciso ir atrás del
 msgid "PROMPT_TOWER_PUSH_DOOR"
 msgstr "Empurrar"
 
-msgid "PROMPT_TOWER_LOOK_UNDER"
-msgstr "Olhar embaixo"
+msgid "PROMPT_WARDROBE_DRAG"
+msgstr "Mova o mouse para abrir"
 
 msgid "CAPTION_JULIANA_TOWER_JACKET"
 msgstr "Essa jaqueta é da Sophia..."
@@ -1800,7 +1800,13 @@ msgid "ITEM_PHOTO_SOPHIA_ALTERED_DESCRIPTION"
 msgstr "O colchonete da Juliana. O saco está vazio. Ninguém dormiu nele."
 
 msgid "ITEM_BROKEN_POLAROID_NAME"
-msgstr "A Polaroid da Sophia"
+msgstr "Peça quebrada"
 
 msgid "ITEM_BROKEN_POLAROID_DESCRIPTION"
-msgstr "A lente está rachada. A tampa do filme não fecha."
+msgstr "Um anel de lente rachado, ainda preso a um caco de plástico preto. Listras coloridas finas na borda."
+
+msgid "CAPTION_JULIANA_CAMERA_PIECE"
+msgstr "Parece... uma peça da câmera da Sophia."
+
+msgid "CAPTION_JULIANA_PUSH_HARDER"
+msgstr "Vou ter que empurrar mais."
