@@ -310,8 +310,8 @@ func _build_desk_zone(corner: Node3D) -> void:
 
 ## Zone 2, the staff wardrobe on the right wall: the signal box's old coat wardrobe (where the linemen's oilskins and caps were kept), a tall, plain cupboard of dark, aged boards on a plinth under a heavy cornice, 1.2 m wide,
 ## 0.7 m deep and 2.05 m high (a grown person could stand in it), with two full-height panelled doors, each hung on two iron hinges at its outer edge and with a small iron knob by the middle. Inside it is all dark: a hat shelf, a
-## rail under it with two empty hangers, a linesman's cap left on the shelf. Shut on the first visit and nothing is offered at it; after the loop `TowerGroundEncounter` puts Sophia's torn jacket in it (crumpled on the floor of the right-hand
-## side) and its right door is the encounter's. Beside it, on the wall toward the front of the room, a short shelf on two brackets: Sophia's folded letter, two wrenches and a flat tin.
+## rail under it with two empty hangers (on the left-hand side), a linesman's cap left on the shelf. Shut on the first visit and nothing is offered at it; after the loop `TowerGroundEncounter` hangs Sophia's torn jacket
+## in it (on the rail, in the right-hand side) and its right door is the encounter's. Beside it, on the wall toward the front of the room, a short shelf on two brackets: Sophia's folded letter, two wrenches and a flat tin.
 ## The wardrobe's frame: its origin on the floor at the middle of its foot, +X to the right as one faces its doors (the room's +Z), +Z out of its front (the room's -X).
 const WARDROBE_WIDTH: float = 1.2
 const WARDROBE_DEPTH: float = 0.7
@@ -339,6 +339,8 @@ const WARDROBE_MULLION_DEPTH: float = 0.05
 const WARDROBE_SHELF_Y: float = 1.6
 const WARDROBE_SHELF_DEPTH: float = 0.3
 const WARDROBE_RAIL_Y: float = 1.5
+## The rail's place back to front (wardrobe frame, Z): under the shelf, toward the back.
+const WARDROBE_RAIL_Z: float = WARDROBE_BACK + 0.012 + WARDROBE_SHELF_DEPTH * 0.7
 ## The wood of the furniture models (`wood_cabinet_*`), darkened and aged for this one.
 const WOOD_COLOR_PATH: String = "res://assets/models/furniture/wood_cabinet_large/wood_cabinet_large_Wood051_1K-JPG_Color.jpg"
 const WOOD_NORMAL_PATH: String = "res://assets/models/furniture/wood_cabinet_large/wood_cabinet_large_Wood051_1K-JPG_NormalGL.jpg"
@@ -381,7 +383,8 @@ func _build_wardrobe_zone(corner: Node3D) -> void:
 	HouseProps.add_box(wardrobe, "Cornice", Vector3(WARDROBE_WIDTH + 0.05, 0.07, WARDROBE_DEPTH + 0.025), Vector3(0.0, body_top + 0.035, 0.0125), outside)
 	HouseProps.add_box(wardrobe, "CorniceCap", Vector3(WARDROBE_WIDTH + 0.08, 0.03, WARDROBE_DEPTH + 0.04), Vector3(0.0, WARDROBE_HEIGHT - 0.015, 0.02), panel)
 
-	# Inside: every face lined with dark, old boards (the light from the door dies in it), the hat shelf, the rail on two brackets, two empty wire hangers on the right-hand side and a linesman's cap on the shelf.
+	# Inside: every face lined with dark, old boards (the light from the door dies in it), the hat shelf, the rail on two brackets, two empty wire hangers on the left-hand side (the right-hand side is the jacket's,
+	# `TowerGroundEncounter`) and a linesman's cap on the shelf.
 	var in_w: float = WARDROBE_WIDTH - board * 2.0 - 0.004
 	var in_h: float = WARDROBE_CEILING - WARDROBE_FLOOR
 	var in_d: float = depth - 0.012
@@ -394,11 +397,11 @@ func _build_wardrobe_zone(corner: Node3D) -> void:
 	HouseProps.add_box(wardrobe, "Mullion", Vector3(WARDROBE_MULLION_WIDTH, in_h, WARDROBE_MULLION_DEPTH), Vector3(0.0, WARDROBE_FLOOR + in_h * 0.5, WARDROBE_FRONT - WARDROBE_MULLION_DEPTH * 0.5), outside)
 	var shelf_z: float = WARDROBE_BACK + 0.012 + WARDROBE_SHELF_DEPTH * 0.5
 	HouseProps.add_box(wardrobe, "HatShelf", Vector3(in_w, 0.02, WARDROBE_SHELF_DEPTH), Vector3(0.0, WARDROBE_SHELF_Y, shelf_z), panel)
-	var rail_z: float = WARDROBE_BACK + 0.012 + WARDROBE_SHELF_DEPTH * 0.7
+	var rail_z: float = WARDROBE_RAIL_Z
 	HouseProps.add_cylinder(wardrobe, "Rail", 0.011, in_w - 0.01, Vector3(0.0, WARDROBE_RAIL_Y, rail_z), iron, Vector3(0.0, 0.0, 90.0))
 	for side: float in [-1.0, 1.0]:
 		HouseProps.add_box(wardrobe, "RailBracket", Vector3(0.012, 0.12, 0.03), Vector3(side * (half_w - board - 0.01), WARDROBE_RAIL_Y + 0.04, rail_z), iron)
-	for hanger_x: float in [0.17, 0.43]:
+	for hanger_x: float in [-0.43, -0.2]:
 		_hanger(wardrobe, Vector3(hanger_x, WARDROBE_RAIL_Y, rail_z), iron)
 	var cap: Node3D = Node3D.new()
 	cap.name = "LinesmanCap"

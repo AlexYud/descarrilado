@@ -169,6 +169,168 @@ static func build_slumped(parent: Node3D, node_name: String = "TornJacket", lean
 	return root
 
 
+## The worn colours (`build_hung` with `worn`, the signal tower's wardrobe only, a trial: every other jacket keeps `CLOTH` and `TRIM`): the same cloth gone dark, dirty and dull, a deep ochre-brown (about a sixth as
+## bright as `CLOTH`: the flashlight a metre off lifts anything paler back to a pale khaki, and the picture's grading takes most of the colour out of a dull one, so it keeps more of its own), grime a little darker,
+## the trim and the lining near black-brown, the button and the zip dulled.
+const WORN_CLOTH: Color = Color(0.145, 0.092, 0.004)
+const WORN_GRIME: Color = Color(0.092, 0.06, 0.004)
+const WORN_TRIM: Color = Color(0.08, 0.054, 0.006)
+const WORN_LINING: Color = Color(0.032, 0.026, 0.012)
+const WORN_BUTTON: Color = Color(0.2, 0.17, 0.09)
+const WORN_ZIP: Color = Color(0.17, 0.17, 0.155)
+## The hung jacket's body: half its width, half its depth (a flattened round: lit from the eye, as a flashlight lights it, it darkens toward its sides like a body, where flat boards would be one flat tone), and where
+## it runs under the hook (from the chest down to the hem).
+const HUNG_HALF_WIDTH: float = 0.215
+const HUNG_HALF_DEPTH: float = 0.058
+const HUNG_TOP: float = -0.19
+const HUNG_HEM: float = -0.71
+
+
+## The torn jacket hung on a wire hanger (the signal tower's wardrobe): the root's origin is where the hanger's hook rests on a rail, +X across the shoulders (to the right as one faces its front), +Z out of its front, Y up.
+## It hangs as a coat hangs on someone: the collar turned up round the hook, the shoulders sloping out over the hanger's wire (about 44 cm across), the body a flattened round straight down from them (`HUNG_*`: lit
+## from the front it darkens toward its sides as a body would) to the darker hem 0.71 m under the hook, the fronts meeting at the zip over a strip of the dark lining, the whole sleeve hanging down the right side
+## (as one faces it, as `build_torn` has it) to its cuff, and on the left only the upper arm, torn off at the elbow in rags. The torn-off forearm (`HookedSleeve`) is a child of the root for the caller to lay on
+## the floor under it. The same pockets, flap, button and zip as `build`; `worn` takes the worn colours (`WORN_CLOTH` ...) and adds
+## grime. Nothing here is solid and nothing is interactive.
+static func build_hung(parent: Node3D, node_name: String = "TornJacket", worn: bool = true) -> Node3D:
+	var cloth: StandardMaterial3D = HouseProps.material(WORN_CLOTH if worn else CLOTH, 1.0)
+	var grime: StandardMaterial3D = HouseProps.material(WORN_GRIME if worn else TRIM, 1.0)
+	var trim: StandardMaterial3D = HouseProps.material(WORN_TRIM if worn else TRIM, 0.9)
+	var lining: StandardMaterial3D = HouseProps.material(WORN_LINING if worn else LINING, 1.0)
+	var iron: StandardMaterial3D = HouseProps.material(Color(0.08, 0.075, 0.07), 0.55, 0.6)
+	var root: Node3D = Node3D.new()
+	root.name = node_name
+	root.add_to_group(GROUP)
+	root.set_meta(OWNER_META, OWNER_ID)
+	root.set_meta(&"state", TORN_STATE)
+	parent.add_child(root)
+
+	# The hanger: its hook curled over the rail (a rail of about a centimetre's radius through the origin, across the jacket), its wire down into the collar.
+	HouseProps.add_box(root, "HookCurl", Vector3(0.005, 0.005, 0.032), Vector3(0.0, 0.015, -0.004), iron)
+	HouseProps.add_box(root, "HookTip", Vector3(0.005, 0.02, 0.005), Vector3(0.0, 0.004, -0.02), iron)
+	HouseProps.add_cylinder(root, "HookWire", 0.0028, 0.09, Vector3(0.0, -0.032, 0.012), iron)
+
+	# The collar, turned up round the hook (the trim): its back, its sides and its two points, open at the front over the dark inside.
+	HouseProps.add_box(root, "CollarInside", Vector3(0.13, 0.05, 0.06), Vector3(0.0, -0.118, 0.0), lining)
+	HouseProps.add_box(root, "Collar", Vector3(0.17, 0.075, 0.022), Vector3(0.0, -0.1, -0.037), trim, Vector3(-10.0, 0.0, 0.0))
+	for side: float in [-1.0, 1.0]:
+		HouseProps.add_box(root, "CollarSide", Vector3(0.02, 0.07, 0.075), Vector3(side * 0.078, -0.105, 0.0), trim, Vector3(0.0, 0.0, side * 8.0))
+		HouseProps.add_box(root, "CollarPoint", Vector3(0.07, 0.065, 0.02), Vector3(side * 0.05, -0.118, 0.042), trim, Vector3(12.0, -side * 28.0, side * 10.0))
+
+	# The shoulders, sloping out over the hanger's wire from the collar to the shoulder's point; a soft roll across the top of the back and the chest where the hanger holds the cloth out.
+	for side: float in [-1.0, 1.0]:
+		_limb(root, "Shoulder", 0.05, Vector3(side * 0.06, -0.125, 0.0), Vector3(side * 0.2, -0.17, 0.0), cloth, 1.0)
+	_limb(root, "Chest", 0.048, Vector3(-0.17, -0.2, 0.0), Vector3(0.17, -0.2, 0.0), cloth, 1.0)
+
+	# The body: one flattened round from the chest to the hem (a little narrower at the hem), the fronts' meeting over the dark lining down the middle, two soft folds across the front where it hangs slack, the
+	# darker hem band round its foot.
+	var body_mesh: CylinderMesh = CylinderMesh.new()
+	body_mesh.top_radius = HUNG_HALF_WIDTH
+	body_mesh.bottom_radius = HUNG_HALF_WIDTH - 0.008
+	body_mesh.height = HUNG_TOP - HUNG_HEM
+	body_mesh.radial_segments = 24
+	body_mesh.rings = 1
+	var body: MeshInstance3D = MeshInstance3D.new()
+	body.name = "Body"
+	body.mesh = body_mesh
+	body.material_override = cloth
+	root.add_child(body)
+	body.position = Vector3(0.0, (HUNG_TOP + HUNG_HEM) * 0.5, 0.0)
+	body.scale = Vector3(1.0, 1.0, HUNG_HALF_DEPTH / HUNG_HALF_WIDTH)
+	var hem_mesh: CylinderMesh = CylinderMesh.new()
+	hem_mesh.top_radius = HUNG_HALF_WIDTH - 0.004
+	hem_mesh.bottom_radius = HUNG_HALF_WIDTH - 0.004
+	hem_mesh.height = 0.09
+	hem_mesh.radial_segments = 24
+	hem_mesh.rings = 1
+	var hem: MeshInstance3D = MeshInstance3D.new()
+	hem.name = "Hem"
+	hem.mesh = hem_mesh
+	hem.material_override = trim
+	root.add_child(hem)
+	hem.position = Vector3(0.0, HUNG_HEM + 0.044, 0.0)
+	hem.scale = Vector3(1.0, 1.0, (HUNG_HALF_DEPTH + 0.004) / (HUNG_HALF_WIDTH - 0.004))
+	var front: float = HUNG_HALF_DEPTH
+	HouseProps.add_box(root, "Lining", Vector3(0.026, 0.46, 0.004), Vector3(0.008, -0.47, front + 0.001), lining)
+	_limb(root, "FoldHigh", 0.011, Vector3(-0.19, -0.37, _front_at(-0.19) - 0.004), Vector3(-0.03, -0.356, front - 0.004), cloth, 0.6)
+	_limb(root, "FoldLow", 0.01, Vector3(0.03, -0.53, front - 0.004), Vector3(0.18, -0.545, _front_at(0.18) - 0.004), cloth, 0.6)
+
+	# The chest pocket with its flap and button on the left front, the low hand pocket on the right, the zip down the left front's edge: each on the round of the body, turned with it.
+	_on_front(root, "ChestPocket", Vector3(0.11, 0.1, 0.006), -0.12, -0.29, trim)
+	_on_front(root, "ChestFlap", Vector3(0.118, 0.038, 0.01), -0.12, -0.245, cloth)
+	var button: MeshInstance3D = HouseProps.add_cylinder(root, "ChestButton", 0.006, 0.004, Vector3(-0.12, -0.252, _front_at(-0.12) + 0.012), HouseProps.material(WORN_BUTTON if worn else BUTTON, 0.5, 0.5), Vector3(90.0, 0.0, 0.0))
+	button.rotation_degrees.y = _front_yaw(-0.12)
+	_on_front(root, "Pocket", Vector3(0.11, 0.09, 0.006), 0.115, -0.53, trim, 4.0)
+	HouseProps.add_box(root, "Zip", Vector3(0.007, 0.48, 0.004), Vector3(-0.006, -0.46, front + 0.002), HouseProps.material(WORN_ZIP if worn else ZIP, 0.5, 0.6))
+	if worn:
+		# Dirt and old damp on it: a darker smear down the left front from the hem, another across the right, and down the whole sleeve.
+		_on_front(root, "Grime", Vector3(0.07, 0.04, 0.002), 0.08, -0.39, grime, 24.0)
+		_on_front(root, "GrimeLow", Vector3(0.06, 0.15, 0.002), -0.14, -0.56, grime, -11.0)
+
+	# The whole sleeve (the right as one faces it): from the shoulder down the side, clear of the body, a little bent at the elbow, the cuff at its end.
+	_limb(root, "SleeveWhole", 0.046, Vector3(0.212, -0.18, 0.0), Vector3(0.252, -0.43, -0.006), cloth, 0.85)
+	_limb(root, "SleeveWholeEnd", 0.044, Vector3(0.252, -0.43, -0.006), Vector3(0.246, -0.63, 0.022), cloth, 0.85)
+	_limb(root, "Cuff", 0.046, Vector3(0.246, -0.625, 0.022), Vector3(0.245, -0.68, 0.025), trim, 0.85)
+	if worn:
+		_limb(root, "SleeveGrime", 0.0465, Vector3(0.25, -0.47, -0.002), Vector3(0.248, -0.55, 0.01), grime, 0.85)
+
+	# The torn one (the left as one faces it): the upper arm, torn off at the elbow, rags hanging from the tear.
+	_limb(root, "SleeveStump", 0.046, Vector3(-0.212, -0.18, 0.0), Vector3(-0.245, -0.39, -0.004), cloth, 0.85)
+	for i: int in 3:
+		HouseProps.add_box(root, "StumpRag%d" % i, Vector3(0.03, 0.045, 0.01), Vector3(-0.222 - 0.022 * float(i), -0.42 - 0.012 * float(i % 2), 0.018 - 0.016 * float(i)), cloth, Vector3(8.0, -25.0 * float(i - 1), -12.0 * float(i - 1)))
+
+	# The torn-off forearm, lying (`_soft`) at the origin of its own node: the caller lays it on the floor under the jacket.
+	var torn: Node3D = Node3D.new()
+	torn.name = "HookedSleeve"
+	torn.position = Vector3(0.1, -1.37, 0.1)
+	root.add_child(torn)
+	_soft(torn, "Strip", 0.043, 0.2, Vector3(0.0, 0.024, -0.08), cloth, 8.0, 0.5)
+	_soft(torn, "StripEnd", 0.041, 0.17, Vector3(0.03, 0.023, 0.09), cloth, -24.0, 0.5)
+	var torn_cuff: MeshInstance3D = _soft(torn, "Cuff", 0.043, 0.06, Vector3(0.06, 0.024, 0.18), trim, -24.0, 0.55)
+	torn_cuff.name = "Cuff"
+	for i: int in 3:
+		HouseProps.add_box(torn, "Rag%d" % i, Vector3(0.028, 0.01, 0.04), Vector3(-0.025 + 0.025 * float(i), 0.01, -0.19 - 0.012 * float(i % 2)), cloth, Vector3(0.0, 15.0 * float(i - 1), 0.0))
+	return root
+
+
+## How far out the hung jacket's front is (Z) at `x` across it, and how its face is turned there (degrees about Y): the body is a flattened round (`HUNG_HALF_WIDTH`, `HUNG_HALF_DEPTH`).
+static func _front_at(x: float) -> float:
+	var u: float = clampf(x / HUNG_HALF_WIDTH, -0.98, 0.98)
+	return HUNG_HALF_DEPTH * sqrt(1.0 - u * u)
+
+
+static func _front_yaw(x: float) -> float:
+	var z: float = _front_at(x)
+	return rad_to_deg(atan2(HUNG_HALF_DEPTH * HUNG_HALF_DEPTH * x, HUNG_HALF_WIDTH * HUNG_HALF_WIDTH * z))
+
+
+## A flat patch (a pocket, a flap, a smear) on the hung jacket's front at `x`, `y`, lying on its round, turned `roll` degrees in its own plane.
+static func _on_front(parent: Node3D, node_name: String, size: Vector3, x: float, y: float, mat: Material, roll: float = 0.0) -> MeshInstance3D:
+	return HouseProps.add_box(parent, node_name, size, Vector3(x, y, _front_at(x) + size.z * 0.5 + 0.001), mat, Vector3(0.0, _front_yaw(x), roll))
+
+
+## A soft piece of cloth hanging or slung between two points: a capsule of `radius` from `from` to `to` (its round ends past them), its depth (front to back, Z as near as the direction allows) `depth` of its width.
+static func _limb(parent: Node3D, node_name: String, radius: float, from: Vector3, to: Vector3, mat: Material, depth: float) -> MeshInstance3D:
+	var mesh: CapsuleMesh = CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = from.distance_to(to) + radius * 2.0
+	mesh.radial_segments = 12
+	mesh.rings = 3
+	var piece: MeshInstance3D = MeshInstance3D.new()
+	piece.name = node_name
+	piece.mesh = mesh
+	piece.material_override = mat
+	parent.add_child(piece)
+	var axis: Vector3 = (to - from).normalized()
+	var across: Vector3 = axis.cross(Vector3.BACK)
+	if across.length() < 0.01:
+		across = Vector3.RIGHT
+	across = across.normalized()
+	var out: Vector3 = across.cross(axis).normalized()
+	piece.transform = Transform3D(Basis(across, axis, out * depth), (from + to) * 0.5)
+	return piece
+
+
 ## A soft piece of cloth lying on the floor: a capsule of `radius` and `length` along the floor at `yaw` degrees (0: along -Z), flattened to `flat` of its round height. `yaw` < 0 keeps the parent's frame (a piece of a
 ## piece: the cuff on its sleeve).
 static func _soft(parent: Node3D, node_name: String, radius: float, length: float, pos: Vector3, mat: Material, yaw: float, flat: float) -> MeshInstance3D:

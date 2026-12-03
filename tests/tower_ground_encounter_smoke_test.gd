@@ -1,8 +1,9 @@
 extends Node
 
 ## "The Barricade" (`TowerGroundEncounter`) on the signal tower's ground floor: it does nothing before the forest loop or after the tower has been played; after the loop it barricades the door (a barrel and a stool against it, the door's own knobs
-## offering nothing, the hand offered instead), the presses (the key and the try, two shoves) force it with the furniture moving as the door does, and the room is disturbed. Then the wardrobe, its jacket in it from the
-## start (hidden by the wardrobe itself): E on its right door takes her to her place, diagonally before it, her hand on the knob, and the door is the mouse's (real mouse movement, through the game's input): to the right
+## offering nothing, the hand offered instead), the presses (the key and the try, two shoves) force it with the furniture moving as the door does, and the room is disturbed. Then the wardrobe: its right door ajar from
+## the start, shutting by itself (a knock, the latch; her view left alone) as she first comes in and looks at it or comes near it, once (saved, never replayed); Sophia's jacket (the worn one) hung in it from the start
+## (hidden by the wardrobe itself). E on its right door takes her to her place, her eyes at chest height, diagonally before it, her hand on the knob, and the door is the mouse's (real mouse movement, through the game's input): to the right
 ## it opens, slowly or fast, to the left it closes and the latch takes it, it stays where it is left, a jerk does not fling it; Esc lets go (the door stays, saved; the view, the lens and the flashlight are hers), E takes
 ## it again; well open, the scene takes over with no other press: her line, the climax's sounds from above in order, once, and the view and the flashlight come back exactly as they were, with the flashlight on or
 ## off, on interruption, and on a reload at any stage.
@@ -167,7 +168,7 @@ func _run() -> void:
 	var cabinet: WoodCabinet = tower.props.get_node("RelayRoom/RelayCabinet") as WoodCabinet
 	_expect(cabinet.left_door.is_open and cabinet.right_door.is_open, "the cabinet's doors stand part open (it is full of coils: no one could hide in it)")
 	_expect(tower.props.get_node("HeadQuarters/StoolB").rotation_degrees.z > 45.0 and tower.props.get_node("RelayRoom").get_node_or_null("DragMarks") != null, "a stool lies over and the floor is scuffed")
-	# The wardrobe: a tall two-door staff wardrobe against the right wall, its doors facing the room, both shut; the jacket in it, slumped in the right-hand corner; the letter on the shelf beside it, there to be read.
+	# The wardrobe: a tall two-door staff wardrobe against the right wall, its doors facing the room, the right one ajar (as she will find it), the left shut; the jacket hung in it; the letter on the shelf beside it.
 	var props: SignalTowerProps = tower.props
 	var wardrobe: Node3D = props.wardrobe
 	_expect(encounter.jacket != null and encounter.jacket.get_parent() == wardrobe and get_tree().get_nodes_in_group(SophiaJacket.GROUP).size() == 1, "the jacket is in the wardrobe from now on (nothing puts it there later)")
@@ -179,7 +180,14 @@ func _run() -> void:
 	var back_at: Vector3 = tower.to_local(wardrobe.to_global(Vector3(0.0, 0.0, SignalTowerProps.WARDROBE_BACK)))
 	var front_dir: Vector3 = tower.global_basis.inverse() * (wardrobe.global_basis * Vector3(0.0, 0.0, 1.0))
 	_expect(absf(back_at.x - SignalTowerBuilder.ROOM_HALF) < 0.03 and front_dir.dot(Vector3(-1.0, 0.0, 0.0)) > 0.99, "against the right wall (its back at x %.2f), its doors facing the room" % back_at.x)
-	_expect(is_zero_approx(props.wardrobe_right_door.rotation_degrees.y) and is_zero_approx(props.wardrobe_left_door.rotation_degrees.y), "both of its doors are shut")
+	_expect(is_equal_approx(props.wardrobe_right_door.rotation_degrees.y, TowerGroundEncounter.ENTRY_AJAR) and is_zero_approx(props.wardrobe_left_door.rotation_degrees.y) and encounter.is_wardrobe_entry_pending(), "its right door stands ajar (%.1f degrees), the left is shut" % props.wardrobe_right_door.rotation_degrees.y)
+	var hung: Node3D = encounter.jacket
+	var hook_at: Vector3 = hung.position
+	var hem_y: float = hung.to_global(Vector3(0.0, SophiaJacket.HUNG_HEM, 0.0)).y - wardrobe.global_position.y
+	_expect(absf(hook_at.y - SignalTowerProps.WARDROBE_RAIL_Y) < 0.01 and absf(hook_at.z - SignalTowerProps.WARDROBE_RAIL_Z) < 0.01 and hook_at.x > 0.0 and hem_y > SignalTowerProps.WARDROBE_FLOOR + 0.3, "the jacket hangs from the rail on its hanger, in the right-hand side (x %.2f), its hem clear of the floor (%.2f m up)" % [hook_at.x, hem_y])
+	var body: MeshInstance3D = hung.get_node_or_null("Body") as MeshInstance3D
+	var worn: Color = (body.material_override as StandardMaterial3D).albedo_color if body != null else Color.WHITE
+	_expect(worn.is_equal_approx(SophiaJacket.WORN_CLOTH) and worn.get_luminance() < SophiaJacket.CLOTH.get_luminance() * 0.4 and SophiaJacket.CLOTH == Color(0.56, 0.45, 0.14), "in the worn colours (a dark, dirty ochre), its own: the other jackets keep theirs")
 	_expect(encounter.wardrobe_interactable != null and not encounter.wardrobe_interactable.can_interact(player), "and nothing is offered at it while the door is barricaded")
 
 
@@ -281,13 +289,55 @@ func _run() -> void:
 	_expect(open_knob.door_controller == tower.lower_door, "the door's own knobs are the door's again")
 	_expect(not player.view_locked and bool(player.get("movement_held")) == false, "the player is free")
 
-	# 4. A reload after the door was forced: it is open and stays so, nothing resets, nothing replays; the wardrobe is shut and its right door offers the hand.
+	# 4. A reload after the door was forced: it is open and stays so, nothing resets, nothing replays. The wardrobe's right door stands ajar until she comes in; as she looks at it, it shuts by itself, once.
 	await _load({&"fig_departure_done": true, &"fig_loop_done": true, &"tower_ground_state": 2, &"tower_ground_push": 4}, Vector3(30.0, 1.1, 30.0), true)
 	await _frames(10)
 	_expect(encounter.state == TowerGroundEncounter.State.OPENED and _lane_free() and _stool().rotation_degrees.x < -80.0, "a reload after the door was forced has the furniture where it fell")
 	_expect(encounter.door_interactable != null and not encounter.door_interactable.can_interact(player), "and no barricade is offered again")
-	_expect(encounter.wardrobe_stage == TowerGroundEncounter.Wardrobe.CLOSED and absf(encounter.wardrobe_door_angle()) < 0.01, "the wardrobe is shut")
 	var offered: CampInteractable = encounter.wardrobe_interactable
+	_expect(encounter.wardrobe_stage == TowerGroundEncounter.Wardrobe.CLOSED and absf(encounter.wardrobe_door_angle() - TowerGroundEncounter.ENTRY_AJAR) < 0.01 and encounter.is_wardrobe_entry_pending(), "the wardrobe's right door stands ajar (%.1f degrees)" % encounter.wardrobe_door_angle())
+	_expect(offered != null and not offered.can_interact(player), "and nothing is offered at it yet")
+	# In the doorway, looking in at it: not yet.
+	events.clear()
+	await _stand_facing(_ward_of(Vector3(-0.95, 0.0, 2.45)), TowerGroundEncounter.ENTRY_LOOK)
+	await get_tree().create_timer(1.5).timeout
+	_expect(encounter.is_wardrobe_entry_pending() and absf(encounter.wardrobe_door_angle() - TowerGroundEncounter.ENTRY_AJAR) < 0.01 and events.is_empty(), "looked at from the doorway it stays as it is (1.5 s)")
+	# A step in, looking away from it (at the left wall), far from it: still nothing.
+	var step_in: Vector3 = _ward_of(Vector3(-0.85, 0.0, 1.5))
+	await _stand_facing(step_in, _ward_of(Vector3(-1.95, 1.4, 1.5)))
+	await get_tree().create_timer(1.5).timeout
+	_expect(encounter.is_wardrobe_entry_pending() and absf(encounter.wardrobe_door_angle() - TowerGroundEncounter.ENTRY_AJAR) < 0.01 and events.is_empty(), "a step in, looking away from it, it stays as it is (1.5 s)")
+	# She turns to it: a moment later it swings shut by itself, quick but not slammed, and lands with the knock and the latch; her view is left as it is.
+	var eye_to: Vector3 = tower.props.wardrobe.to_global(TowerGroundEncounter.ENTRY_LOOK) - player.movement_controller.camera.global_position
+	player.movement_controller.set("look_yaw", rad_to_deg(atan2(eye_to.x, -eye_to.z)))
+	player.movement_controller.set("look_pitch", rad_to_deg(atan2(-eye_to.y, Vector2(eye_to.x, eye_to.z).length())))
+	var entry_yaw: float = float(player.movement_controller.look_yaw)
+	var entry_pitch: float = float(player.movement_controller.look_pitch)
+	var entry: Dictionary = {"before": 0.0, "closing": 0.0, "reopened": false, "last": TowerGroundEncounter.ENTRY_AJAR, "turned": 0.0}
+	var watch_entry: Callable = func() -> bool:
+		var dt: float = get_physics_process_delta_time()
+		var now: float = encounter.wardrobe_door_angle()
+		if not events.has(&"wardrobe_entry_close"):
+			entry["before"] = float(entry["before"]) + dt
+		elif not events.has(&"wardrobe_entry_shut"):
+			entry["closing"] = float(entry["closing"]) + dt
+		if now > float(entry["last"]) + 0.001:
+			entry["reopened"] = true
+		entry["last"] = now
+		entry["turned"] = maxf(float(entry["turned"]), maxf(absf(float(player.movement_controller.look_yaw) - entry_yaw), absf(float(player.movement_controller.look_pitch) - entry_pitch)))
+		return events.has(&"wardrobe_entry_shut")
+	await _until_physics(watch_entry, 300)
+	_expect(events == [&"wardrobe_entry_close", &"wardrobe_entry_shut"] and float(entry["before"]) >= TowerGroundEncounter.ENTRY_DWELL - 0.1 and float(entry["before"]) < 1.2, "looking at it, it starts to shut %.2f s later (not the instant she looks), and nothing else is heard or said (%s)" % [float(entry["before"]), str(events)])
+	_expect(float(entry["closing"]) > 0.6 and float(entry["closing"]) < 1.05 and not bool(entry["reopened"]) and encounter.wardrobe_door_angle() == 0.0, "it swings to in %.2f s, steadily, and is shut" % float(entry["closing"]))
+	_expect(float(entry["turned"]) < 0.2 and not player.view_locked and not bool(player.get("movement_held")), "her view is not turned (%.2f degrees at most) and she is free all the while" % float(entry["turned"]))
+	var knock_near: bool = false
+	for sound: Node in tower.find_children("*", "AudioStreamPlayer3D", true, false):
+		if (sound as AudioStreamPlayer3D).playing and (sound as Node3D).global_position.distance_to(tower.props.wardrobe.to_global(TowerGroundEncounter.ENTRY_LOOK)) < 0.8:
+			knock_near = true
+	_expect(knock_near, "a sound is playing at the wardrobe's door as it lands")
+	_expect(bool(SaveManager.get_state_value(&"puzzles", TowerGroundEncounter.KEY_WARDROBE_ENTRY, false)) and not encounter.is_wardrobe_entry_pending() and encounter.wardrobe_stage == TowerGroundEncounter.Wardrobe.CLOSED and _wardrobe_saved() <= 0, "that it has shut is saved (the wardrobe itself is still untouched)")
+	await get_tree().create_timer(1.5).timeout
+	_expect(events.size() == 2 and encounter.wardrobe_door_angle() == 0.0, "and it happens once")
 	_expect(offered != null and offered.icon_kind == &"hand" and offered.prompt_text == "PROMPT_OPEN" and offered.can_interact(player) and offered.get_parent() == tower.props.wardrobe_right_door, "its right door offers the usual hand: 'Open' (no objective, no tutorial)")
 	# Looked at from the room (a step back from it, the view on the right door's middle), the hand is under the crosshair.
 	await _stand_facing(Vector3(0.15, 0.0, 1.75), Vector3(0.3, 1.1, 0.35))
@@ -331,8 +381,11 @@ func _run() -> void:
 	var view_off: float = absf(rad_to_deg(Vector2(view_local.x, view_local.z).angle_to(Vector2(0.0, -1.0))))
 	_expect(off_front >= 25.0 and off_front <= 35.0 and eye_local.x < 0.0, "she stands diagonally, left of the middle: %.1f degrees off the right door's front, %.2f m from it" % [off_front, Vector2(eye_local.x - door_middle.x, eye_local.z - door_middle.z).length()])
 	_expect(view_off >= 10.0 and view_off <= 35.0, "her view on the door, %.1f degrees off its front" % view_off)
-	var seam_on_screen: Vector2 = camera.unproject_position(wardrobe_frame.to_global(Vector3(0.0, 1.05, 0.36)))
-	_expect(Rect2(Vector2.ZERO, screen).grow(-screen.x * 0.1).has_point(seam_on_screen) and not camera.is_position_behind(wardrobe_frame.to_global(Vector3(0.0, 1.05, 0.36))), "the seam by the knob is in the view (%s of %s px)" % [str(seam_on_screen.round()), str(screen)])
+	var view_on: Vector3 = _view_on_front(camera)
+	_expect(view_on.y >= 1.3 and view_on.y <= 1.65 and absf(view_on.x) < 0.2, "her eyes are on the seam at chest and head height, where a face would be, not on the knob (the view meets its front %.2f m up, %.2f m across)" % [view_on.y, view_on.x])
+	var hand_knob_on_screen: Vector2 = camera.unproject_position(wardrobe_frame.to_global(TowerGroundEncounter.KNOB_AT))
+	_expect(Rect2(Vector2.ZERO, screen).has_point(hand_knob_on_screen) and hand_knob_on_screen.y > screen.y * 0.6 and not camera.is_position_behind(wardrobe_frame.to_global(TowerGroundEncounter.KNOB_AT)), "the knob under her hand is low in the view (%s of %s px)" % [str(hand_knob_on_screen.round()), str(screen)])
+	_expect(bool(light.get("scripted_aim_on")) and (light.get("scripted_aim_direction") as Vector3).y < (-camera.global_basis.z).y - 0.1, "her flashlight is held low, on the door by her hand (the gap gets only its edge)")
 	var grip_eye: Vector3 = wardrobe_frame.to_local(camera.global_position)
 	var grip_fov: float = camera.fov
 	var grip_yaw: float = float(player.movement_controller.look_yaw)
@@ -383,6 +436,9 @@ func _run() -> void:
 	var half_eye: Vector3 = wardrobe_frame.to_local(camera.global_position)
 	_expect(camera.fov < grip_fov - 1.5 and camera.fov > grip_fov - TowerGroundEncounter.FOV_PUSH - 0.5, "the lens narrows a little as it opens (%.1f from %.1f)" % [camera.fov, grip_fov])
 	_expect(half_eye.x > grip_eye.x + 0.01 and half_eye.z < grip_eye.z - 0.005, "and she leans into the gap (%.2f m right, %.2f m nearer)" % [half_eye.x - grip_eye.x, grip_eye.z - half_eye.z])
+	var on_leaf: Vector3 = tower.props.wardrobe_right_door.to_global(TowerGroundEncounter.BEAM_ON_DOOR) - light.global_position
+	var beam_off: float = rad_to_deg((light.get("scripted_aim_direction") as Vector3).angle_to(on_leaf))
+	_expect(bool(light.get("scripted_aim_on")) and beam_off < 3.0 and held_at < TowerGroundEncounter.BEAM_FROM, "half open, her flashlight is still on the door's leaf (%.1f degrees off it): the gap has only its edge, what is in there a shape in the dark" % beam_off)
 	# Back to the left: it closes, the latch takes it, and the view comes back.
 	for i: int in 300:
 		if encounter.wardrobe_door_angle() <= 0.0:
@@ -425,7 +481,7 @@ func _run() -> void:
 	await _frames(20)
 	_expect(listener.cancels == 0, "Esc lets go of the door (the pause menu does not see it)")
 	_expect(not player.view_locked and player.movement_controller.gesture_offset == Vector3.ZERO and is_zero_approx(float(player.movement_controller.get("scripted_fov"))) and absf(camera.fov - PlayerMovementController.BASE_FOV) < 0.5, "her view, her eye and the lens are her own again")
-	_expect(bool(player.get("scripted_flashlight")) == prev_scripted and light.visible and bool(light.get("flashlight_on")), "the flashlight as it was (on)")
+	_expect(bool(player.get("scripted_flashlight")) == prev_scripted and light.visible and bool(light.get("flashlight_on")) and not bool(light.get("scripted_aim_on")), "the flashlight as it was (on, following her view)")
 	_expect(absf(encounter.wardrobe_door_angle() - let_angle) < 0.05 and encounter.wardrobe_stage == TowerGroundEncounter.Wardrobe.PARTIALLY_OPEN and _wardrobe_saved() == 1 and absf(float(SaveManager.get_state_value(&"puzzles", &"tower_wardrobe_angle", -1.0)) - let_angle) < 0.1, "the door stays where she let it go (%.1f degrees, saved)" % let_angle)
 	_expect(offered.can_interact(player) and not encounter.reveal_fired, "and she can take it again")
 	# Again: she takes it where it was, and the hint is not shown again.
@@ -468,24 +524,29 @@ func _run() -> void:
 	_expect(float(swing["clear"]) > 0.4 and float(swing["eye_out"]) > 0.3 and int(swing["camera_hit"]) == 0, "the door never comes near her (%.2f m from her body at the closest) and her eye stays outside the wardrobe and out of every door (%.2f m)" % [float(swing["clear"]), float(swing["eye_out"])])
 	_expect(not bool(swing["available"]), "the camera is still not on the sill upstairs")
 	_expect(absf(camera.fov - PlayerMovementController.BASE_FOV) < 0.5, "the lens is back to its own for the recognition (%.1f)" % camera.fov)
-	var jacket_on_screen: Vector2 = camera.unproject_position(encounter.jacket.global_position + Vector3.UP * 0.2)
-	_expect(not camera.is_position_behind(encounter.jacket.global_position) and Rect2(Vector2.ZERO, screen).grow(-20.0).has_point(jacket_on_screen), "the jacket is in the frame (%s)" % str(jacket_on_screen.round()))
-	_expect(light.visible and bool(light.get("flashlight_on")) and bool(_light().get("toggle_locked")), "her flashlight as it was (on), its key still for the scene")
+	var jacket_chest: Vector3 = encounter.jacket.to_global(Vector3(0.0, -0.35, 0.0))
+	var jacket_on_screen: Vector2 = camera.unproject_position(jacket_chest)
+	_expect(not camera.is_position_behind(jacket_chest) and Rect2(Vector2.ZERO, screen).grow(-screen.x * 0.1).has_point(jacket_on_screen), "the jacket is in the frame (its chest at %s)" % str(jacket_on_screen.round()))
+	_expect(light.visible and bool(light.get("flashlight_on")) and bool(_light().get("toggle_locked")) and not bool(light.get("scripted_aim_on")), "her flashlight as it was (on, on what she looks at), its key still for the scene")
 	_expect(events.has(&"jacket_line") or CaptionManager.label.text.contains(tr("CAPTION_JULIANA_TOWER_JACKET")), "she says it: '%s'" % tr("CAPTION_JULIANA_TOWER_JACKET"))
 	var lean_start: Vector3 = camera.global_position
 	await _until(func() -> bool: return encounter.climax_started, 1200)
 	var lean_end: Vector3 = camera.global_position
 	var toward: Vector3 = encounter.jacket.global_position - lean_start
 	toward.y = 0.0
-	_expect(lean_end.distance_to(lean_start) > 0.2 and lean_end.y < lean_start.y - 0.15 and (lean_end - lean_start).dot(toward.normalized()) > 0.05, "after her line she bends toward the jacket (%.2f m, %.2f m lower), without taking it" % [lean_end.distance_to(lean_start), lean_start.y - lean_end.y])
+	_expect(lean_end.distance_to(lean_start) > 0.15 and lean_end.y < lean_start.y - 0.03 and lean_end.y > lean_start.y - 0.2 and (lean_end - lean_start).dot(toward.normalized()) > 0.05, "after her line she leans in toward the jacket where it hangs (%.2f m, %.2f m lower), without taking it" % [lean_end.distance_to(lean_start), lean_start.y - lean_end.y])
 	_expect(wardrobe_frame.to_local(lean_end).z > SignalTowerProps.WARDROBE_DEPTH * 0.5 + 0.2 and not _camera_in_solid(lean_end), "her eye stays out of the wardrobe")
 	# Against what she sees of it at the last (bent toward it), what the door showed her on the way.
 	var full_area: float = _jacket_area(lean_end)
 	var share: Callable = func(area: float) -> float: return 100.0 * area / maxf(full_area, 1.0)
 	print("info - visible jacket surface (cm2) from her eye at the door's angles: ", marks, "  at the threshold: ", int(float(swing.get("fired_area", 0.0))), "  as she says it: ", int(line_area), "  bent toward it: ", int(full_area))
-	_expect(float(marks.get(10, 1e9)) < 1.0 and float(share.call(float(marks.get(20, 1e9)))) < 1.0 and float(share.call(float(marks.get(30, 1e9)))) < 1.0 and float(share.call(float(marks.get(40, 1e9)))) < 2.0, "opening, she sees nothing of it in the gap but the dark: %.1f%% of it at 20 degrees, %.1f%% at 30, %.1f%% at 40" % [share.call(float(marks.get(20, 0.0))), share.call(float(marks.get(30, 0.0))), share.call(float(marks.get(40, 0.0)))])
-	_expect(float(share.call(float(marks.get(50, 1e9)))) < 4.0 and float(share.call(float(marks.get(66, 1e9)))) < 5.0 and float(share.call(float(swing.get("fired_area", 1e9)))) < 6.0, "then only the end of a sleeve, low in the dark: %.1f%% at 50 degrees, %.1f%% at 66, %.1f%% at the threshold" % [share.call(float(marks.get(50, 0.0))), share.call(float(marks.get(66, 0.0))), share.call(float(swing.get("fired_area", 0.0)))])
-	_expect(float(share.call(line_area)) > 35.0, "the reveal leans her round the post: as she says it, %.0f%% of it is in plain view" % share.call(line_area))
+	var at_20: float = share.call(float(marks.get(20, 1e9)))
+	var at_30: float = share.call(float(marks.get(30, 1e9)))
+	var at_50: float = share.call(float(marks.get(50, 1e9)))
+	var at_60: float = share.call(float(marks.get(60, 1e9)))
+	_expect(float(marks.get(10, 1e9)) < 1.0 and at_20 < 30.0 and at_30 > at_20 + 10.0 and at_50 >= at_30, "opening, the gap shows it gradually: nothing at 10 degrees, %.1f%% of it at 20, %.1f%% at 30, %.1f%% at 50" % [at_20, at_30, at_50])
+	_expect(at_60 < 85.0 and float(share.call(float(swing.get("fired_area", 1e9)))) < 85.0, "and never all of it while she holds the door: %.1f%% at 60 degrees, %.1f%% at the threshold" % [at_60, share.call(float(swing.get("fired_area", 0.0)))])
+	_expect(float(share.call(line_area)) > 60.0, "the reveal leans her round the post: as she says it, %.0f%% of it is in plain view" % share.call(line_area))
 	_expect(encounter.phase == TowerGroundEncounter.Phase.RETREAT and not events.has(&"scream"), "the running begins as she bends, and she stops at once (the scream is a second later)")
 	_expect(polaroid.available and encounter.wardrobe_stage == TowerGroundEncounter.Wardrobe.DISTURBANCE_COMPLETE and _wardrobe_saved() == 3, "from the first footfall the encounter is over: the camera is on the sill upstairs, the wardrobe's stage saved")
 	await _until(func() -> bool: return not encounter.busy, 1200)
@@ -546,7 +607,7 @@ func _run() -> void:
 	# 7. Reloads: an older game saved at the old crack (no angle of its own) finds the door at the crack; a game saved where it was let go finds it there; E brings her back to her place from wherever she is.
 	await _load({&"fig_departure_done": true, &"fig_loop_done": true, &"tower_ground_state": 2, &"tower_ground_push": 4, &"tower_wardrobe_stage": 1}, Vector3(30.0, 1.1, 30.0), true)
 	await _frames(10)
-	_expect(encounter.wardrobe_stage == TowerGroundEncounter.Wardrobe.PARTIALLY_OPEN and absf(encounter.wardrobe_door_angle() - TowerGroundEncounter.OLD_CRACK) < 0.01 and encounter.state == TowerGroundEncounter.State.OPENED, "an older save at the crack has the door at its crack (%.1f degrees)" % encounter.wardrobe_door_angle())
+	_expect(encounter.wardrobe_stage == TowerGroundEncounter.Wardrobe.PARTIALLY_OPEN and absf(encounter.wardrobe_door_angle() - TowerGroundEncounter.OLD_CRACK) < 0.01 and encounter.state == TowerGroundEncounter.State.OPENED and not encounter.is_wardrobe_entry_pending(), "an older save at the crack has the door at its crack (%.1f degrees), and no shutting by itself" % encounter.wardrobe_door_angle())
 	await _load({&"fig_departure_done": true, &"fig_loop_done": true, &"tower_ground_state": 2, &"tower_ground_push": 4, &"tower_wardrobe_stage": 1, &"tower_wardrobe_angle": 38.5}, Vector3(30.0, 1.1, 30.0), true)
 	await _frames(10)
 	_expect(absf(encounter.wardrobe_door_angle() - 38.5) < 0.01 and encounter.wardrobe_interactable.can_interact(player) and encounter.jacket != null, "a save where it was let go has it there (%.1f degrees), the hand offered again" % encounter.wardrobe_door_angle())
@@ -578,9 +639,26 @@ func _run() -> void:
 	_expect(encounter.wardrobe_door_angle() > 5.0, "(holding it, %.1f degrees open)" % encounter.wardrobe_door_angle())
 	encounter.get_parent().remove_child(encounter)
 	await _frames(3)
-	_expect(not player.view_locked and bool(player.get("scripted_flashlight")) == prev_scripted and bool(light.get("flashlight_on")) and player.movement_controller.gesture_offset == Vector3.ZERO and is_zero_approx(float(player.movement_controller.get("scripted_fov"))), "an interruption while she holds it gives back the view, the lens and the flashlight (on, as it was)")
+	_expect(not player.view_locked and bool(player.get("scripted_flashlight")) == prev_scripted and bool(light.get("flashlight_on")) and not bool(light.get("scripted_aim_on")) and player.movement_controller.gesture_offset == Vector3.ZERO and is_zero_approx(float(player.movement_controller.get("scripted_fov"))), "an interruption while she holds it gives back the view, the lens and the flashlight (on, as it was)")
 	_expect(_wardrobe_saved() <= 0 and _state() == 2, "and saves nothing past where it was (the wardrobe is shut on a reload)")
 	encounter.queue_free()
+	# The door shutting on her way in, once only: a game saved after it finds the door shut, plays nothing and offers the hand at once.
+	await _load({&"fig_departure_done": true, &"fig_loop_done": true, &"tower_ground_state": 2, &"tower_ground_push": 4, &"tower_wardrobe_entry_shut": true}, Vector3(30.0, 1.1, 30.0), true)
+	await _frames(10)
+	await _stand_facing(Vector3(0.15, 0.0, 1.75), TowerGroundEncounter.ENTRY_LOOK)
+	await get_tree().create_timer(1.5).timeout
+	_expect(encounter.wardrobe_door_angle() == 0.0 and not encounter.is_wardrobe_entry_pending() and events.is_empty() and encounter.wardrobe_interactable.can_interact(player), "a game saved after the door shut finds it shut, nothing replays, and the hand is offered")
+	# Coming in without looking at it: it waits until she is near it (and then shuts all the same, her view left alone).
+	await _load({&"fig_departure_done": true, &"fig_loop_done": true, &"tower_ground_state": 2, &"tower_ground_push": 4}, Vector3(30.0, 1.1, 30.0), true)
+	await _frames(10)
+	var away: Vector3 = _ward_of(Vector3(-1.95, 1.4, 1.0))
+	await _stand_facing(_ward_of(Vector3(-0.6, 0.0, 1.0)), away)
+	await get_tree().create_timer(1.5).timeout
+	_expect(encounter.is_wardrobe_entry_pending() and events.is_empty(), "in the room, looking away and %.1f m from it, it stays ajar" % _flat_to_entry())
+	await _stand_facing(Vector3(0.6, 0.0, 1.45), Vector3(0.6, 1.4, 4.0))
+	var near_yaw: float = float(player.movement_controller.look_yaw)
+	await _until(func() -> bool: return events.has(&"wardrobe_entry_shut"), 600)
+	_expect(events == [&"wardrobe_entry_close", &"wardrobe_entry_shut"] and encounter.wardrobe_door_angle() == 0.0 and absf(float(player.movement_controller.look_yaw) - near_yaw) < 0.2, "near it (%.1f m), back to it, it shuts all the same, and her view is not turned" % _flat_to_entry())
 
 	# 8. A reload after the jacket has been seen: no scream, nothing again; the wardrobe stands open. An older game saved after the jacket (before there was a wardrobe) finds it the same.
 	await _load({&"fig_departure_done": true, &"fig_loop_done": true, &"tower_ground_state": 3, &"tower_ground_push": 4, &"tower_wardrobe_stage": 2})
@@ -631,6 +709,25 @@ func _ray_on(thing: Node) -> bool:
 
 func _wardrobe_saved() -> int:
 	return int(SaveManager.get_state_value(&"puzzles", &"tower_wardrobe_stage", -1))
+
+
+## A point of the tower's frame (its room) in the wardrobe's frame (for `_stand_facing`).
+func _ward_of(tower_point: Vector3) -> Vector3:
+	return tower.props.wardrobe.to_local(tower.to_global(tower_point))
+
+
+## Where the middle of the view meets the plane of the wardrobe's front (the wardrobe's frame).
+func _view_on_front(camera: Camera3D) -> Vector3:
+	var wardrobe: Node3D = tower.props.wardrobe
+	var o: Vector3 = wardrobe.to_local(camera.global_position)
+	var d: Vector3 = wardrobe.global_basis.inverse() * (-camera.global_basis.z)
+	return o + d * ((SignalTowerProps.WARDROBE_DEPTH * 0.5 - o.z) / d.z)
+
+
+## How far the player is (flat) from the right door's middle, where the door's shutting on her way in measures its nearness.
+func _flat_to_entry() -> float:
+	var at: Vector3 = tower.props.wardrobe.to_global(TowerGroundEncounter.ENTRY_LOOK)
+	return Vector2(at.x - player.global_position.x, at.z - player.global_position.z).length()
 
 
 ## Puts the player at `at` (the wardrobe's frame, on the floor) looking at `target` (the wardrobe's frame), still.
