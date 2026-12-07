@@ -1,7 +1,7 @@
 extends Node
 
-## The hum round Sophia's Polaroid (`PolaroidPresence`, begun by `TowerGroundEncounter`): nothing before the ground floor's encounter; after it, they begin only once the disturbance is over (the
-## running, the scream and the shutter have all been heard and the shutter's sound has ended), at the camera upstairs, muffled through the floor while she is downstairs and clear in the cabin (one bus, its muffle gliding with her, nothing switched), the whispers not used
+## The hum round Sophia's Polaroid (`PolaroidPresence`, begun by `TowerGroundEncounter`): nothing before the ground floor's encounter; in it, it begins at the first instant of the scream (the forest
+## going down and the hum coming up together over `PRESENCE_RAMP_SECONDS`, the hum at its level by the shutter; the scream's and the shutter's own levels and every other bus untouched), at the camera upstairs, muffled through the floor while she is downstairs and clear in the cabin (one bus, its muffle gliding with her, nothing switched), the whispers not used
 ## under the hum; there is one presence, never two; it goes on through the cabin's photography (the tension joining it) and ends at the cut to black after it; a game loaded with the encounter over and the cabin not yet played has it at once, one loaded
 ## after the cabin never has it. Run it as a scene; it quits by itself with a non-zero exit code on failure.
 
@@ -92,7 +92,7 @@ func _run() -> void:
 	await _frames(60)
 	_expect(_presences() == 0 and encounter.presence == null, "before the encounter there is no hum")
 
-	# 2. The encounter played through: the running, the scream, the shutter, and only then the presence.
+	# 2. The encounter played through: the running, then at the scream the presence (the forest down, the hum up), the shutter.
 	await _load({&"fig_departure_done": true, &"fig_loop_done": true, &"tower_ground_state": 2, &"tower_ground_push": 4}, Vector3(30.0, 1.1, 30.0), true)
 	_expect(_presences() == 0, "the jacket not yet found: still nothing upstairs")
 	var light: Node = player.flashlight_controller
@@ -107,23 +107,61 @@ func _run() -> void:
 		encounter.drag_wardrobe(12.0)
 		return encounter.reveal_fired
 	await _until(open_wardrobe, 3000)
-	# The game's own clock (scaled), from the first footfall: when the shutter is heard and when the presence first sounds.
-	var st: Dictionary = {"t": -1.0, "shutter": -1.0, "start": -1.0, "before_end": false}
+	# The game's own clock (scaled), from the first footfall; the levels at the first footfall, the scream's first instant, its middle, the shutter and the end (the hum as set, the forest's drop the presence asks
+	# for, the scream's and the shutter's players as set, and every bus but the presence's own).
+	var st: Dictionary = {"t": -1.0, "scream": -1.0, "shutter": -1.0, "start": -1.0, "begun_before_scream": false, "end": -1.0}
+	var marks: Dictionary = {}
+	var buses_at_steps: PackedFloat32Array = PackedFloat32Array()
+	var mark: Callable = func(name: String) -> void:
+		var p: PolaroidPresence = encounter.presence if encounter.presence != null and is_instance_valid(encounter.presence) else null
+		var scream_db: float = -INF
+		var shutter_db: float = -INF
+		if st.has("scream_player") and is_instance_valid(st["scream_player"]):
+			scream_db = (st["scream_player"] as AudioStreamPlayer3D).volume_db
+		for s: Node in tower.find_children("*", "AudioStreamPlayer3D", true, false):
+			var sp: AudioStreamPlayer3D = s as AudioStreamPlayer3D
+			if sp.playing and sp.bus == TowerGroundAudio.CEILING_FAR_BUS:
+				shutter_db = sp.volume_db
+		var buses: PackedFloat32Array = PackedFloat32Array()
+		for b: int in AudioServer.bus_count:
+			buses.append(AudioServer.get_bus_volume_db(b) if AudioServer.get_bus_name(b) != PolaroidPresence.BUS else 0.0)
+		if buses_at_steps.is_empty():
+			buses_at_steps = buses
+		marks[name] = {"t": float(st["t"]), "hum": p.level_db(&"hum") if p != null else -INF, "forest": p._duck_db if p != null else 0.0, "scream": scream_db, "shutter": shutter_db, "buses_same": buses == buses_at_steps}
+		print("info - LEVELS %-12s t %.2f s: hum %.1f dB as set (its bus %.1f dB, muffle %.2f), forest %.1f dB, scream player %.1f dB, shutter player %.1f dB, other buses unchanged %s" % [name, float(st["t"]), float(marks[name]["hum"]), AudioServer.get_bus_volume_db(AudioServer.get_bus_index(PolaroidPresence.BUS)) if p != null else 0.0, p.muffle() if p != null else 0.0, float(marks[name]["forest"]), scream_db, shutter_db, str(marks[name]["buses_same"])])
 	var ok: bool = await _until(func() -> bool:
 		if events.has(&"steps") and float(st["t"]) < 0.0:
 			st["t"] = 0.0
+			mark.call("first_steps")
 		elif float(st["t"]) >= 0.0:
 			st["t"] = float(st["t"]) + get_physics_process_delta_time()
-		if events.has(&"shutter") and float(st["shutter"]) < 0.0:
-			st["shutter"] = float(st["t"])
-		if encounter._cl_running and _presences() > 0:
-			st["before_end"] = true
+		if not events.has(&"scream") and _presences() > 0:
+			st["begun_before_scream"] = true
+		if events.has(&"scream") and float(st["scream"]) < 0.0:
+			st["scream"] = float(st["t"])
+			if encounter._cl_mover != null and encounter._cl_mover.get_child_count() > 0:
+				st["scream_player"] = encounter._cl_mover.get_child(-1)
+			mark.call("scream_onset")
+		if float(st["scream"]) >= 0.0 and not marks.has("scream_mid") and float(st["t"]) >= float(st["scream"]) + 1.06:
+			mark.call("scream_mid")
 		if float(st["start"]) < 0.0 and encounter.presence != null and is_instance_valid(encounter.presence) and encounter.presence.playing_count() > 0:
 			st["start"] = float(st["t"])
-		return float(st["start"]) >= 0.0, 6000)
-	_expect(ok and events.has(&"steps") and events.has(&"scream") and events.has(&"shutter"), "the presence begins after the running, the scream and the shutter (%s)" % str(events))
-	var shutter_heard_until: float = float(st["shutter"]) + PolaroidShutterSound.length()
-	_expect(not bool(st["before_end"]) and float(st["start"]) >= TowerGroundEncounter.CLIMAX_END_AT + TowerGroundEncounter.PRESENCE_AFTER_END - 0.1 and float(st["start"]) > shutter_heard_until + 0.5, "and only once they are over: the shutter at %.2f s, its sound over at %.2f s, the hum begins at %.2f s" % [float(st["shutter"]), shutter_heard_until, float(st["start"])])
+		if events.has(&"shutter") and float(st["shutter"]) < 0.0:
+			st["shutter"] = float(st["t"])
+			mark.call("shutter")
+		if float(st["shutter"]) >= 0.0 and not encounter._cl_running and float(st["end"]) < 0.0:
+			st["end"] = float(st["t"])
+			mark.call("end")
+		return float(st["end"]) >= 0.0, 6000)
+	_expect(ok and events.has(&"steps") and events.has(&"scream") and events.has(&"shutter"), "the running, the scream, the shutter (%s)" % str(events))
+	_expect(not bool(st["begun_before_scream"]) and float(st["start"]) >= float(st["scream"]) and float(st["start"]) - float(st["scream"]) < 0.1, "the hum begins at the first instant of the scream (the scream at %.2f s, the hum at %.2f s), not before" % [float(st["scream"]), float(st["start"])])
+	if marks.size() == 5:
+		_expect(float(marks["scream_mid"]["forest"]) < -5.0 and float(marks["scream_mid"]["forest"]) > -30.0 and float(marks["shutter"]["forest"]) < PolaroidPresence.DUCK_DB + 0.5, "the forest goes down with it, over the scream (%.1f dB at its middle, %.1f dB at the shutter)" % [float(marks["scream_mid"]["forest"]), float(marks["shutter"]["forest"])])
+		_expect(float(marks["scream_mid"]["hum"]) < float(marks["shutter"]["hum"]) - 3.0 and float(marks["shutter"]["hum"]) > PolaroidPresence.VOLUME_DB - 1.0, "and the hum grows through the scream to its level by the shutter (%.1f dB at the scream's middle, %.1f dB at the shutter)" % [float(marks["scream_mid"]["hum"]), float(marks["shutter"]["hum"])])
+		_expect(is_equal_approx(float(marks["scream_mid"]["scream"]), -1.0) and is_equal_approx(float(marks["shutter"]["shutter"]), 2.0), "the scream and the shutter are as loud as they were (%.1f, %.1f dB as set)" % [float(marks["scream_mid"]["scream"]), float(marks["shutter"]["shutter"])])
+		_expect(marks.values().all(func(m: Dictionary) -> bool: return bool(m["buses_same"])), "and no other bus is touched (the master, the dialogue, the ceiling's, the rest)")
+	else:
+		_expect(false, "every level was recorded (%s)" % str(marks.keys()))
 	var presence: PolaroidPresence = encounter.presence
 	var camera_at: Vector3 = encounter._polaroid_at()
 	_expect(presence.global_position.distance_to(camera_at) < 0.01, "it is at Sophia's camera upstairs (%s)" % str(presence.global_position))

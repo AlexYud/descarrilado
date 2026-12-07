@@ -182,6 +182,8 @@ static func _make(id: StringName) -> AudioStream:
 			return make_wood_scrape(1.5, 7)
 		&"furniture_fall":
 			return make_furniture_fall()
+		&"wardrobe_bump":
+			return make_wardrobe_bump()
 		&"door_stop":
 			return PlaceholderAudio.make_door_thud()
 		&"cloth":
@@ -398,6 +400,22 @@ static func make_furniture_fall() -> AudioStreamWAV:
 		if r > 0.0 and r < 0.4:
 			v += rng.randf_range(-1.0, 1.0) * exp(-r * 22.0) * (0.5 + 0.5 * sin(TAU * 29.0 * r)) * 0.12
 		samples[i] = clampf(v, -1.0, 1.0)
+
+	return _wav(samples)
+
+
+## One dry, muted wooden bump: the first hit of `make_furniture_fall` alone (the same body, box tone and attack), shorter and softer at the attack, without the falls after it or the rattle: a wardrobe's door
+## pulled into its frame (`TowerGroundEncounter`: the ajar door shutting by itself as she comes in).
+static func make_wardrobe_bump() -> AudioStreamWAV:
+	var samples: PackedFloat32Array = PackedFloat32Array()
+	samples.resize(int(0.32 * MIX_RATE))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 47
+	for i: int in samples.size():
+		var u: float = float(i) / MIX_RATE
+		var v: float = sin(TAU * 118.0 * u) * exp(-u * 34.0) * 0.7 + sin(TAU * 310.0 * u) * exp(-u * 55.0) * 0.3 + rng.randf_range(-1.0, 1.0) * exp(-u * 120.0) * 0.25
+		# (A few milliseconds of attack, so that it is a bump and not a click.)
+		samples[i] = clampf(v * minf(u / 0.003, 1.0), -1.0, 1.0)
 
 	return _wav(samples)
 

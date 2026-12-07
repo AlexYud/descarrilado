@@ -3,8 +3,8 @@ extends Node
 ## Builds the ruined signal tower (`SignalTowerBuilder`, its furniture `SignalTowerProps`) and checks it:
 ## the shape of the two levels, the front door (not locked: it opens like any door, and a key an old save
 ## still carries is left alone), the stairs up to the balcony walked with the real player, the children's
-## headquarters (its three zones: the desk with the Scraped Knee, its lamp and its drawer with Juliana's note,
-## the bench with Sophia's folded letter, the shelf with the empty tin), the levers, the decay (broken panes,
+## headquarters (its three zones: the desk with its lamp, its drawer (only furniture)
+## and the operator's logbook open on it, the wardrobe and its shelf, the shelf with the empty tin), the levers, the decay (broken panes,
 ## the roof breach, the ivy) and that every clue can be reached by an interaction ray. Run it as a scene; it
 ## quits by itself with a non-zero exit code on failure.
 
@@ -53,6 +53,7 @@ func _ready() -> void:
 	Engine.time_scale = TIME_SCALE
 	await _run()
 	Engine.time_scale = 1.0
+	TowerGroundEncounter.gates_the_camera = true
 
 	SaveManager.delete_slot(1)
 	print("SIGNAL_TOWER_SMOKE_TEST: ", "FAILED" if test_failed else "PASSED")
@@ -68,7 +69,6 @@ func _run() -> void:
 	await _check_the_stairs()
 	await _check_the_cabinet()
 	await _check_opening_the_front_door()
-	await _check_the_drawer()
 	await _read_the_notes()
 	_check_translations()
 
@@ -154,7 +154,7 @@ func _check_the_doors() -> void:
 	_expect(root.get_node_or_null("DoorNote") == null and tower.find_child("DoorNote", true, false) == null, "no note about a key is pinned to it")
 
 	var upper: DoorController = tower.upper_door
-	_expect(not upper.is_locked, "the cabin's balcony door is not locked")
+	_expect(upper.is_locked and not upper.is_open, "the cabin's balcony door is locked in a fresh game: nothing upstairs before the disturbance downstairs (`TowerGroundEncounter`)")
 	_expect(upper.global_position.y > 2.9 and upper.global_position.x > 2.0, "it is on the +X side, at the cabin's floor")
 	_expect(upper.persistent_id == &"signal_tower_balcony_door", "and keeps its saved name (signal_tower_balcony_door)")
 
@@ -203,7 +203,7 @@ func _check_props() -> void:
 	_expect(not written, "and nothing is carved or written on them")
 	_expect(not props.ground_items.has(&"watch") and not props.ground_items.has(&"sketchbook") and props.find_child("TowerPocketWatch", true, false) == null and props.find_child("TowerSketchbook", true, false) == null, "there is no pocket watch and no notebook")
 	_expect(not tower.props.ground_items.is_empty(), "(the headquarters' items are kept by key)")
-	_expect(tower.find_children("*", "Inspectable", true, false).size() == 2, "and the two notes of the headquarters are the only things to read in the tower")
+	_expect(tower.find_children("*", "Inspectable", true, false).size() == 1, "and the operator's logbook is the only thing to read in the tower")
 
 	# The relay room: a cabinet and the like.
 	_expect(props.get_node("RelayRoom/RelayCabinet") != null and props.get_node("RelayRoom/Barrel") != null, "the relay room has its cabinet and its barrel")
@@ -215,42 +215,59 @@ func _check_props() -> void:
 # ============================================================
 
 const GROUND_TEXTS: Dictionary = {
-	"juliana_note": ["READABLE_JULIANA_NOTE", "October 1989. The butcher's wife told Sophia at the market that I have dead eyes like the birds that drown in the reservoir during heavy rain. Sophia didn't get angry or shout. She just smiled, took a long bite of her apple, and said, 'Juliana sees the things you're too afraid to look at.' Then she handed me the core and told me to plant it right behind the signal tower so we could watch it grow out of the gravel. She is the only person who doesn't lower her voice when I walk into a room. — Juliana"],
-	"sophia_note": ["READABLE_SOPHIA_NOTE", "To the Chief Operator of HQ No. 1: I overheard my father talking to the station master last night. They think the town is going to close the northern line before winter because the ground keeps shifting under the ties. My father said this place is built on a hollow crust that is slowly caving in. I told him he was being paranoid. But if the tracks do collapse and the trains stop coming, we are keeping this tower, Juli. We will lock the bottom door, pull up the stairs, and let the fog swallow the rest of the valley. — Sophia"],
+	"signal_logbook": ["READABLE_SIGNAL_LOGBOOK", "[b]SIGNAL OPERATOR'S LOG[/b]\n\n[b]September 17[/b]\nThe light in the house to the east came on again. I don't remember seeing anyone go in or out.\n\n[b]September 19[/b]\nI followed the trail to find the house. Walked until dark, but found nothing. From the tower, it looks much closer.\n\n[b]September 21[/b]\nThe light is still on. Yesterday I spent hours watching it from the window. Today I tried not to look."],
 }
 
 
-## The relay room's three zones, each easy to reach from the open aisle, with nothing solid over what lies in them: the Scraped Knee on
-## the desk (the one photograph the album needs from here), Sophia's letter on the bench, the empty tin on the shelf.
+## The relay room's three zones, each easy to reach from the open aisle, with nothing solid over what lies in them: the operator's logbook open on
+## the desk (its drawer only furniture), the wardrobe with the short shelf beside it, the empty tin on the shelf.
 func _check_zones() -> void:
 	var props: SignalTowerProps = tower.props
 	var photos: Dictionary = props.photos
 	_expect(photos.is_empty(), "no photograph lies in the relay room: the album's photographs are the camp's and the tower's own memory")
 	_expect(props.get_node_or_null("HeadQuarters/Lockbox") == null and props.find_child("Lockbox", true, false) == null, "there is no box")
 
-	# Zone 1: the desk. The Scraped Knee lies flat in the middle of the plank; Juliana's note is in the drawer under it.
+	# Zone 1: the desk. Its drawer is plain furniture: shut, nothing in it, nothing offered (Juliana's old note is gone).
 	var table: Node3D = props.get_node("HeadQuarters/CrateTable")
 	var lamp: Node3D = props.desk_lamp
 	_expect(lamp != null and table.is_ancestor_of(lamp), "a desk lamp stands on the HQ desk")
-	var drawer: DeskDrawer = props.desk_drawer
-	_expect(drawer != null and drawer.get_parent() == table, "a drawer is built into the desk, under the plank")
-	var juliana_note: Node3D = props.ground_items[&"juliana_note"]
-	_expect(juliana_note != null and drawer.is_ancestor_of(juliana_note) and juliana_note.global_basis.z.dot(Vector3.UP) > 0.99, "Juliana's note lies in the drawer, face up")
-	_expect(not drawer.is_open and is_zero_approx(drawer.get_openness()), "and the drawer is shut")
-	var note_in_table: Vector3 = table.to_local(juliana_note.global_position)
-	_expect(note_in_table.y < 0.7 and absf(note_in_table.x) < 0.2, "under the plank, between the crates (%s)" % str(note_in_table))
+	var drawer: Node3D = props.desk_drawer
+	_expect(drawer != null and drawer.get_parent() == table and drawer.get_node_or_null("Front") != null and drawer.get_node_or_null("Pull") != null, "a drawer is built into the desk, under the plank (its front and its brass pull)")
+	_expect(not (drawer is Interactable) and drawer.find_children("*", "Interactable", true, false).is_empty() and drawer.find_children("*", "CollisionObject3D", true, false).is_empty(), "but it is only furniture: nothing in it is offered or can be aimed at")
+	_expect(not props.ground_items.has(&"juliana_note") and props.find_child("JulianaNote", true, false) == null and not ResourceLoader.exists("res://scenes/objects/signal_tower/tower_juliana_note.tscn"), "and Juliana's old note is gone")
+	var drawer_front: Vector3 = table.to_global(Vector3(0.0, 0.632, 0.36))
+	var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(drawer_front + table.global_basis.z * 0.7 + Vector3(0.0, 0.5, 0.0), drawer_front - table.global_basis.z * 0.05)
+	ray.collide_with_areas = true
+	var met: Dictionary = space.intersect_ray(ray)
+	var met_interactable: bool = false
+	var met_node: Node = met.get("collider") as Node
+	while met_node != null:
+		met_interactable = met_interactable or met_node is Interactable
+		met_node = met_node.get_parent()
+	_expect(not met.is_empty() and not met_interactable, "aimed at from the room, its front offers nothing (the ray meets %s)" % (str((met.get("collider") as Node).name) if not met.is_empty() else "nothing"))
+	# The signal operator's logbook, open on the plank (the letter that lay on the shelf by the wardrobe is gone): face up, on the plank's top, clear of the lamp
+	# and of the pencil, and back from the front edge, over which the drawer is reached.
+	var logbook: Node3D = props.ground_items.get(&"signal_logbook") as Node3D
+	_expect(logbook != null and table.is_ancestor_of(logbook) and logbook.global_basis.z.dot(Vector3.UP) > 0.99, "the signal operator's logbook lies open on the desk, face up")
+	var book_in_table: Vector3 = table.to_local(logbook.global_position)
+	_expect(absf(book_in_table.y - 0.7477) < 0.005, "on the plank's top (%.3f)" % book_in_table.y)
+	var book_box: AABB = AABB()
+	var first_mesh: bool = true
+	for mesh_node: Node in logbook.find_children("*", "MeshInstance3D", true, false):
+		var placed: AABB = table.global_transform.affine_inverse() * (mesh_node as MeshInstance3D).global_transform * (mesh_node as MeshInstance3D).get_aabb()
+		book_box = placed if first_mesh else book_box.merge(placed)
+		first_mesh = false
+	_expect(book_box.position.y > 0.739 and book_box.end.y < 0.76, "lying on the plank, not in it (%.3f to %.3f)" % [book_box.position.y, book_box.end.y])
+	_expect(book_box.position.x > -0.6 and book_box.end.x < 0.6 and book_box.position.z > -0.33 and book_box.end.z < 0.12, "within the plank and back from its front edge (%s)" % str(book_box))
+	_expect(book_box.position.x > table.to_local(lamp.global_position).x + 0.16 and book_box.end.z < 0.13, "clear of the lamp and of the pencil")
+	_expect(logbook.get_node("Visual").find_child("PagesRight", true, false) != null and (logbook.get_node("Visual/PagesRight/Page") as MeshInstance3D).material_override.get("albedo_texture") != null, "it is a book open at its written pages")
 
-	# Zone 2: the staff wardrobe on the right wall (1.2 m wide, 0.7 m deep, 2.05 m high, its two doors shut), and Sophia's folded letter on the short shelf on the wall beside it.
+	# Zone 2: the staff wardrobe on the right wall, in the back corner (1.2 m wide, 0.7 m deep, 2.05 m high, its two doors shut), and the short shelf on the same wall near the door, with no letter on it any more.
 	var wardrobe: Node3D = props.wardrobe
 	_expect(wardrobe != null and wardrobe.get_parent().name == "HeadQuarters" and is_zero_approx(props.wardrobe_right_door.rotation_degrees.y) and is_zero_approx(props.wardrobe_left_door.rotation_degrees.y), "a tall two-door wardrobe stands on the right wall, shut")
-	var daybed: Node3D = props.get_node("HeadQuarters/LetterShelf")
-	var note: Node3D = props.ground_items[&"sophia_note"]
-	_expect(daybed.is_ancestor_of(note) and absf(daybed.to_local(note.global_position).y - (SignalTowerProps.LEDGE_TOP + 0.0022)) < 0.01, "Sophia's folded letter lies on the shelf beside it")
-	_expect(note.global_position.distance_to(wardrobe.global_position) < 1.6, "near the wardrobe")
-	_expect(note.global_basis.z.dot(Vector3.UP) > 0.99, "lying face up")
-	_expect(note.get_visual_node().find_child("Squares", true, false) != null, "it is a sheet of graph paper")
+	var shelf_by_wardrobe: Node3D = props.get_node("HeadQuarters/LetterShelf")
+	_expect(not props.ground_items.has(&"sophia_note") and shelf_by_wardrobe.find_children("*", "Inspectable", true, false).is_empty() and props.find_child("SophiaNote", true, false) == null, "the shelf beside it holds only tools: Sophia's old letter is gone")
 	_expect(props.find_child("WalkieTalkie", true, false) == null and props.find_child("SophiaJacket", true, false) == null, "there is no walkie-talkie and no jacket")
-	_expect(table.global_position.distance_to(note.global_position) > 1.5, "the desk and the bench are separate zones (%.1f m apart)" % table.global_position.distance_to(note.global_position))
 
 	# Zone 3: the low shelf on the back wall, with an open tin on it, empty now.
 	var shelf: Node3D = props.get_node("HeadQuarters/BackShelf")
@@ -268,7 +285,7 @@ func _check_zones() -> void:
 	_expect(aisle_clear, "no furniture stands in the way from the door")
 
 	# Every item can be reached by a ray from the aisle: no collider of the floor or of the furniture hides it.
-	_ray_finds(note, note.global_position + Vector3(-0.8, 0.9, 0.4), note.global_position, "Sophia's note on the cushion")
+	_ray_finds(logbook, logbook.global_position + table.global_basis.z * 0.75 + Vector3.UP * 0.85, logbook.global_position, "the logbook on the desk")
 
 	# The texts: the written ones, in both languages, with no hyphen.
 	for key: String in GROUND_TEXTS:
@@ -284,9 +301,14 @@ func _check_zones() -> void:
 		var key_text: String = (GROUND_TEXTS[key] as Array)[0]
 		translated = translated and tr(key_text) != key_text and tr(key_text) != str((GROUND_TEXTS[key] as Array)[1])
 		clean = clean and not tr(key_text).contains("-")
-	for key_text: String in ["ITEM_JULIANA_NOTE_NAME", "ITEM_JULIANA_NOTE_DESCRIPTION", "ITEM_SOPHIA_NOTE_NAME", "ITEM_SOPHIA_NOTE_DESCRIPTION"]:
+	for key_text: String in ["ITEM_SIGNAL_LOGBOOK_NAME", "ITEM_SIGNAL_LOGBOOK_DESCRIPTION"]:
 		translated = translated and tr(key_text) != key_text
+	# The logbook in Portuguese is the director's copy: its title and the three days.
+	var log_pt: String = tr("READABLE_SIGNAL_LOGBOOK")
+	_expect(log_pt.begins_with("[b]LIVRO DE OCORRÊNCIAS[/b]") and log_pt.contains("[b]17/09[/b]\nA luz da casa a leste acendeu de novo.") and log_pt.contains("[b]19/09[/b]\nFui pela trilha tentar encontrar a casa.") and log_pt.ends_with("Hoje tentei não olhar."), "the logbook reads LIVRO DE OCORRÊNCIAS, 17/09, 19/09, 21/09 in Portuguese")
 	_expect(translated, "all of it is translated into Portuguese")
+	var log_regex: RegEx = RegEx.create_from_string("\\d{4}|Sophia|Juliana|Juli\\b")
+	_expect(log_regex.search(log_pt) == null, "the logbook names no one and no year")
 	_expect(clean, "with no hyphen there either")
 	GameSettings.set_text_locale("en", false)
 
@@ -366,9 +388,14 @@ func _check_the_stairs() -> void:
 	_expect(player.global_position.y > SignalTowerBuilder.BASE_HEIGHT + 0.3, "the player walks up the ramp to the balcony (%.2f m up)" % player.global_position.y)
 	_expect(player.global_position.z < 0.6 and player.global_position.z > -2.2 and player.global_position.x > 2.3, "and stands on it (%.2f, %.2f)" % [player.global_position.x, player.global_position.z])
 
-	# The balcony door opens: it is not locked.
+	# The balcony door: locked in this fresh game (the disturbance downstairs opens it: `TowerGroundEncounter`, which has its own test); as the cabin's own tests play it (`gates_the_camera` off), it is the ordinary door.
 	var upper: DoorController = tower.upper_door
 	upper.animate_player_interaction = false
+	upper.interact(player)
+	_expect(upper.is_locked and not upper.is_open, "the cabin's door is tried and stays shut: it is locked")
+	TowerGroundEncounter.gates_the_camera = false
+	await _wait(1.2)
+	_expect(not upper.is_locked, "with the cabin played on its own it is the ordinary door again")
 	upper.interact(player)
 	_expect(upper.is_open, "the cabin's door opens for the player")
 	await _wait(5.0)
@@ -429,108 +456,6 @@ func _check_opening_the_front_door() -> void:
 	_expect(open.z < -1.7, "the way into the relay room is clear (the ray goes in to %.2f)" % open.z)
 	var top: Vector3 = _first_hit(Vector3(SignalTowerBuilder.DOOR_X, 1.95, 6.0), Vector3(SignalTowerBuilder.DOOR_X, 1.95, -1.9))
 	_expect(top.z < -1.7, "up to the door's full height (%.2f)" % top.z)
-
-
-## The desk's drawer. Its motion is a small simulation (a hand pulling through a spring, wood that holds and then lets go, a stop it knocks against twice),
-## played by the drawer and made into its sound. Aimed at, it opens with a scrape and a knock and shows Juliana's note (which cannot be aimed at while
-## the drawer is shut), and it shuts again.
-func _check_the_drawer() -> void:
-	var drawer: DeskDrawer = tower.props.desk_drawer
-	var table: Node3D = drawer.get_parent() as Node3D
-	var note: Inspectable = tower.props.ground_items[&"juliana_note"] as Inspectable
-
-	# The motion that is played: from rest, a hold, a break away, a run, a knock against the stop, a second softer one, and still.
-	var pull: Dictionary = DeskDrawer.get_profile(true, drawer.travel)
-	var covered: PackedFloat32Array = pull["x"]
-	var speeds: PackedFloat32Array = pull["v"]
-	var hits: Array = pull["hits"]
-	_expect(absf(covered[covered.size() - 1] - drawer.travel) < 0.004, "pulled open, it ends at its stop (%.3f of %.3f m)" % [covered[covered.size() - 1], drawer.travel])
-	_expect(float(pull["seconds"]) > 0.6 and float(pull["seconds"]) < 1.6, "in about a second (%.2f s)" % float(pull["seconds"]))
-	_expect(hits.size() >= 2 and (hits[0] as Vector2).y > 0.3 and (hits[1] as Vector2).y < (hits[0] as Vector2).y, "it knocks against the stop and again, softer (%d knocks)" % hits.size())
-	var top_speed: float = 0.0
-	for speed: float in speeds:
-		top_speed = maxf(top_speed, speed)
-
-	_expect(top_speed > 0.3 and top_speed < 0.9, "it runs at a hand's pace, %.2f m/s at most" % top_speed)
-	_expect(speeds[int(0.03 / DeskDrawer.RECORD_STEP)] < 0.02, "it holds on its runners for a moment before it breaks away")
-	var shut_hits: Array = DeskDrawer.get_profile(false, drawer.travel)["hits"]
-	_expect(not shut_hits.is_empty() and (shut_hits[0] as Vector2).y >= (hits[0] as Vector2).y, "pushed shut it is hit at least as hard")
-
-	# Shut: what is in it cannot be aimed at, and the front is what a ray from the room meets.
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var note_areas: Array[Node] = note.find_children("*", "CollisionShape3D", true, false)
-	var reachable: bool = false
-	for shape: Node in note_areas:
-		reachable = reachable or not (shape as CollisionShape3D).disabled
-
-	_expect(not note_areas.is_empty() and not reachable, "while the drawer is shut the note has no area to be aimed at")
-	var front: Vector3 = table.to_global(Vector3(0.0, 0.632, 0.36))
-	_ray_finds(drawer, front + table.global_basis.z * 0.7 + Vector3(0.0, 0.5, 0.0), front, "the drawer's front")
-	_expect(drawer.can_interact(player) and drawer.get_prompt_text() == "PROMPT_OPEN" and tr("PROMPT_OPEN").ends_with("] Open"), "aimed at, it offers [E] Open")
-
-	# Pulled open.
-	var shut_at: Vector3 = drawer.slide.global_position
-	drawer.interact(player)
-	_expect(drawer.is_moving and not drawer.can_interact(player), "[E] sets it moving, and it is not used again meanwhile")
-	# (The lean comes and goes within the pull, and at three times the speed a slow frame can miss it: it is the deepest lean seen that counts.)
-	var deepest_lean: float = 0.0
-	var pulled_for: float = 0.0
-	var pull_movement: Object = player.get("movement_controller") as Object
-	while pulled_for < 0.45:
-		await get_tree().process_frame
-		pulled_for += get_process_delta_time()
-		deepest_lean = minf(deepest_lean, (pull_movement.get("gesture_offset") as Vector3).z)
-	var mid: float = drawer.get_openness()
-	_expect(mid > 0.1 and mid < 0.95 and drawer.is_moving, "it is on its way (%.0f%% out)" % (mid * 100.0))
-	var sound: AudioStreamPlayer3D = drawer.get_node("Sound") as AudioStreamPlayer3D
-	_expect(sound.playing and sound.stream != null and sound.stream.get_length() > 0.8, "its scrape and its knocks sound (%.2f s)" % (sound.stream.get_length() if sound.stream != null else 0.0))
-	var movement: Object = player.get("movement_controller") as Object
-	_expect(movement != null and deepest_lean < -0.005, "the player leans in while they pull (%.3f m)" % deepest_lean)
-	var waited: float = 0.0
-	while drawer.is_moving and waited < 4.0:
-		await get_tree().process_frame
-		waited += get_process_delta_time()
-
-	await _wait(0.3)
-	_expect(drawer.is_open and is_equal_approx(drawer.get_openness(), 1.0), "it comes to rest at its stop")
-	_expect(absf(drawer.slide.global_position.distance_to(shut_at) - drawer.travel) < 0.01, "%.0f cm out of the desk" % (drawer.travel * 100.0))
-	_expect(drawer.get_prompt_text() == "PROMPT_CLOSE" and tr("PROMPT_CLOSE").ends_with("] Close"), "and now it offers [E] Close")
-	_expect(bool((SaveManager.get_state_value(&"drawers", &"tower_desk_drawer", {}) as Dictionary).get("is_open", false)), "that it is open is kept in the save")
-	_expect(movement != null and (movement.get("gesture_offset") as Vector3).length() < 0.01, "the player has straightened up")
-
-	# The note is out where it can be seen and aimed at.
-	var out: Vector3 = table.to_local(note.global_position)
-	_expect(out.z > 0.4 and out.y < 0.7, "Juliana's note lies in the open part of the drawer, past the plank's edge (%s)" % str(out))
-	reachable = false
-	for shape: Node in note_areas:
-		reachable = reachable or not (shape as CollisionShape3D).disabled
-
-	_expect(reachable, "and it can be aimed at again")
-	_ray_finds(note, note.global_position + table.global_basis.z * 0.7 + Vector3(0.0, 0.8, 0.0), note.global_position, "Juliana's note in the open drawer")
-	_ray_finds(drawer, drawer.slide.global_position + table.global_basis.z * 0.9 + Vector3(0.0, 0.1, 0.0), drawer.slide.global_position + table.global_basis.z * 0.26, "the open drawer's front")
-	note.interact(player)
-	await _wait(0.8)
-	_expect(player.inspect_controller.is_open(), "the note opens in the inspect view")
-	player.inspect_controller.close(false)
-	player.inventory_ui_controller.close()
-	await _wait(0.6)
-
-	# And shut again.
-	drawer.interact(player)
-	waited = 0.0
-	while drawer.is_moving and waited < 4.0:
-		await get_tree().process_frame
-		waited += get_process_delta_time()
-
-	await _wait(0.3)
-	_expect(not drawer.is_open and is_zero_approx(drawer.get_openness()) and drawer.slide.global_position.distance_to(shut_at) < 0.003, "pushed shut, it is flush with the desk again")
-	reachable = false
-	for shape: Node in note_areas:
-		reachable = reachable or not (shape as CollisionShape3D).disabled
-
-	_expect(not reachable, "and the note is out of reach again")
-	_expect(not bool((SaveManager.get_state_value(&"drawers", &"tower_desk_drawer", {}) as Dictionary).get("is_open", true)), "(that it is shut is kept too)")
 
 
 ## The brass key's texts stay, in both languages: an old save may still carry one in the inventory.

@@ -3,8 +3,16 @@ class_name CampLife
 
 ## The small, optional things to do in the fig tree clearing that make it a place where two people stayed (built by `FigClearingProps`; the clearing's own scene is untouched):
 ##   - **Add wood to the fire** (E at the little woodpile kept by the fire): she walks up to it if she is not at it, looks down, bends, takes a piece, straightens with it, turns to the fire and carries it the few steps
-##     to its edge, leans in, and puts it on; the fire answers (warmer and brighter for a while, then back, by itself: `CampfireFire.set_boost`; nothing is kept alive and a fire put out by the sequence stays out). About 5 s. It
-##     can be done again once the fire has settled (never stacked), nothing is counted or carried.
+##     to its edge, leans in, and puts it on. About 5 s. Offered from her arrival in the camp (as the log, `CampWaiting`; Sophia's photograph read or not), and how the fire answers
+##     depends on the camp's evening (`FigClearingProps.camp_visit`):
+##       - **the first clearing (A)**: the fire takes it and is made up for the night: it grows, its light much warmer and stronger and reaching farther over the camp (`warm_*`), for a good while, and then
+##         burns on a little warmer than before (`warm_rest`, for the rest of that evening, and again after a load). Once (`puzzles/fig_camp_a_wood_done`).
+##       - **the altered camp (B)**: the fire answers as a fire would, a little brighter for half a second, and then dies in its own wood, far too fast: the flames sink and
+##         gutter, the light and the crackle go with them, the last flames are gone about 1.6 s later, a few coals glow and fade and a few wisps of smoke rise (`CampfireFire.die_out`; no ash, the wood
+##         as it was). The board lies on the dead fire, half charred. It stays out for good at the altered camp (`puzzles/fig_camp_b_wood_done`; a load has it out again, the wood as it was)
+##         and is never offered again there; the lantern, the flashlight and the forest are untouched. The camp's wake-up after the tower (`AlteredClearing.revert`) lights it again, as the camp was.
+##       - **the restored camp (after the tower)**: as it always was: warmer and brighter for a while, then back by itself (`boost_*`); it can be done again once the fire has settled (never stacked).
+##     Nothing done in A is done in B (each is saved apart, `FigClearingProps.done_key`), and the log and the fire never wait for each other.
 ## The movements are keyframed (`GestureCurve`, driven through the movement controller's gesture channels) so that each phase (anticipation, the reach, the lift, the turn, the lean, the settle) has its own timing and
 ## easing; the times and amplitudes are in the key lists and `motion_amount` / `animation_speed`. Everything here ends the moment the camp's story moves on (the finale begins): a log in the air, the lean, the boost all
 ## stop, and the player is given back what they had.
@@ -66,6 +74,18 @@ const PLACE_DISTANCE: float = 1.15
 @export var boost_rise_seconds: float = 0.7
 @export var boost_hold_seconds: float = 7.0
 @export var boost_settle_seconds: float = 24.0
+## The first clearing's fire made up for the night (see the top): how high it is fed (1 is a log on it), how fast it rises, how long it stays so, how long it takes to come down, the level it then keeps, and how
+## much farther its light reaches for each unit of feeding.
+@export var warm_peak: float = 2.2
+@export var warm_rise_seconds: float = 1.2
+@export var warm_hold_seconds: float = 40.0
+@export var warm_settle_seconds: float = 30.0
+@export var warm_rest: float = 0.8
+@export var warm_reach: float = 0.12
+## The altered camp's fire: how high it flares when the board lands (it answers as a fire would, a little more than a log on it) and how long before it begins to die (how it dies is the
+## fire's own: `CampfireFire.die_seconds` and what follows).
+@export var fail_flare: float = 1.8
+@export var fail_after_seconds: float = 0.5
 
 var sequence: FigClearingSequence = null
 var props: FigClearingProps = null
@@ -118,6 +138,10 @@ var _flash_was_on: bool = false
 var _flash_prev_scripted: bool = false
 var _flash_prev_locked: bool = false
 var _pick_yaw_base: float = 0.0
+## The board left on the altered camp's dead fire, and whether this camp put its fire out (so that it is this camp that lights it again).
+var cold_board: Node3D = null
+var _put_out_here: bool = false
+var _altered: AlteredClearing = null
 
 
 func _ready() -> void:
@@ -141,6 +165,11 @@ func _setup() -> void:
 	if stack != null:
 		stack.queue_free()
 	_build_pile()
+	_altered = props.get_node_or_null("AlteredClearing") as AlteredClearing
+	if _altered != null:
+		_altered.applied.connect(_apply_evening)
+		_altered.reverted.connect(_apply_evening)
+	_apply_evening()
 
 
 ## The camp's own little heap of planks by the fire, lying on the ground, its face turned to the fire.
@@ -204,8 +233,13 @@ func _story_open() -> bool:
 	return sequence != null and is_instance_valid(sequence) and sequence.stage == FigClearingSequence.Stage.EXPLORING
 
 
+## The wood has been put on the fire in this evening of the camp (see `FigClearingProps.done_key`; never in the restored camp).
+func is_wood_done() -> bool:
+	return props != null and props.is_done_now(&"wood")
+
+
 func _can_add_wood() -> bool:
-	if busy or not _story_open():
+	if busy or not _story_open() or is_wood_done():
 		return false
 
 	var fire: CampfireFire = sequence.fire
@@ -250,7 +284,14 @@ func _walk(point: Vector3, look: Vector3, speed_scale: float) -> bool:
 	if gap <= 0.1:
 		return true
 
-	if not bool(_movement.call("begin_guided_walk", point, look, PlayerMovementController.WALK_SPEED * speed_scale, gap / (0.6 * speed_scale) + 2.5)):
+	# (She may be off the ground for a moment when E is pressed, on a bump of the forest floor: the walk is tried again for a moment instead of the plank being given up.)
+	var started: bool = false
+	for _try: int in 30:
+		started = bool(_movement.call("begin_guided_walk", point, look, PlayerMovementController.WALK_SPEED * speed_scale, gap / (0.6 * speed_scale) + 2.5))
+		if started or not busy or not is_inside_tree():
+			break
+		await get_tree().physics_frame
+	if not started:
 		return false
 
 	var waited: float = 0.0
@@ -385,14 +426,13 @@ func _add_wood(player: Node) -> void:
 	var y: float = _held_player.global_position.y
 	_pick_spot = Vector3(pile_world.x + to_fire.x * PICK_DISTANCE, y, pile_world.z + to_fire.z * PICK_DISTANCE)
 	_place_spot = Vector3(fire.global_position.x - to_fire.x * PLACE_DISTANCE, y, fire.global_position.z - to_fire.z * PLACE_DISTANCE)
-	# 1. To the pile, looking at it (the guided walk: her own steps). From behind the pile she walks round its end first (the pile is solid: a straight line to the front of it goes nowhere).
-	var ok: bool = true
-	for waypoint: Vector3 in _route_round_pile(_held_player.global_position, pile_world, to_fire, y):
-		ok = await _walk(waypoint, _pile_point, walk_speed_scale)
-		if not ok or not busy:
+	# 1. To the pile, looking at it (the guided walk: her own steps), round whatever stands in the way (`_way_to`). Stopped on the way (stuck against something), she is given the way again from
+	# where she stands, once: E at the pile ends in the plank unless the story moves on.
+	var ok: bool = false
+	for _attempt: int in 2:
+		ok = await _walk_way(_way_to(_pick_spot), _pile_point)
+		if ok or not busy:
 			break
-	if ok and busy:
-		ok = await _walk(_pick_spot, _pile_point, walk_speed_scale)
 	if not ok or not busy:
 		_finish()
 		return
@@ -400,53 +440,27 @@ func _add_wood(player: Node) -> void:
 	_start_pick()
 
 
-## The waypoints that take her from where she stands to the pile's fire side without crossing it: none when she is already on that side, otherwise round the nearer end of the pile (the half length is read from its logs).
-func _route_round_pile(from: Vector3, pile_world: Vector3, to_fire: Vector3, y: float) -> Array[Vector3]:
-	var route: Array[Vector3] = []
-	var rel: Vector3 = Vector3(from.x - pile_world.x, 0.0, from.z - pile_world.z)
-	var depth: float = rel.dot(to_fire)
-	if depth > 0.1:
-		return route
-
-	# Round whichever end of the pile has room (the logs and the camp's gear stand close): hers first, then the other.
-	var tangent: Vector3 = to_fire.cross(Vector3.UP)
-	var preferred: float = 1.0 if rel.dot(tangent) >= 0.0 else -1.0
-	var half: float = _pile_half_length() + 0.45
-	var best: Array[Vector3] = []
-	for side: float in [preferred, -preferred]:
-		var candidate: Array[Vector3] = [
-			Vector3(pile_world.x + tangent.x * side * half - to_fire.x * 0.2, y, pile_world.z + tangent.z * side * half - to_fire.z * 0.2),
-			Vector3(pile_world.x + tangent.x * side * half + to_fire.x * 0.65, y, pile_world.z + tangent.z * side * half + to_fire.z * 0.65),
-		]
-		if best.is_empty():
-			best = candidate
-		if _way_free(from, candidate[0]) and _way_free(candidate[0], candidate[1]) and _way_free(candidate[1], _pick_spot):
-			return candidate
-
-	return best
+## The way to `target` from where she stands: round the camp's things (`FigClearingProps.find_way`: her body's width at knee height against the logs, the kettle on its stone, the fire's stones and
+## the gear) and round the heap of planks itself (it has no collision: she walks round it, not over it). Straight when no way round is found.
+func _way_to(target: Vector3) -> Array[Vector3]:
+	var from: Vector3 = Vector3(_held_player.global_position.x, target.y, _held_player.global_position.z)
+	var exclude: Array[RID] = []
+	if _held_player is CollisionObject3D:
+		exclude.append((_held_player as CollisionObject3D).get_rid())
+	var heap: Vector3 = pile.global_position
+	var way: Array[Vector3] = props.find_way(from, target, exclude, [Vector3(heap.x, heap.z, _pile_half_length())])
+	if way.is_empty():
+		way.append(target)
+	return way
 
 
-## Whether the straight way from `from` to `to` is clear for a body (a sphere every quarter metre).
-func _way_free(from: Vector3, to: Vector3) -> bool:
-	var steps: int = maxi(int(ceil(from.distance_to(to) / 0.25)), 1)
-	for i: int in steps + 1:
-		if not _spot_free(from.lerp(to, float(i) / float(steps))):
+## The guided walks along a way, looking at `look`; false when one of them is cancelled or stopped short.
+func _walk_way(points: Array[Vector3], look: Vector3) -> bool:
+	for point: Vector3 in points:
+		if not await _walk(point, look, walk_speed_scale) or not busy:
 			return false
 
 	return true
-
-
-## Whether nothing solid stands where she would (a body-sized sphere at that spot, the player's own body left out).
-func _spot_free(point: Vector3) -> bool:
-	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
-	var sphere: SphereShape3D = SphereShape3D.new()
-	sphere.radius = 0.3
-	query.shape = sphere
-	# Low: the logs, the pile and the gear she would walk into are knee-high (the player node is about 0.82 m over the ground).
-	query.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * -0.4)
-	if _held_player is CollisionObject3D:
-		query.exclude = [(_held_player as CollisionObject3D).get_rid()]
-	return sequence.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 ## Half the pile's length along its logs (metres), from the logs' own boxes.
@@ -510,7 +524,11 @@ func _start_carry() -> void:
 	_movement.set("gesture_roll_degrees", 0.0)
 	# The steps are the guided walk's own, which runs only with the view free (it steers it itself): the view is held again at the fire.
 	_held_player.call("set_view_locked", _was_view_locked)
-	var ok: bool = await _walk(_place_spot, _fire_point, walk_speed_scale)
+	var ok: bool = false
+	for _attempt: int in 2:
+		ok = await _walk_way(_way_to(_place_spot), _fire_point)
+		if ok or not busy:
+			break
 	if not ok or not busy:
 		_finish()
 		return
@@ -756,7 +774,7 @@ func _drop_log() -> void:
 			_flying = plank if (live and is_instance_valid(plank)) else null
 			if live:
 				audio_event.emit(&"fire_fed")
-				_feed(sequence.fire)
+				_answer(sequence.fire, plank)
 	)
 
 
@@ -852,14 +870,116 @@ func _restock_if_unseen() -> void:
 	_refresh_top()
 
 
-## The fire is fed: its light and flames rise, stay for a while, and settle back by themselves.
-func _feed(fire: CampfireFire) -> void:
+## The fire takes the board, as the camp's evening has it (see the top): made up for the night in the first clearing, failing at the altered camp, a log on it as always in the restored camp.
+func _answer(fire: CampfireFire, plank: Node3D) -> void:
+	match props.camp_visit():
+		FigClearingProps.VISIT_A:
+			SaveManager.set_state_value(&"puzzles", FigClearingProps.done_key(FigClearingProps.VISIT_A, &"wood"), true)
+			_feed(fire, warm_peak, warm_rise_seconds, warm_hold_seconds, warm_settle_seconds, warm_rest, warm_reach)
+		FigClearingProps.VISIT_B:
+			_fail(fire, plank)
+		_:
+			_feed(fire, 1.0, boost_rise_seconds, boost_hold_seconds, boost_settle_seconds, 0.0, 0.0)
+
+
+## The fire is fed: its light and flames rise to `peak`, stay for a while, and settle by themselves to `rest` (0: as it was).
+func _feed(fire: CampfireFire, peak: float, rise: float, hold: float, settle: float, rest: float, reach: float) -> void:
+	_kill_boost()
+	fire.boost_reach = reach
+	_boost = create_tween()
+	_boost.tween_method(fire.set_boost, fire.boost, peak, rise).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_boost.tween_interval(hold)
+	_boost.tween_method(fire.set_boost, peak, rest, settle).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+## The altered camp's fire: it answers the board as a fire would (a little brighter, half a second), then it dies (`CampfireFire.die_out`), out when the last flames go.
+func _fail(fire: CampfireFire, plank: Node3D) -> void:
+	_kill_boost()
+	fire.boost_reach = 0.0
+	_boost = create_tween()
+	_boost.tween_method(fire.set_boost, fire.boost, fail_flare, fail_after_seconds * 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_boost.tween_interval(fail_after_seconds * 0.5)
+	_boost.tween_callback(func() -> void:
+		if is_instance_valid(fire) and fire.is_lit:
+			fire.die_out())
+	if not fire.extinguished.is_connected(_on_fire_failed):
+		fire.extinguished.connect(_on_fire_failed.bind(plank), CONNECT_ONE_SHOT)
+
+
+## Out: saved for the altered camp (it stays out there), and the board stays where it lay, half charred, on the dead fire.
+func _on_fire_failed(plank: Node3D) -> void:
+	if props == null or props.camp_visit() != FigClearingProps.VISIT_B:
+		return
+
+	SaveManager.set_state_value(&"puzzles", FigClearingProps.done_key(FigClearingProps.VISIT_B, &"wood"), true)
+	_put_out_here = true
+	if _char != null and _char.is_valid():
+		_char.kill()
+	if plank != null and is_instance_valid(plank):
+		plank.name = "ColdBoard"
+		if _flying == plank:
+			_flying = null
+		_free_cold_board()
+		cold_board = plank
+	audio_event.emit(&"fire_failed")
+
+
+func _kill_boost() -> void:
 	if _boost != null and _boost.is_valid():
 		_boost.kill()
-	_boost = create_tween()
-	_boost.tween_method(fire.set_boost, fire.boost, 1.0, boost_rise_seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_boost.tween_interval(boost_hold_seconds)
-	_boost.tween_method(fire.set_boost, 1.0, 0.0, boost_settle_seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_boost = null
+
+
+## The fire as the camp's evening has it now (at the start, on a load, when the camp is altered and when it is given back): out at the altered camp once it has failed there (with its board), lit again
+## when the camp is no longer the altered one, a little warmer in the first clearing once it has been made up, as it was otherwise.
+func _apply_evening() -> void:
+	var fire: CampfireFire = sequence.fire if sequence != null else null
+	if fire == null or not is_instance_valid(fire) or props == null:
+		return
+
+	_kill_boost()
+	fire.boost_reach = 0.0
+	var visit: StringName = props.camp_visit()
+	if visit == FigClearingProps.VISIT_B and props.is_done_now(&"wood"):
+		_put_out_here = true
+		if fire.is_lit:
+			fire.extinguish(false)
+		if cold_board == null or not is_instance_valid(cold_board):
+			cold_board = _make_cold_board()
+		return
+
+	if _put_out_here:
+		_put_out_here = false
+		_free_cold_board()
+		fire.ignite()
+	if visit == FigClearingProps.VISIT_A and props.is_done_now(&"wood"):
+		fire.boost_reach = warm_reach
+		fire.set_boost(warm_rest)
+	else:
+		fire.set_boost(0.0)
+
+
+## The board on the dead fire, as it lay when the fire failed (a load of the altered camp after it): where a thrown board lands, half charred.
+func _make_cold_board() -> Node3D:
+	var board: Node3D = PLANK_SCENE.instantiate() as Node3D
+	board.name = "ColdBoard"
+	sequence.add_child(board)
+	var landing: Transform3D = _landing_pose(Basis.IDENTITY)
+	board.global_transform = Transform3D(landing.basis.scaled(PLANK_SCALE_V), landing.origin)
+	for node: Node in board.find_children("*", "MeshInstance3D", true, false):
+		var mesh_node: MeshInstance3D = node as MeshInstance3D
+		var source: Material = mesh_node.get_active_material(0)
+		if source is StandardMaterial3D:
+			var own: StandardMaterial3D = (source as StandardMaterial3D).duplicate() as StandardMaterial3D
+			own.albedo_color = own.albedo_color.lerp(Color(0.05, 0.04, 0.035), 0.55)
+			mesh_node.material_override = own
+	return board
+
+
+func _free_cold_board() -> void:
+	if cold_board != null and is_instance_valid(cold_board):
+		cold_board.queue_free()
+	cold_board = null
 
 
 

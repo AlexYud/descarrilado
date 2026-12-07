@@ -5,6 +5,8 @@ extends Node
 ## into her hand and is shown once), the house at each stage, the one apparition and the camera's own shutter, the words, and everything given back (or kept for the throw with `hand_off_to_throw`). Run it as a scene; it quits by itself with a non-zero exit code on failure.
 
 const TEST_SAVE_DIRECTORY: String = "res://.godot/codex_tower_camera_sequence_smoke"
+## The cabin's east window's glass (tower-local z).
+const GLASS_Z: float = -2.12
 const TEST_SCENE_PATH: String = "res://scenes/levels/signal_tower_playtest.tscn"
 const TIME_SCALE: float = 6.0
 ## The fastest her view may turn while she takes the camera off the sill (degrees a second of the game's time): a calm glance, not a snap.
@@ -118,6 +120,11 @@ func _run() -> void:
 			shutter_at.append(sequence._press_clock)
 		if event == &"print_inspected":
 			inspected_after.append(sequence._press_clock)
+		# The drop at the game's own speed, from the last shutter to the throw (at the test's, its 0.17 s fall would be a frame or two).
+		if event == &"camera_shutter" and shutter_at.size() == 3:
+			Engine.time_scale = 1.0
+		if event == &"camera_panic":
+			Engine.time_scale = TIME_SCALE
 	)
 	var seen: Array[String] = []
 	var seen_in_stage: Array[int] = []
@@ -138,6 +145,9 @@ func _run() -> void:
 	var vision_distance: float = 0.0
 	var vision_in_frame: bool = false
 	var vision_at: Vector2 = Vector2.ZERO
+	# The drop: where its chest is on the first frame it is shown (above the picture), how long it falls (to the rope's catch), how high it is at the catch, where it settles (its last frame) and how far
+	# it moves after (it does not land); and how dark the viewfinder is on the frame it is first gone (it never visibly vanishes).
+	var drop: Dictionary = {"first_y": INF, "fall": 0.0, "catch_y": NAN, "settled_y": NAN, "lowest": INF, "highest": -INF, "outside": true, "blink_when_gone": -1.0}
 	var vision_gone: bool = false
 	var vision_seen: bool = false
 	var eye_inside: int = 0
@@ -232,10 +242,10 @@ func _run() -> void:
 			if controller.is_open():
 				open_after_close += 1
 		was_inspecting = sequence.stage == TowerCameraSequence.Stage.INSPECTING
-		# The vision: nothing of it before the shutter; in place and shown with the flash; seen (not behind a white screen) for about a second; gone, and no print is left.
+		# The vision: nothing of it before the shutter; with the flash it drops into the picture, close outside the glass, and is caught; seen (not behind a white screen) for a fraction of a second; gone.
 		if sequence.vision != null and is_instance_valid(sequence.vision):
 			vision_seen = true
-			var figure: Node3D = sequence.vision.get_node("Figure") as Node3D
+			var drop_node: WindowDrop = sequence.vision as WindowDrop
 			if sequence.vision.visible and sequence.stage != TowerCameraSequence.Stage.VISION:
 				vision_before_shutter = true
 			if sequence.vision.visible:
@@ -245,12 +255,43 @@ func _run() -> void:
 					vision_white_seconds += dt
 				if white < 0.25:
 					vision_clear_seconds += dt
-				vision_distance = figure.global_position.distance_to(sequence.eyes.global_position)
-				var at: Vector2 = sequence.eyes.unproject_position(figure.global_position)
+				var chest: Vector3 = drop_node.chest()
+				var at: Vector2 = sequence.eyes.unproject_position(chest)
 				var size: Vector2 = get_viewport().get_visible_rect().size
-				vision_in_frame = not sequence.eyes.is_position_behind(figure.global_position) and at.x > size.x * 0.25 and at.x < size.x * 0.75 and at.y > size.y * 0.15 and at.y < size.y * 0.9
-				vision_at = Vector2(at.x / size.x, at.y / size.y)
+				if is_inf(float(drop["first_y"])):
+					drop["first_y"] = at.y / size.y
+				# Never inside the cabin: everything of it is past the glass (tower-local z beyond the window's).
+				# (The body by its posed bones, the skinned mesh's own box being its rest pose, and its fingertips (the hands are the last bones: a hand's length on from the wrist along the forearm); the
+				# rope and the noose by their boxes.)
+				var skeleton: Skeleton3D = drop_node.figure.skeleton
+				for bone: int in skeleton.get_bone_count():
+					var nearest: float = drop["nearest"] if drop.has("nearest") else -INF
+					drop["nearest"] = maxf(nearest, tower.to_local(skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin).z)
+				for side: String in ["Left", "Right"]:
+					var wrist: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(SilhouetteFigure.PREFIX + side + "Hand")).origin
+					var elbow: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(SilhouetteFigure.PREFIX + side + "ForeArm")).origin
+					drop["nearest"] = maxf(float(drop["nearest"]), tower.to_local(wrist + (wrist - elbow).normalized() * 0.2).z)
+				for part: Node in drop_node.rig.get_children():
+					if part is MeshInstance3D:
+						var box: AABB = (part as MeshInstance3D).global_transform * (part as MeshInstance3D).get_aabb()
+						for corner: int in 8:
+							drop["nearest"] = maxf(float(drop["nearest"]), tower.to_local(box.get_endpoint(corner)).z)
+				if float(drop["nearest"]) > GLASS_Z - 0.1:
+					drop["outside"] = false
+				if not drop_node.caught:
+					drop["fall"] = float(drop["fall"]) + dt
+				else:
+					if is_nan(float(drop["catch_y"])):
+						drop["catch_y"] = chest.y
+						vision_distance = chest.distance_to(sequence.eyes.global_position)
+						vision_in_frame = not sequence.eyes.is_position_behind(chest) and at.x > size.x * 0.2 and at.x < size.x * 0.8 and at.y > size.y * 0.15 and at.y < size.y * 0.85
+						vision_at = Vector2(at.x / size.x, at.y / size.y)
+					drop["settled_y"] = chest.y
+					drop["lowest"] = minf(float(drop["lowest"]), chest.y)
+					drop["highest"] = maxf(float(drop["highest"]), chest.y)
 		elif vision_seen:
+			if not vision_gone and sequence.overlay != null:
+				drop["blink_when_gone"] = sequence.overlay.blink
 			vision_gone = true
 		# The first time the camera is up: a press away from the window does nothing, a press at the dark house does nothing,
 		# the house puts its lights on when looked at (once) and the aim is the player's (the sway never moves it, the mouse suppresses it).
@@ -325,12 +366,17 @@ func _run() -> void:
 	_expect(house_at_raise.get(1) == [true, true], "photograph 2: the house is lit and someone stands in the window (%s)" % str(house_at_raise.get(1)))
 	_expect(house_at_raise.get(2) == [false, false], "the third shutter: every light is out and the window is empty (%s)" % str(house_at_raise.get(2)))
 	_expect(vision_seen and not vision_before_shutter, "the vision exists only from the third shutter")
-	_expect(vision_seconds > 0.55 and vision_seconds < 1.0, "it is there for about three quarters of a second, then the throw (%.2f s)" % vision_seconds)
-	_expect(vision_clear_seconds > 0.5 and vision_white_seconds < 0.25, "and it is seen: the screen is white only for a moment (%.2f s white, %.2f s clear)" % [vision_white_seconds, vision_clear_seconds])
-	_expect(vision_distance > 8.0 and vision_distance < 16.0 and vision_in_frame, "it hangs well away from the window, in the forest, in the viewfinder (%.1f m, at %s of the screen)" % [vision_distance, str(vision_at)])
+	_expect(vision_seconds > 0.35 and vision_seconds < 0.7, "it is there for a fraction of a second (falling, caught, held), then the throw (%.2f s)" % vision_seconds)
+	_expect(float(drop["first_y"]) < 0.0 and float(drop["fall"]) > 0.14 and float(drop["fall"]) < 0.22, "it drops in from above the picture (its chest %.2f of the screen's height above the top when first shown) and the rope catches it %.2f s later" % [-float(drop["first_y"]), float(drop["fall"])])
+	_expect(float(drop["lowest"]) > float(drop["settled_y"]) - 0.12 and float(drop["highest"]) < float(drop["settled_y"]) + 0.05 and float(drop["highest"]) - float(drop["lowest"]) > 0.02, "caught, it stops dead: a short jolt down and back, no landing (%.3f m down, %.3f m up from where it hangs)" % [float(drop["settled_y"]) - float(drop["lowest"]), float(drop["highest"]) - float(drop["settled_y"])])
+	_expect(bool(drop["outside"]), "and nothing of it ever comes through the window (at nearest %.2f m past the glass, the fingertips counted)" % (GLASS_Z - float(drop.get("nearest", 0.0))))
+	_expect(float(drop["blink_when_gone"]) > 0.9, "it never visibly vanishes: the viewfinder is black when it goes (%.2f)" % float(drop["blink_when_gone"]))
+	_expect(tower.find_children("ForestApparition*", "", true, false).is_empty(), "there is no body out in the forest")
+	_expect(vision_clear_seconds > 0.3 and vision_white_seconds < 0.15, "and it is seen: the screen is white only for a moment (%.2f s white, %.2f s clear)" % [vision_white_seconds, vision_clear_seconds])
+	_expect(vision_distance > 1.4 and vision_distance < 1.9 and vision_in_frame and absf(vision_at.x - 0.5) < 0.12, "caught close outside the glass, nearly in the middle of the viewfinder (its chest %.2f m from her eye, at %s of the screen)" % [vision_distance, str(vision_at)])
 	_expect(vision_gone and sequence.vision == null, "and it is gone before the camera is thrown")
 	_expect(beats.count(&"camera_shutter") == 3 and beats.count(&"vision_appears") == 1 and not beats.has(&"auto_shutter"), "three shutters, all the player's, and the vision once (%d)" % beats.count(&"camera_shutter"))
-	_expect(hits.size() == 1 and hit_with_vision == [true] and (hits[0] as AudioStreamPlayer).stream == HorrorHitSound.stream(), "the horror hit sounds once, on the frame the figure appears (not on the shutters): %d played" % hits.size())
+	_expect(hits.size() == 1 and hit_with_vision == [true] and (hits[0] as AudioStreamPlayer).stream == HorrorHitSound.stream(), "the horror hit sounds once, begun so that it lands as the rope catches (not on the shutters): %d played" % hits.size())
 	_expect(HorrorHitSound.impact_delay() > 0.0 and HorrorHitSound.impact_delay() < 0.1 and HorrorHitSound.VOLUME_DB < -3.0, "and its impact lands within %.2f s of the picture, under the recording's own level (%.1f dB)" % [HorrorHitSound.impact_delay(), HorrorHitSound.VOLUME_DB])
 	_expect(peak_at > 10.0 and hold_error[0] >= 0.0 and hold_error[0] < 0.02, "the camera is lowered into her hand when she throws it (%.3f m from the hold; %.0f s in all)" % [hold_error[0], peak_at])
 	var said: String = " | ".join(seen)

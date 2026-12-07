@@ -3,7 +3,8 @@ class_name CampWaiting
 
 ## Sitting down to wait for Sophia (built by `FigClearingProps`), and the one small thing in the camp that is not as it was left.
 ##
-## **Sitting.** After Sophia's photograph has been put away (`puzzles/fig_departure_done`) and until the tower's cinematic has been played, the log south of the fire (`Seat2`) offers "Sit". She sits ON the log with
+## **Sitting.** From her arrival in the camp (Sophia's photograph read or not; only the cup below waits for `puzzles/fig_departure_done`) until the tower's cinematic has been played, the log south of the fire (`Seat2`) offers "Sit", once in each evening of the camp
+## (the first clearing and the altered one, each saved apart: `FigClearingProps.done_key`): until the wait has been had (in the first clearing her line said; at the altered camp the one among the trees seen), it is offered again. She sits ON the log with
 ## the fire in front of her, whichever side she came from, and how she gets there depends on where she stands (read from the real geometry, see `plan_route`):
 ##   - **From the fire's side of the log** (`FRONT`): she walks up to the log, looks down at it, turns round with her back to it, takes her time, and lowers herself onto it. About 4.7 s from the moment she is at the log.
 ##   - **From behind the log** (`STEP_OVER`): she slows, looks down at the log, shifts her weight, lifts a leg over it, transfers her weight, brings the other leg across (the body really goes over the log: its collision is
@@ -110,9 +111,6 @@ var _seat_flat: Vector3 = Vector3.ZERO
 var _body_y: float = 0.0
 var _drop: float = 0.6
 var _eye_z: float = -0.45
-var _yaw_assist: bool = false
-var _last_yaw: float = 0.0
-var _last_pitch: float = 0.0
 var _line_said: bool = false
 var _was_save_blocked: bool = false
 var _cup_clock: float = 0.0
@@ -129,6 +127,8 @@ var _eye_curve: GestureCurve = null
 var _view_curve: GestureCurve = null
 var _commit_time: float = 0.0
 var _committed: bool = false
+## The approach was given up because she pressed a key (not because it was blocked: then another way is tried).
+var _walk_cancelled: bool = false
 var _total: float = 0.0
 var _collision_off_from: float = -1.0
 var _collision_off_to: float = -1.0
@@ -174,11 +174,16 @@ func _setup() -> void:
 		sit_interactable.used.connect(_sit)
 
 
-## The evening's story is open: Sophia has gone (her photograph was put away), the tower has not been played and the finale has not begun.
+## The evening's story is open: Sophia has gone (her photograph was put away), the tower has not been played and the finale has not begun. (What the cup waits for.)
 func _story_open() -> bool:
 	if not bool(SaveManager.get_state_value(STATE_SECTION, KEY_DEPARTURE_DONE, false)):
 		return false
 
+	return _sit_open()
+
+
+## The log can be sat on: from her arrival in the camp (Sophia's photograph read or not) until the tower has been played or the finale begins.
+func _sit_open() -> bool:
 	if bool(SaveManager.get_state_value(STATE_SECTION, KEY_TOWER_DONE, false)):
 		return false
 
@@ -186,7 +191,7 @@ func _story_open() -> bool:
 
 
 func _can_sit() -> bool:
-	if phase != Phase.NONE or not _story_open():
+	if phase != Phase.NONE or not _sit_open() or is_sit_done():
 		return false
 
 	var target: Node3D = _get_player()
@@ -198,6 +203,25 @@ func _can_sit() -> bool:
 			return false
 
 	return true
+
+
+## The wait on the log has been had in this evening of the camp (see `FigClearingProps.done_key`): the log offers nothing more until the next evening.
+func is_sit_done() -> bool:
+	return props != null and props.is_done_now(&"sat")
+
+
+## What makes a sit THE wait of its evening (saved when she stands up after it; a shorter one leaves the log offered): in the first clearing, Juliana's line ("Five minutes...") has been said;
+## at the altered camp, the one among the trees has been seen (`ClearingWatcher`: until then it comes again each time she sits).
+func _sit_complete() -> bool:
+	if props == null:
+		return false
+
+	match props.camp_visit():
+		FigClearingProps.VISIT_A:
+			return _line_said
+		FigClearingProps.VISIT_B:
+			return ClearingWatcher.is_seen()
+	return false
 
 
 func _get_player() -> Node3D:
@@ -263,38 +287,28 @@ func _sit(player: Node) -> void:
 
 	phase = Phase.APPROACH
 	_ignore_until_msec = Time.get_ticks_msec() + int(input_grace_seconds * 1000.0)
-	var plan: Dictionary = plan_route(body.global_position)
-	route = plan["route"] as Route
 	_body_y = body.global_position.y
-	var along: float = float(plan["along"])
-	var half: float = float(plan["half"])
-	var look_log: Vector3 = _seat_flat + Vector3.UP * 0.6
-	var ok: bool = true
-	match route:
-		Route.STEP_OVER:
-			var stand: Vector3 = _point(-BEHIND_STAND, clampf(along, -0.25, 0.25))
-			stand.y = _body_y
-			# She faces the way she is about to go: over the log, toward the fire (looking down at the log in front of her).
-			ok = await _walk_to(stand, _seat_flat + _forward * 1.6 + Vector3.UP * 0.25, step_approach_speed)
-		Route.AROUND:
-			var side: float = signf(along)
-			var around: Vector3 = _point(-0.1, side * (half + 0.75))
-			around.y = _body_y
-			var past: Vector3 = _point(0.75, side * (half + 0.75))
-			past.y = _body_y
-			ok = await _walk_to(around, past, approach_speed)
-			if ok:
-				ok = await _walk_to(past, look_log, approach_speed)
-			var stand_front: Vector3 = _point(FRONT_STAND, 0.0)
-			stand_front.y = _body_y
-			if ok:
-				ok = await _walk_to(stand_front, look_log, step_approach_speed)
-		_:
-			var stand_front2: Vector3 = _point(FRONT_STAND, 0.0)
-			stand_front2.y = _body_y
-			ok = await _walk_to(stand_front2, look_log, approach_speed)
+	_walk_cancelled = false
+	# The way to the log (`plan_approach`): the first one that is clear. Should she still be stopped on it (stuck against something), the next one is tried from where she stands then, so that E at
+	# the log always ends in the sit unless she cancels it herself (a key) or the story moves on.
+	var ok: bool = false
+	var tried: Array = []
+	while tried.size() < 4:
+		var plan: Dictionary = plan_approach(body.global_position, tried)
+		if plan.is_empty():
+			break
+		tried.append(plan["key"])
+		route = plan["route"] as Route
+		ok = true
+		var points: Array = plan["points"]
+		for i: int in points.size():
+			ok = await _walk_to(points[i] as Vector3, (plan["looks"] as Array)[i] as Vector3, float((plan["speeds"] as Array)[i]))
+			if not ok:
+				break
+		if ok or _walk_cancelled or phase != Phase.APPROACH or not is_inside_tree() or not _sit_open():
+			break
 
-	if not ok or phase != Phase.APPROACH or not is_inside_tree() or not _story_open():
+	if not ok or phase != Phase.APPROACH or not is_inside_tree() or not _sit_open():
 		if phase == Phase.APPROACH:
 			phase = Phase.NONE
 		return
@@ -302,7 +316,76 @@ func _sit(player: Node) -> void:
 	_begin_sitting(route)
 
 
-## One guided walk, polled; false when it was cancelled (a key pressed), blocked, or the story moved on.
+## The way to the log from `from` ({} once every kind of way in `skip` has been tried): {"key" (&"front" or &"step"), "route", "points" (the walk's stops, the last one where the sit begins), "looks",
+## "speeds"}. Both ends of the sit are looked for a way to, round whatever stands in between (`FigClearingProps.find_way`: her body's width at knee height against the camp's real collision):
+## to her place in front of the log (FRONT, or AROUND from behind it) and to her place behind it (STEP_OVER). The geometry's own route (`plan_route`) is taken when it can be walked; from behind beyond
+## an end she walks round only when that is no more than a short way longer than round the end of the log itself (in the first clearing the other two logs of the ring nearly meet this one's ends:
+## the way round is all round the ring there, so she steps over the log from behind instead). When there is no clear way at all, the geometry's own is given (as before).
+func plan_approach(from: Vector3, skip: Array = []) -> Dictionary:
+	var geometry: Dictionary = plan_route(from)
+	var preferred: Route = geometry["route"] as Route
+	var along: float = float(geometry["along"])
+	var half: float = float(geometry["half"])
+	var start: Vector3 = _flat(from)
+	var front: Vector3 = _flat(_point(FRONT_STAND, 0.0))
+	var behind: Vector3 = _flat(_point(-BEHIND_STAND, clampf(along, -0.25, 0.25)))
+	var exclude: Array[RID] = []
+	if _player is CollisionObject3D:
+		exclude.append((_player as CollisionObject3D).get_rid())
+	var look_log: Vector3 = _seat_flat + Vector3.UP * 0.6
+	# (Stepping over, she faces the way she is about to go: over the log, toward the fire, looking down at the log in front of her.)
+	var look_over: Vector3 = _seat_flat + _forward * 1.6 + Vector3.UP * 0.25
+	var to_front: Array[Vector3] = []
+	if not skip.has(&"front"):
+		to_front = props.find_way(start, front, exclude)
+	var to_behind: Array[Vector3] = []
+	if not skip.has(&"step"):
+		to_behind = props.find_way(start, behind, exclude)
+	var front_way: Dictionary = _approach(&"front", Route.AROUND if preferred == Route.AROUND else Route.FRONT, to_front, look_log)
+	var step_way: Dictionary = _approach(&"step", Route.STEP_OVER, to_behind, look_over)
+	if preferred == Route.AROUND and not to_front.is_empty() and not to_behind.is_empty():
+		# Round the end of the log itself: past the end behind it, in front of the end, to her place.
+		var side: float = 1.0 if along >= 0.0 else -1.0
+		var round_end: Array[Vector3] = [_flat(_point(-0.1, side * (half + 0.75))), _flat(_point(0.75, side * (half + 0.75))), front]
+		if FigClearingProps.way_length(start, to_front) > FigClearingProps.way_length(start, round_end) + 1.0:
+			return step_way
+	var order: Array[Dictionary] = [front_way, step_way]
+	if preferred == Route.STEP_OVER:
+		order = [step_way, front_way]
+	for way: Dictionary in order:
+		if not (way["points"] as Array).is_empty():
+			return way
+
+	# No clear way: the geometry's own, straight (it may still get there: the check is a little wider than her).
+	var straight_behind: Array[Vector3] = [behind]
+	var straight_front: Array[Vector3] = [front]
+	if preferred == Route.STEP_OVER and not skip.has(&"step"):
+		return _approach(&"step", Route.STEP_OVER, straight_behind, look_over)
+	if not skip.has(&"front"):
+		return _approach(&"front", preferred if preferred != Route.STEP_OVER else Route.FRONT, straight_front, look_log)
+	if not skip.has(&"step"):
+		return _approach(&"step", Route.STEP_OVER, straight_behind, look_over)
+	return {}
+
+
+## A way to one end of the sit: the stops, what she looks at on the way to each (the next stop; at the last, `look`) and how fast (the last stretch a little slower).
+func _approach(key: StringName, chosen: Route, points: Array[Vector3], look: Vector3) -> Dictionary:
+	var looks: Array = []
+	var speeds: Array = []
+	for i: int in points.size():
+		var last: bool = i == points.size() - 1
+		looks.append(look if last else points[i + 1])
+		speeds.append(step_approach_speed if last and (chosen == Route.STEP_OVER or points.size() > 1) else approach_speed)
+	return {"key": key, "route": chosen, "points": points, "looks": looks, "speeds": speeds}
+
+
+## A point of a way at the height her body walks at.
+func _flat(point: Vector3) -> Vector3:
+	return Vector3(point.x, _body_y, point.z)
+
+
+## One guided walk, polled; false when it was cancelled (a key pressed: `_walk_cancelled`), blocked, or the story moved on. A walk that cannot begin because she is off the ground for a moment
+## (a step down, a bump of the forest floor) is tried again for a moment instead of being given up.
 func _walk_to(point: Vector3, look: Vector3, speed_scale: float) -> bool:
 	var gap: float = Vector2(point.x - _player.global_position.x, point.z - _player.global_position.z).length()
 	if gap <= 0.12:
@@ -311,7 +394,12 @@ func _walk_to(point: Vector3, look: Vector3, speed_scale: float) -> bool:
 	if not _movement.has_method("begin_guided_walk"):
 		return false
 
-	var started: bool = bool(_movement.call("begin_guided_walk", point, look, PlayerMovementController.WALK_SPEED * speed_scale, gap / (0.6 * speed_scale) + 3.0))
+	var started: bool = false
+	for _try: int in 30:
+		started = bool(_movement.call("begin_guided_walk", point, look, PlayerMovementController.WALK_SPEED * speed_scale, gap / (0.6 * speed_scale) + 3.0))
+		if started or not is_inside_tree() or phase != Phase.APPROACH:
+			break
+		await get_tree().physics_frame
 	if not started:
 		return false
 
@@ -319,10 +407,11 @@ func _walk_to(point: Vector3, look: Vector3, speed_scale: float) -> bool:
 	while bool(_movement.call("is_guided_walking")) and waited < 12.0 and is_inside_tree():
 		await get_tree().process_frame
 		waited += get_process_delta_time()
-		if phase != Phase.APPROACH or not _story_open():
+		if phase != Phase.APPROACH or not _sit_open():
 			_movement.call("cancel_guided_walk")
 			return false
 		if Time.get_ticks_msec() > _ignore_until_msec and _wants_to_cancel():
+			_walk_cancelled = true
 			_movement.call("cancel_guided_walk")
 			return false
 
@@ -552,9 +641,7 @@ func _finish_sitting() -> void:
 	seated_seconds = 0.0
 	sit_amount = 1.0
 	_line_said = false
-	_yaw_assist = true
-	_last_yaw = float(_movement.get("look_yaw"))
-	_last_pitch = float(_movement.get("look_pitch"))
+	_hold_look(true)
 	_ignore_until_msec = Time.get_ticks_msec() + int(input_grace_seconds * 1000.0)
 	if dread != null:
 		dread.set_waiting(true)
@@ -610,7 +697,7 @@ func _set_collision(enabled: bool) -> void:
 
 func _process_seated(delta: float, body: Node3D) -> void:
 	# The story moving on (the finale, the tower) or anything else taking the player stands her up (properly).
-	if not _story_open() or bool(body.get("view_locked")) or bool(body.get("cutscene_frozen")) or bool(body.get("dialogue_frozen")) or bool(body.get("modal_ui_open")):
+	if not _sit_open() or bool(body.get("view_locked")) or bool(body.get("cutscene_frozen")) or bool(body.get("dialogue_frozen")) or bool(body.get("modal_ui_open")):
 		stand_up()
 		return
 
@@ -623,25 +710,23 @@ func _process_seated(delta: float, body: Node3D) -> void:
 	_keep_time()
 
 
-## The steady seated pose: the eyes over the log, low, the head free within limits (and for a moment still settling toward the fire).
+## The steady seated pose: the eyes over the log, low, the head free within its limits (held by `_hold_look`).
 func _pose_seated() -> void:
-	var yaw: float = float(_movement.get("look_yaw"))
-	var pitch: float = float(_movement.get("look_pitch"))
-	if _yaw_assist:
-		if absf(wrapf(yaw - _last_yaw, -180.0, 180.0)) > 0.4 or absf(pitch - _last_pitch) > 0.4:
-			_yaw_assist = false
-		else:
-			_last_yaw = yaw
-			_last_pitch = pitch
-	var offset: float = wrapf(yaw - _face_yaw, -180.0, 180.0)
-	offset = clampf(offset, -look_range_degrees, look_range_degrees)
-	yaw = _face_yaw + offset
-	pitch = clampf(pitch, -look_up_degrees, look_down_degrees)
-	_movement.set("look_yaw", yaw)
-	_movement.set("look_pitch", pitch)
 	_apply_eye(Vector3(0.0, -_drop, _eye_z))
 	_movement.set("gesture_pitch_degrees", 0.0)
 	_movement.set("gesture_roll_degrees", 0.0)
+
+
+## The seated look's limits: held by the movement controller itself, as the mouse moves (`PlayerMovementController.set_look_limits`), about the fixed way the seat
+## faces (`_face_yaw`), so that no frame is drawn past them. (Clamped here instead, after the player's own update had already turned the head, every frame
+## that had mouse motion was drawn past the limit and the next one pulled back: the view shook against it.)
+func _hold_look(held: bool) -> void:
+	if _movement == null or not is_instance_valid(_movement) or not _movement.has_method("set_look_limits"):
+		return
+	if held:
+		_movement.call("set_look_limits", _face_yaw, look_range_degrees, look_up_degrees, look_down_degrees)
+	else:
+		_movement.call("clear_look_limits")
 
 
 ## E, or one of the movement keys, pressed now.
@@ -681,6 +766,7 @@ func stand_up() -> void:
 		[2.05, Vector3(0.0, -2.0 * m, 0.2 * m)],
 		[2.85, Vector3(0.0, 0.0, 0.0), 0.0],
 	])
+	_hold_look(false)
 	_clock = 0.0
 	_total = 2.85
 	phase = Phase.STANDING
@@ -737,6 +823,7 @@ func _release(_immediately: bool) -> void:
 			body.call("set_view_locked", false)
 		_restore_scripted_flash(body)
 	_view_held = false
+	_hold_look(false)
 	if _movement != null:
 		_movement.set("gesture_direct", false)
 		_movement.set("gesture_offset", Vector3.ZERO)
@@ -748,6 +835,10 @@ func _release(_immediately: bool) -> void:
 	seated = false
 	phase = Phase.NONE
 	sit_amount = 0.0
+	if was_seated and _sit_complete():
+		var key: StringName = FigClearingProps.done_key(props.camp_visit(), &"sat")
+		if key != &"":
+			SaveManager.set_state_value(STATE_SECTION, key, true)
 	if was_seated:
 		stood_up.emit()
 

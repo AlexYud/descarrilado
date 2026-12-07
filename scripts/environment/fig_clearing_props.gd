@@ -977,6 +977,227 @@ func _build_bedrolls() -> void:
 		_merge_by_material(roll as Node3D, [], false)
 
 
+## Which of its three evenings the camp is in: `VISIT_A` the first clearing (the camp at A, before the forest loop), `VISIT_B` the altered camp (Sophia taken out of it, at B; until the tower's wake-up),
+## `VISIT_RESTORED` the camp as it was, after the tower. The fire's wood (`CampLife`) and the log (`CampWaiting`) are each done ONCE in A and once in B, each saved under its own key (`done_key`): nothing
+## done in A is done in B. The restored camp has no such keys: its fire and log are as they always were.
+const VISIT_A: StringName = &"a"
+const VISIT_B: StringName = &"b"
+const VISIT_RESTORED: StringName = &"restored"
+
+
+## The camp's evening now (see `VISIT_A`): the altered camp while it is applied (also a developer's preview of it), the restored one once the tower has been played, the first one otherwise.
+func camp_visit() -> StringName:
+	var altered: AlteredClearing = get_node_or_null("AlteredClearing") as AlteredClearing
+	if altered != null and altered.is_applied:
+		return VISIT_B
+
+	for key: StringName in [&"fig_tower_cinematic_done", &"fig_tower_wake_done"]:
+		if bool(SaveManager.get_state_value(&"puzzles", key, false)):
+			return VISIT_RESTORED
+
+	return VISIT_A
+
+
+## The saved key (section `puzzles`) that says the camp's `what` (`&"wood"`: the plank thrown on the fire; `&"sat"`: the wait on the log) has been done in that evening: `fig_camp_a_wood_done`,
+## `fig_camp_b_sat_done`... Empty for the restored camp (nothing there is done once).
+static func done_key(visit: StringName, what: StringName) -> StringName:
+	if visit != VISIT_A and visit != VISIT_B:
+		return &""
+
+	return StringName("fig_camp_%s_%s_done" % [visit, what])
+
+
+## Whether the camp's `what` has been done in the evening it is in now (see `done_key`).
+func is_done_now(what: StringName) -> bool:
+	var key: StringName = done_key(camp_visit(), what)
+	return key != &"" and bool(SaveManager.get_state_value(&"puzzles", key, false))
+
+
+# ============================================================
+# THE WAYS SHE IS WALKED IN THE CAMP (`CampWaiting`'s to the log, `CampLife`'s to the woodpile and the fire)
+# ============================================================
+
+## Her body for those walks: a sphere a little wider than she is (her capsule is 0.25 m across the middle) at knee height over the ground, so that the logs, the kettle on its stone, the gear and the
+## fire's stones all stop it; the grid the way round them is looked for on, and how far round the straight line it may go.
+const WAY_RADIUS: float = 0.27
+const WAY_HEIGHT: float = 0.36
+const WAY_CELL: float = 0.15
+const WAY_MARGIN: float = 1.6
+
+var _way_terrain: Terrain3D = null
+
+
+## Whether the straight way from `from` to `to` (world; only x and z count) is clear for her body: `WAY_RADIUS` at `WAY_HEIGHT` over the ground (the terrain's own height under each point) every
+## `WAY_CELL`, `exclude` (her own body) left out, and outside the `avoid` circles (Vector3(x, z, radius), world: things with no collision she should not walk through, such as the woodpile). The first
+## `skip_start` metres are not looked at (she may stand close to something already).
+func way_free(from: Vector3, to: Vector3, exclude: Array[RID] = [], avoid: Array = [], skip_start: float = 0.2) -> bool:
+	var length: float = Vector2(to.x - from.x, to.z - from.z).length()
+	var steps: int = maxi(int(ceil(length / WAY_CELL)), 1)
+	var query: PhysicsShapeQueryParameters3D = _way_query(exclude)
+	for i: int in steps + 1:
+		var u: float = float(i) / float(steps)
+		if length * u < skip_start:
+			continue
+		if not _way_open(from.lerp(to, u), query, avoid):
+			return false
+
+	return true
+
+
+## A way for her body from `from` to `to` round whatever stands between (see `way_free`): the points to walk to in turn, the last one `to` itself; the straight way when it is clear. Looked for on a
+## grid of `WAY_CELL` within `WAY_MARGIN` of the straight line (A*), then pulled straight (each point the farthest one the last can see). Empty when there is none.
+func find_way(from: Vector3, to: Vector3, exclude: Array[RID] = [], avoid: Array = []) -> Array[Vector3]:
+	var way: Array[Vector3] = []
+	if way_free(from, to, exclude, avoid):
+		way.append(to)
+		return way
+
+	var low: Vector2 = Vector2(minf(from.x, to.x), minf(from.z, to.z)) - Vector2.ONE * WAY_MARGIN
+	var columns: int = int(ceil((maxf(from.x, to.x) + WAY_MARGIN - low.x) / WAY_CELL)) + 1
+	var rows: int = int(ceil((maxf(from.z, to.z) + WAY_MARGIN - low.y) / WAY_CELL)) + 1
+	var cell_of: Callable = func(p: Vector3) -> Vector2i: return Vector2i(clampi(roundi((p.x - low.x) / WAY_CELL), 0, columns - 1), clampi(roundi((p.z - low.y) / WAY_CELL), 0, rows - 1))
+	var at_cell: Callable = func(c: Vector2i) -> Vector3: return Vector3(low.x + float(c.x) * WAY_CELL, from.y, low.y + float(c.y) * WAY_CELL)
+	var start: Vector2i = cell_of.call(from)
+	var goal: Vector2i = cell_of.call(to)
+	var query: PhysicsShapeQueryParameters3D = _way_query(exclude)
+	var open_cells: Dictionary = {}
+	var came: Dictionary = {}
+	var cost: Dictionary = {start: 0.0}
+	# A small binary heap of [estimate, cell].
+	var closed: Dictionary = {}
+	var heap: Array = [[start.distance_to(goal) * WAY_CELL, start]]
+	var found: bool = false
+	while not heap.is_empty():
+		var top: Array = _heap_pop(heap)
+		var cell: Vector2i = top[1]
+		if closed.has(cell):
+			continue
+		closed[cell] = true
+		if cell == goal:
+			found = true
+			break
+		for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+			var next: Vector2i = cell + step
+			if next.x < 0 or next.y < 0 or next.x >= columns or next.y >= rows:
+				continue
+			if not open_cells.has(next):
+				open_cells[next] = next == goal or _way_open(at_cell.call(next), query, avoid)
+			if not bool(open_cells[next]):
+				continue
+			var through: float = float(cost[cell]) + Vector2(step).length() * WAY_CELL
+			if through < float(cost.get(next, INF)):
+				cost[next] = through
+				came[next] = cell
+				_heap_push(heap, [through + Vector2(next).distance_to(Vector2(goal)) * WAY_CELL, next])
+	if not found:
+		return way
+
+	var cells: Array[Vector3] = []
+	var walk_back: Vector2i = goal
+	while walk_back != start:
+		cells.push_front(at_cell.call(walk_back))
+		walk_back = came[walk_back]
+	if cells.is_empty():
+		way.append(to)
+		return way
+
+	cells[cells.size() - 1] = Vector3(to.x, from.y, to.z)
+	# Pulled straight: from where she is, on to the farthest point of the path that can be walked to in a straight line, and so on.
+	var anchor: Vector3 = from
+	var i: int = 0
+	while i < cells.size():
+		var farthest: int = i
+		for j: int in range(i + 1, cells.size()):
+			if not way_free(anchor, cells[j], exclude, avoid, 0.0):
+				break
+			farthest = j
+		way.append(cells[farthest])
+		anchor = cells[farthest]
+		i = farthest + 1
+	way[way.size() - 1] = to
+	return way
+
+
+## The length of a way walked from `from` through `points` (flat).
+static func way_length(from: Vector3, points: Array[Vector3]) -> float:
+	var length: float = 0.0
+	var at: Vector3 = from
+	for point: Vector3 in points:
+		length += Vector2(point.x - at.x, point.z - at.z).length()
+		at = point
+	return length
+
+
+## The ground's height at `point` (the terrain's; where there is none, the camp's own).
+func ground_height(point: Vector3) -> float:
+	if _way_terrain == null or not is_instance_valid(_way_terrain):
+		_way_terrain = null
+		var node: Node = get_parent()
+		while node != null and _way_terrain == null:
+			for child: Node in node.get_children():
+				if child is Terrain3D:
+					_way_terrain = child as Terrain3D
+					break
+			node = node.get_parent()
+	if _way_terrain != null and _way_terrain.data != null:
+		var h: float = _way_terrain.data.get_height(point)
+		if not is_nan(h):
+			return h
+
+	return global_position.y
+
+
+func _way_query(exclude: Array[RID]) -> PhysicsShapeQueryParameters3D:
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	var sphere: SphereShape3D = SphereShape3D.new()
+	sphere.radius = WAY_RADIUS
+	query.shape = sphere
+	query.exclude = exclude
+	return query
+
+
+func _way_open(point: Vector3, query: PhysicsShapeQueryParameters3D, avoid: Array) -> bool:
+	for circle: Variant in avoid:
+		var c: Vector3 = circle as Vector3
+		if Vector2(point.x - c.x, point.z - c.y).length() < c.z:
+			return false
+	query.transform = Transform3D(Basis.IDENTITY, Vector3(point.x, ground_height(point) + WAY_HEIGHT, point.z))
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+static func _heap_push(heap: Array, item: Array) -> void:
+	heap.append(item)
+	var i: int = heap.size() - 1
+	while i > 0:
+		var parent: int = (i - 1) / 2
+		if float(heap[parent][0]) <= float(item[0]):
+			break
+		heap[i] = heap[parent]
+		i = parent
+	heap[i] = item
+
+
+static func _heap_pop(heap: Array) -> Array:
+	var top: Array = heap[0]
+	var last: Array = heap.pop_back()
+	if heap.is_empty():
+		return top
+	var i: int = 0
+	var size: int = heap.size()
+	while true:
+		var child: int = i * 2 + 1
+		if child >= size:
+			break
+		if child + 1 < size and float(heap[child + 1][0]) < float(heap[child][0]):
+			child += 1
+		if float(heap[child][0]) >= float(last[0]):
+			break
+		heap[i] = heap[child]
+		i = child
+	heap[i] = last
+	return top
+
+
 ## The optional things to do in the camp and the one change in it (see `CampLife`, `CampWaiting`); built here, after the dressing, so that the clearing's scene needs nothing for them.
 func _add_camp_life() -> void:
 	if Engine.is_editor_hint():
@@ -998,6 +1219,10 @@ func _add_camp_life() -> void:
 	var altered: AlteredClearing = AlteredClearing.new()
 	altered.name = "AlteredClearing"
 	add_child(altered)
+	# Someone among the trees while she sits there (only the altered camp at B, until she has seen it; see `ClearingWatcher`).
+	var watcher: ClearingWatcher = ClearingWatcher.new()
+	watcher.name = "ClearingWatcher"
+	add_child(watcher)
 
 
 ## What Sophia left on her bag: her camera bag, flap open and empty (a dark inside, no camera), its strap fallen over the edge of the mat.

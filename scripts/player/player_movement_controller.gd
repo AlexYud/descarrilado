@@ -140,6 +140,14 @@ var collider: CollisionShape3D = null
 var look_yaw: float = 0.0
 var look_pitch: float = 0.0
 
+## A held look (sitting on a seat): the yaw kept within `_look_limit_range` degrees of `_look_limit_center` and the pitch within `_look_limit_pitch` (x up, y down), applied to
+## the mouse as it comes in, so the look never runs past it (and the first move back comes away from it at once). Set and cleared by the seat (`set_look_limits`,
+## `clear_look_limits`); none by default.
+var _look_limited: bool = false
+var _look_limit_center: float = 0.0
+var _look_limit_range: float = 180.0
+var _look_limit_pitch: Vector2 = Vector2(-35.0, 75.0)
+
 
 ## Steps taken since the walk began; the whole part counts footfalls.
 var step_phase: float = 0.0
@@ -292,11 +300,15 @@ func handle_input(
 			camera_sensitivity
 			* GameSettings.get_mouse_sensitivity_multiplier()
 		)
+		# The motion on the screen, unscaled by the window's stretch (Godot's advice for mouse look). An event made by a script may carry only `relative`.
+		var motion: Vector2 = mouse_event.screen_relative
+		if motion == Vector2.ZERO:
+			motion = mouse_event.relative
 
-		look_yaw += mouse_event.relative.x * sensitivity
+		look_yaw += motion.x * sensitivity
 
 		look_pitch += (
-			mouse_event.relative.y
+			motion.y
 			* sensitivity
 			* (-1.0 if GameSettings.get_invert_y() else 1.0)
 		)
@@ -306,6 +318,7 @@ func handle_input(
 			-35.0,
 			75.0
 		)
+		_clamp_look()
 
 
 func physics_update(
@@ -550,7 +563,35 @@ func _apply_floor_settings() -> void:
 	)
 
 
+## Hold the look within `limit_degrees` of `center_yaw` (its yaw, degrees, as `look_yaw`) and between `up_degrees` above and `down_degrees` below level (as
+## `look_pitch`, down positive), from now on, as the mouse moves: a firm stop, nothing springing back. The look is brought within it at once.
+func set_look_limits(center_yaw: float, limit_degrees: float, up_degrees: float, down_degrees: float) -> void:
+	_look_limited = true
+	_look_limit_center = center_yaw
+	_look_limit_range = clampf(limit_degrees, 0.0, 180.0)
+	_look_limit_pitch = Vector2(-absf(up_degrees), absf(down_degrees))
+	_clamp_look()
+
+
+func clear_look_limits() -> void:
+	_look_limited = false
+
+
+func has_look_limits() -> bool:
+	return _look_limited
+
+
+func _clamp_look() -> void:
+	if not _look_limited:
+		return
+	var offset: float = wrapf(look_yaw - _look_limit_center, -180.0, 180.0)
+	if absf(offset) > _look_limit_range:
+		look_yaw = _look_limit_center + clampf(offset, -_look_limit_range, _look_limit_range)
+	look_pitch = clampf(look_pitch, _look_limit_pitch.x, _look_limit_pitch.y)
+
+
 func _apply_look(delta: float) -> void:
+	_clamp_look()
 	head.rotation.y = -deg_to_rad(look_yaw)
 	var aim_pitch: float = -deg_to_rad(look_pitch)
 	camera.rotation.x = aim_pitch + _view_pitch

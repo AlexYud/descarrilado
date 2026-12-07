@@ -17,10 +17,10 @@ class_name TowerCameraSequence
 ## The story, in two photographs and a vision (the pictures are baked by `tools/bake_last_photographs.gd`, `LAST_PHOTOS`):
 ##   1. The house is dark, found only by its shape. Held in the viewfinder for a moment its windows come on, as if someone had noticed (once, `light_hold_seconds`). Photograph: the house with its lights on ("The lights...").
 ##   2. While the first print was looked at, someone came to the lit window and stands there, motionless, looking out (`DistantHouse.set_figure`). Photograph: the window and the silhouette ("Sophia...?").
-##   3. Back at the camera every light is out. The player aims at the dark house and presses the shutter, and in the flash there is someone hanging in the dark ahead (`_final_vision`: not a photograph; Sophia hanging from a tree in the forest, a long way ahead
-##      of the window, lit by the flash for about a second: `ForestApparition`) and she throws the camera (`jumpscare_peak`; it says "STOP!"). No third picture is made.
+##   3. Back at the camera every light is out. The player aims at the dark house and presses the shutter, and in the flash a body drops past the window, close outside the glass, and is caught by its rope in front of her
+##      (`_final_vision`: not a photograph; Sophia, `WindowDrop`, seen for a fraction of a second; it replaced, 2026-12-06, a body hanging far off in the forest) and she throws the camera (`jumpscare_peak`; it says "STOP!"). No third picture is made.
 ## The forest goes quiet as she photographs (`_hush`, `OutdoorAmbience.set_hush`): a little after the first photograph, more after the second, none at all for the third, until `release` (Part D: when she is back at the camp).
-## Nothing makes a sound (`audio_event` marks the beats for the sound to come); nobody is ever on the stage: the people are only in the photographs, the window and the one vision.
+## Nothing makes a sound (`audio_event` marks the beats for the sound to come) but the horror hit and the riser of the vision; nobody is ever on the stage: the people are only in the photographs, the window and the one vision.
 ##
 ## `hand_off_to_throw` false (the default until the throw exists): after the peak the print and the held camera go, the camera is back on its sill and everything is given back. True: everything is left as it is,
 ## held, and whoever continues must call `release()`.
@@ -128,20 +128,28 @@ const LINES: Array = [
 @export var performance_fade_metres: float = 0.7
 
 @export_category("The vision (the third shutter)")
-## How far ahead of her the body hangs (metres along the line to the house) and how far to the side of that line (negative: to the left, in the clear glass beside the window's bars), how high the body's feet are over the ground and how long the rope is (so that the branch is a believable way above), how long the vision is there (the
-## flash, then the forest in the dark light: the flash is quick and not white so that it is the forest and the figure that are seen), how long the flash takes to clear, how strong the white of the flash is (a share of full), and
-## how bright the cold light on the forest is at the flash and a moment after.
-@export var vision_distance: float = 9.0
-@export var vision_lateral: float = -0.9
-@export var vision_feet_above_ground: float = 2.3
-@export var vision_rope_length: float = 1.3
-@export var vision_seconds: float = 0.75
+## The body that drops past the window (`WindowDrop`): how far ahead of her eye it is caught (metres along the line to the house: the glass is about a metre ahead, so it is close outside it), how far to the side
+## (negative: left, in the pane left of the window's post), how high its neck is then over her eye, how far above that it falls from (all of it above the window's head, out of the picture) and in how long;
+## how long after the press it begins to fall (the flash at its peak), and how long it is held once caught (the residual motion) before the light goes out; how long the flash takes to clear, how strong its white
+## is (a share of full), and how bright the cold light out past it is at the flash and a moment after.
+## (2026-12-06, second pass, after a playtest found it weak: it was off to the left, turned away and slow.) Now nearly in the middle of the picture, just left of the post (so the head is clear of it), about
+## 0.65 m past the glass, its head and shoulders large in the viewfinder and its legs out of the bottom; it falls in 0.17 s from wholly above the picture, and is held for only 0.22 s after the rope
+## catches it before the light goes and the viewfinder goes black as she snatches it from her eye (`vision_out_seconds`: the
+## shutter's own blink, `ViewfinderOverlay.blink`), and it is hidden behind that; the view comes back over the first of the lowering (`vision_unblink_seconds`): little time to study it, and it never
+## visibly vanishes.
+@export var vision_distance: float = 1.62
+@export var vision_lateral: float = 0.06
+@export var vision_neck_above_eye: float = 0.13
+@export var vision_drop_height: float = 2.15
+@export var vision_drop_seconds: float = 0.17
+@export var vision_drop_after: float = 0.06
+@export var vision_hold_seconds: float = 0.22
+@export var vision_out_seconds: float = 0.08
+@export var vision_unblink_seconds: float = 0.2
 @export var vision_flash_seconds: float = 0.28
 @export_range(0.0, 1.0, 0.05) var vision_flash_strength: float = 0.4
 @export var vision_light_flash: float = 6.0
 @export var vision_light_rest: float = 3.0
-## How much of the hanging body the flash gives (`ForestApparition`: 0 a glimpse (the head, the neck, a shoulder), 1 the upper body, 2 the whole body as first made).
-@export_range(0, 2) var vision_exposure: int = 0
 
 @export_category("Atmosphere (one value for each shutter)")
 ## How much of the world the viewfinder takes away, how unsteady the exposure is, and the flashlight's strength.
@@ -231,7 +239,7 @@ var _gaze_yaw: float = 0.0
 var _gaze_pitch: float = 0.0
 var _walk_clock: float = 0.0
 var _walk_total: float = 1.0
-var _apparition: ForestApparition = null
+var _apparition: WindowDrop = null
 ## The horror hit that is sounding (the third photograph's vision), if any.
 var _hit_player: AudioStreamPlayer = null
 ## The ending riser (begun with the vision) and when the vision appeared (ticks): the final scene's clock.
@@ -358,7 +366,6 @@ func _run(target: Node3D) -> void:
 	aim_offset = _aim_from_current()
 	_clamp_aim()
 	_aim_ready = true
-	_build_apparition()
 
 	for i: int in 2:
 		await _photograph(i)
@@ -721,6 +728,8 @@ func _third_shutter() -> void:
 	if not running:
 		return
 
+	# The body that will drop, built now (hidden) from where her eye is at the window.
+	_build_apparition()
 	stage = Stage.AIMING
 	_idle_seconds = 0.0
 	await shutter_taken
@@ -964,38 +973,51 @@ func _wait_press(seconds: float) -> void:
 # THE VISION
 # ============================================================
 
-## The third shutter: the flash, and in it, ahead of her in the dark, someone hanging (the rigged model, black, limp, the head fallen forward, on a rope that goes up out of the picture), a faint cold light along its edge and a
-## pale mist behind it so that it is read as a shape. Not a photograph: a thing in the space in front of her. It is fully in place before the flash and is shown by it (nothing approaches, nothing fades in but the flash
-## clearing); it is there for `vision_seconds`, the viewfinder open all the time; and then she lowers the camera (the same movement as always) and the throw begins.
+## The third shutter: the flash, and at its peak (`vision_drop_after`) a body drops past the window from above it, close outside the glass (`WindowDrop`: the rigged silhouette, black, limp, the head fallen, on a
+## rope), and the rope catches it in front of her with a jerk (`vision_drop_seconds` after it began to fall); a little residual motion, held for `vision_hold_seconds`, the cold light out past it fading
+## from the flash; then the light goes out, it is hidden in the dark, she lowers the camera (the same movement as always) and the throw begins. The horror hit is begun so that its impact lands on the frame the rope
+## catches (`HorrorHitSound.impact_delay`), the riser with it; `vision_drop` marks the fall's start and `vision_appears` the catch.
 func _final_vision() -> void:
 	stage = Stage.VISION
 	if _apparition == null or not is_instance_valid(_apparition):
 		_build_apparition()
-	# A short flash (not a white screen) and, at its peak, the forest is lit: the apparition has been standing there all along in the dark and is hidden again, in the dark, when the light has gone out.
 	_flash(vision_flash_strength, vision_flash_seconds)
-	await _wait(0.04)
+	await _wait(vision_drop_after)
 	if not running or _apparition == null:
 		return
 
 	vision = _apparition
-	_apparition.reveal(vision_light_flash)
-	# The horror hit, on the frame the figure appears (the flash is at its peak): once (`_hit_player` is kept so that an interruption can take it down), never on the press.
+	_apparition.drop(vision_light_flash)
+	audio_event.emit(&"vision_drop")
+	var light: Tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	light.tween_method(_apparition.set_light, vision_light_flash, vision_light_rest, vision_flash_seconds + vision_drop_seconds)
+	await _wait(maxf(vision_drop_seconds - HorrorHitSound.impact_delay(), 0.0))
+	if not running or _apparition == null:
+		return
+
+	# The horror hit, its impact on the catch (once: `_hit_player` is kept so that an interruption can take it down), never on the press; the riser with it (`EndingRiserSound`: its playback is the clock of
+	# everything after, `final_clock`, up to the cut to black on its climax).
 	if _hit_player == null or not is_instance_valid(_hit_player):
 		_hit_player = HorrorHitSound.play_flat(self)
-	# The riser begins with it (`EndingRiserSound`): its playback is the clock of everything after the reveal (`final_clock`), up to the cut to black on its climax.
 	if _riser_player == null or not is_instance_valid(_riser_player):
 		_riser_player = EndingRiserSound.play_flat(self)
 		_reveal_game = 0.0
 		audio_event.emit(&"riser_starts")
-	audio_event.emit(&"vision_appears")
-	var light: Tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	light.tween_method(_apparition.set_light, vision_light_flash, vision_light_rest, vision_flash_seconds)
-	await _wait(maxf(vision_seconds - 0.04 - 0.12, 0.1))
+	while running and _apparition != null and is_instance_valid(_apparition) and not _apparition.caught:
+		await get_tree().process_frame
 	if not running or _apparition == null:
 		return
 
-	var out: Tween = create_tween()
-	out.tween_method(_apparition.set_light, vision_light_rest, 0.0, 0.12)
+	audio_event.emit(&"vision_appears")
+	await _wait(vision_hold_seconds)
+	if not running or _apparition == null:
+		return
+
+	# The light goes and the viewfinder goes black with it (she snatches the camera from her eye); hidden behind the black, it is gone when the view comes back as the camera comes down.
+	var out: Tween = create_tween().set_parallel(true)
+	out.tween_method(_apparition.set_light, vision_light_rest, 0.0, vision_out_seconds)
+	if overlay != null:
+		out.tween_property(overlay, "blink", 1.0, vision_out_seconds)
 	await out.finished
 	if not running or _apparition == null:
 		return
@@ -1003,7 +1025,7 @@ func _final_vision() -> void:
 	_apparition.conceal()
 	vision = null
 	if overlay != null:
-		overlay.blink = 0.0
+		create_tween().tween_property(overlay, "blink", 0.0, vision_unblink_seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await _lower_camera()
 	if not running:
 		return
@@ -1011,16 +1033,16 @@ func _final_vision() -> void:
 	held_camera.visible = true
 
 
-## The apparition, built in the forest ahead of the window (along the line to the house) once she stands at it, and hidden: see `ForestApparition`.
+## The body that drops past the window, built hidden from her eye and the line to the house (`WindowDrop`).
 func _build_apparition() -> void:
 	if _apparition != null and is_instance_valid(_apparition):
 		return
 
-	_apparition = ForestApparition.new()
-	_apparition.name = "ForestApparition"
+	_apparition = WindowDrop.new()
+	_apparition.name = "WindowDrop"
 	tower.add_child(_apparition)
 	var forward: Vector3 = _window_direction() if _house != null else _house_direction()
-	_apparition.build(eyes.global_position, forward, vision_distance, vision_lateral, tower.global_position.y, vision_feet_above_ground, vision_rope_length, vision_exposure)
+	_apparition.build(eyes.global_position, forward, vision_distance, vision_lateral, vision_neck_above_eye, vision_drop_height, vision_drop_seconds)
 
 
 # ============================================================

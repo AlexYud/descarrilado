@@ -25,6 +25,8 @@ uniform float rim_power = 2.2;
 // The rim only above a height in the world: none under `rim_low_y`, all of it over `rim_high_y` (the defaults: everywhere).
 uniform float rim_low_y = -100000.0;
 uniform float rim_high_y = -99999.0;
+// And none over `rim_top_y` (fading out over the 8 cm under it; the default: no top).
+uniform float rim_top_y = 100000.0;
 // A box in the frame of the thing it stands in (the house) outside which nothing is drawn (the window: the body stops at the sill).
 uniform bool clip_on = false;
 uniform mat4 frame_inverse;
@@ -46,13 +48,16 @@ void fragment() {
 		}
 	}
 	float edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
-	ALBEDO = rim_colour * edge * rim_strength * smoothstep(rim_low_y, rim_high_y, world_y);
+	ALBEDO = rim_colour * edge * rim_strength * smoothstep(rim_low_y, rim_high_y, world_y) * (1.0 - smoothstep(rim_top_y - 0.08, rim_top_y, world_y));
 	ALPHA = alpha;
 }
 """
 
 ## True: it is drawn over everything (the frame of a window in front of it does not hide it): for the figure seen far off through the viewfinder. Set before it enters the tree.
 var draw_over_world: bool = false
+## True: the level's fog (depth and volumetric) is drawn over it as over the forest round it, so that it stands IN the night rather than cut out of it (`ClearingWatcher`). Off by default (the others stay
+## the flat black they were made with). Set before it enters the tree.
+var fogged: bool = false
 ## The pose it is built in (`&"standing"`, or `&"hanging"`: the arms down, the head fallen forward, the feet pointing down), set before it enters the tree.
 var pose: StringName = &"standing"
 var skeleton: Skeleton3D = null
@@ -78,7 +83,8 @@ func build() -> void:
 	skeleton = model.get_node("Skeleton3D") as Skeleton3D
 	body = skeleton.get_node("Body") as MeshInstance3D
 	var shader: Shader = Shader.new()
-	shader.code = SHADER_CODE.replace("depth_draw_always,", "depth_test_disabled,") if draw_over_world else SHADER_CODE
+	var code: String = SHADER_CODE.replace("depth_draw_always,", "depth_test_disabled,") if draw_over_world else SHADER_CODE
+	shader.code = code.replace(" fog_disabled,", "") if fogged else code
 	material = ShaderMaterial.new()
 	material.shader = shader
 	body.mesh = (body.mesh as ArrayMesh).duplicate()
@@ -135,16 +141,20 @@ func _pose_hanging() -> void:
 		var degrees: Vector3 = angles[bone_name] as Vector3
 		skeleton.set_bone_pose_rotation(bone, Basis.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), deg_to_rad(degrees.z))).get_rotation_quaternion())
 
-## After `_pose_hanging`: limper, and wrong: the head lolled further over to one side (the noose under the other ear), the chin down; one arm hanging a little away from the body and turned, the other close; the shoulders uneven and
-## dropped. Read from the posture, not from detail.
+## After `_pose_hanging`: limper, and wrong: the head fallen forward and over to one side (the noose under the other ear), the chin down on the chest, so that the crown and the face are turned down and away;
+## the shoulders dropped and rolled forward, unevenly; one arm hanging a little away from the body and turned, the other close with the hand curled; the legs not a pair (one knee a little bent, one foot turned in, the
+## toes of each pointing down by a different amount). Read from the posture, not from detail.
 func loll() -> void:
 	if skeleton == null:
 		return
 	var angles: Dictionary = {
-		"Neck": Vector3(20.0, 0.0, 20.0), "Head": Vector3(22.0, 6.0, 26.0),
-		"LeftShoulder": Vector3(0.0, 0.0, -16.0), "RightShoulder": Vector3(0.0, 0.0, 13.0),
+		"Spine1": Vector3(9.0, 0.0, 2.0), "Spine2": Vector3(10.0, 0.0, 3.0),
+		"Neck": Vector3(22.0, 0.0, 12.0), "Head": Vector3(26.0, 8.0, 16.0),
+		"LeftShoulder": Vector3(8.0, 0.0, -18.0), "RightShoulder": Vector3(5.0, 0.0, 10.0),
 		"LeftArm": Vector3(8.0, 0.0, -52.0), "LeftForeArm": Vector3(0.0, -14.0, 0.0), "LeftHand": Vector3(18.0, 0.0, 0.0),
-		"RightArm": Vector3(0.0, 0.0, 66.0),
+		"RightArm": Vector3(4.0, 0.0, 72.0), "RightForeArm": Vector3(0.0, 10.0, 0.0), "RightHand": Vector3(24.0, 0.0, 6.0),
+		"LeftUpLeg": Vector3(7.0, 0.0, -3.0), "LeftLeg": Vector3(12.0, 0.0, 0.0), "LeftFoot": Vector3(38.0, 0.0, 0.0),
+		"RightUpLeg": Vector3(-2.0, 6.0, 4.0), "RightLeg": Vector3(3.0, 0.0, 0.0), "RightFoot": Vector3(58.0, 10.0, 0.0),
 	}
 	for bone_name: String in angles:
 		var bone: int = skeleton.find_bone(PREFIX + bone_name)
@@ -176,6 +186,12 @@ func set_rim_band(low: float, high: float) -> void:
 	if material != null:
 		material.set_shader_parameter(&"rim_low_y", low)
 		material.set_shader_parameter(&"rim_high_y", maxf(high, low + 0.001))
+
+
+## No rim over the height `top` in the world (the 8 cm under it fade): a head kept black (`WindowDrop`, `ClearingWatcher`).
+func set_rim_top(top: float) -> void:
+	if material != null:
+		material.set_shader_parameter(&"rim_top_y", top)
 
 
 func set_rim(strength: float, colour: Color = Color(0.3, 0.36, 0.42), power: float = 2.2) -> void:

@@ -164,7 +164,7 @@ func _run_story() -> void:
 	# The mouse on the door (pixels of `screen_relative`, to the right): half way, then on until the jacket is seen.
 	var half_open: Callable = func() -> bool:
 		encounter.drag_wardrobe(12.0)
-		return encounter.wardrobe_door_angle() >= 40.0
+		return encounter.wardrobe_door_angle() >= TowerGroundEncounter.REVEAL_AT - 15.0
 	await _until(half_open, 30.0)
 	_expect(not polaroid.available and not encounter.reveal_fired, "nor while she holds the wardrobe's door half open")
 	var open_wardrobe: Callable = func() -> bool:

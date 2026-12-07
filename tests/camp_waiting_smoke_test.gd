@@ -1,6 +1,7 @@
 extends Node
 
-## Sitting down to wait for Sophia and the cup that is not where it was (`CampWaiting`): the seat is offered only after Sophia's photograph has been put away and before the tower; Juliana walks to it and sits facing the fire
+## Sitting down to wait for Sophia and the cup that is not where it was (`CampWaiting`): the seat is offered only after Sophia's photograph has been put away and before the tower, until the wait has been had in the first
+## clearing (her line said, saved `fig_camp_a_sat_done`; a shorter sit leaves it offered); Juliana walks to it and sits facing the fire
 ## with her view free within limits and her feet held; E or a movement key (or the story moving on) stands her up at once; waiting is never needed; the cup on Table B is on the ground by Sophia's empty seat only after the
 ## evening has gone on and only when neither place is in front of her eyes, once, saved, and gone with the table at the finale.
 ## Run it as a scene; it quits by itself with a non-zero exit code on failure.
@@ -95,16 +96,16 @@ func _press(action: StringName) -> void:
 
 func _run() -> void:
 	var fire: CampfireFire = clearing.fire
-	# 1. Before Sophia has gone, there is nothing to wait for.
+	# 1. From her arrival the log is offered, Sophia's photograph read or not.
 	_place_by_seat(-1.3)
 	await get_tree().physics_frame
 	_expect(waiting.sit_interactable != null and tr(waiting.sit_interactable.prompt_text) == "Sit", "the log south of the fire offers 'Sit' (%s)" % tr(waiting.sit_interactable.prompt_text))
-	_expect(not waiting.sit_interactable.can_interact(player), "but not before Sophia's photograph has been put away")
+	_expect(waiting.sit_interactable.can_interact(player), "offered from her arrival, before Sophia's photograph has been put away")
 	_expect(props.cup != null and not props.cup_moved and props.cup.position.distance_to(props.to_local(props.cup_table_position())) < 0.01, "the cup stands on Table B by the thermos")
 	var thermos_gap: float = props.cup.global_position.distance_to(props.thermos.global_position)
 	_expect(thermos_gap > 0.2 and thermos_gap < 0.7, "near the thermos but not on it (%.2f m)" % thermos_gap)
 	SaveManager.set_state_value(&"puzzles", &"fig_departure_done", true)
-	_expect(waiting.sit_interactable.can_interact(player), "after it the seat is offered")
+	_expect(waiting.sit_interactable.can_interact(player), "and after it, still offered")
 	# The route is read from where she stands: the fire's side, behind the log within its length, beyond its end.
 	var here: Dictionary = waiting.plan_route(player.global_position)
 	var behind: Dictionary = waiting.plan_route(waiting._point(-1.0, 0.1))
@@ -196,6 +197,11 @@ func _run() -> void:
 	await _until(func() -> bool: return waiting.phase == CampWaiting.Phase.NONE, 6.0)
 	_expect(not waiting.seated and not player.movement_held, "E stands her up")
 	_expect(not player.view_locked and not player.cutscene_frozen, "and she is as she was")
+	_expect(bool(SaveManager.get_state_value(&"puzzles", &"fig_camp_a_sat_done", false)) and not bool(SaveManager.get_state_value(&"puzzles", &"fig_camp_b_sat_done", false)), "the wait (her line said) is saved for the first clearing only (fig_camp_a_sat_done)")
+	_expect(not waiting.sit_interactable.can_interact(player), "and the log offers nothing more in this evening")
+	# (The earlier sits, stood up before her line, left it offered. As a new playthrough would have it, for what follows:)
+	SaveManager.set_state_value(&"puzzles", &"fig_camp_a_sat_done", false)
+	_expect(waiting.sit_interactable.can_interact(player), "(not done: offered)")
 
 	# 4. The story moving on stands her up at once.
 	_place_by_seat(-1.0)

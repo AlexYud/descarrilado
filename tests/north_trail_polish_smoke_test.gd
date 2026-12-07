@@ -263,6 +263,8 @@ func _check_plank() -> void:
 		await get_tree().physics_frame
 	life.boost_hold_seconds = 0.5
 	life.boost_settle_seconds = 1.0
+	# The wood is offered once Sophia's photograph has been put away (as the log, `CampWaiting`).
+	SaveManager.set_state_value(&"puzzles", &"fig_departure_done", true)
 	life.pile_interactable.interact(player)
 	var previous: Basis = Basis.IDENTITY
 	var have_previous: bool = false

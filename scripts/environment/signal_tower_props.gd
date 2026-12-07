@@ -9,16 +9,15 @@ class_name SignalTowerProps
 ##   Relay room (lower level, floor at y 0.005)  the children's headquarters, in three zones around an open
 ##       aisle. The one photograph the album needs from this place lies out in the open (no box, nothing to unlock):
 ##         1. the HQ desk, back left (a makeshift table of two crates and a plank with a drawer under it, two stools, a desk
-##            lamp): Scraped Knee lies flat in the middle of the plank, and in the drawer (`DeskDrawer`, which slides out when it
-##            is used) lies the note Juliana wrote;
-##         2. the staff wardrobe on the right wall (an old two-door coat wardrobe, 1.2 m wide, 0.7 m deep and 2.05 m high, shut), and beside it a short wall shelf with Sophia's folded letter on it;
+##            lamp): open on the plank, the signal operator's logbook (its last three entries). The drawer is only furniture (shut, nothing in it, nothing offered);
+##         2. the staff wardrobe on the right wall (an old two-door coat wardrobe, 1.2 m wide, 0.7 m deep and 2.05 m high, shut), and beside it a short wall shelf (two wrenches, a flat tin);
 ##         3. the low shelf on the back wall: an open tin, with a few of a child's things on the lower board.
 ##       Also a relay cabinet, pipes, crates and a barrel, all kept out of the aisle.
 ##   Control cabin (upper level, floor at y 3.006)  the signal box's levers (a model), a stove under the stovepipe, a desk with a telegraph and a bench.
 ##       Nothing in it is read or picked up.
 ##
-## The inspectable pieces are scenes (Juliana's and Sophia's notes); what they
-## look like is built here too, for the kinds below, so that ProceduralProp can fill their `Visual` node.
+## The one inspectable piece is a scene (the operator's logbook); what it
+## looks like is built here too, for the kind below, so that ProceduralProp can fill its `Visual` node.
 
 const HQ_TABLE: Vector3 = Vector3(-1.15, SignalTowerBuilder.FLOOR_TOP, -1.3)
 const HQ_WALL_Z: float = -2.0
@@ -31,18 +30,26 @@ const LEVERS_SCENE: PackedScene = preload("res://assets/models/train_related/sig
 const LEVERS_BOX: AABB = AABB(Vector3(-0.640, 0.003, -0.934), Vector3(1.173, 1.186, 1.885))
 const STOVE_POSITION: Vector3 = Vector3(-1.4, SignalTowerBuilder.BASE_HEIGHT, -0.9)
 
-const JULIANA_NOTE_SCENE_PATH: String = "res://scenes/objects/signal_tower/tower_juliana_note.tscn"
+const KIND_SIGNAL_LOGBOOK: StringName = &"signal_logbook"
+const LOGBOOK_SCENE_PATH: String = "res://scenes/objects/signal_tower/tower_signal_logbook.tscn"
+## The logbook: one page (metres), how finely its pages are drawn (pixels a metre: two a millimetre) and the printed ruling's line spacing (pixels: 7.5 mm).
+const LOGBOOK_PAGE: Vector2 = Vector2(0.165, 0.235)
+const LOGBOOK_DOTS: float = 2000.0
+const LOGBOOK_ROW: int = 15
+## Where it lies on the HQ desk (the table's frame: on the plank, right of the lamp, toward the back, clear of the pencil and of the drawer under the front edge) and how it is turned.
+const LOGBOOK_AT: Vector3 = Vector3(0.13, 0.7477, -0.07)
+const LOGBOOK_YAW: float = -7.0
 
-const KIND_JULIANA_NOTE: StringName = &"juliana_note"
-const KIND_SOPHIA_NOTE: StringName = &"sophia_note"
+## The logbook's two page textures, drawn once (`_logbook_page`).
+static var _logbook_pages: Array[ImageTexture] = []
 ## The pieces other scripts and the tests look for.
 ## The photographs lying in the relay room, by item id (Collectibles in the game): none now (the album's photographs are the camp's and the tower's own memory).
 var photos: Dictionary = {}
-## The ground floor's other items by key: `juliana_note` (in the desk drawer), `sophia_note` (Inspectables in the game).
+## The ground floor's other items by key: `signal_logbook` (open on the desk) (an Inspectable in the game).
 var ground_items: Dictionary = {}
-## The desk lamp, the desk's drawer and the tin, for the tests.
+## The desk lamp, the desk's drawer (plain furniture: a shut drawer, nothing in it, nothing offered) and the tin, for the tests.
 var desk_lamp: Node3D = null
-var desk_drawer: DeskDrawer = null
+var desk_drawer: Node3D = null
 var photo_tin: Node3D = null
 var lever_frame: Node3D = null
 ## Sophia's camera on the east window's sill (the tower's cinematic drives it).
@@ -88,88 +95,196 @@ func _ready() -> void:
 # ============================================================
 
 static func has_kind(kind: StringName) -> bool:
-	return kind in [KIND_JULIANA_NOTE, KIND_SOPHIA_NOTE]
+	return kind in [KIND_SIGNAL_LOGBOOK]
 
 
 static func build(kind: StringName, root: Node3D) -> void:
 	match kind:
-		KIND_JULIANA_NOTE:
-			_build_juliana_note(root)
-		KIND_SOPHIA_NOTE:
-			_build_graph_paper(root)
+		KIND_SIGNAL_LOGBOOK:
+			_build_logbook(root)
 		_:
 			push_warning("SignalTowerProps: unknown prop kind '%s'." % kind)
 
 
-## A page torn from a school notebook, facing +Z, centred on the origin. The words are not drawn on it (the player reads them as an overlay); a few
-## lines of a child's pencil stand for them. It is creased down the middle and stained by damp.
-static func _build_note(root: Node3D, tint: Color = HouseProps.PAPER) -> void:
-	var paper: MeshInstance3D = HouseProps.add_box(root, "Paper", Vector3(0.11, 0.08, 0.0015), Vector3.ZERO, HouseProps.material(tint, 0.96))
-	var pencil: StandardMaterial3D = HouseProps.material(Color(0.22, 0.22, 0.24), 1.0)
-	var widths: Array[float] = [0.088, 0.092, 0.07, 0.09, 0.082, 0.04]
-	for i: int in widths.size():
-		var line_x: float = -0.049 + widths[i] * 0.5 + (0.0 if i < widths.size() - 1 else 0.05)
-		HouseProps.add_box(
-			paper, "Line%d" % i, Vector3(widths[i], 0.0016, 0.0004),
-			Vector3(line_x, 0.026 - 0.0105 * float(i), 0.001), pencil
+## The signal operator's logbook, lying open at its last written pages, facing +Z, centred on the origin, its head +Y: a railway occurrence book, its
+## pages 165 x 235 mm, bound in dark red cloth boards with a darker leather spine and corners (turned over, the front board's paper label). The left page
+## is filled with older entries in faded ink; on the right there are only three, in pencil, at the top, and the rest of that page is blank. The paper
+## has aged: yellowed toward the edges, a little foxing, the faint ring of a mug on the left page. The words are read in the inspect view
+## (`readable_text`); on the pages they are only strokes of a hand, the same in every language. Each page is one texture, drawn once (`_logbook_page`).
+static func _build_logbook(root: Node3D) -> void:
+	# (The cloth is the colour of the log book on the cabin's desk upstairs: the same railway stationery.)
+	var cloth: StandardMaterial3D = HouseProps.material(Color(0.2, 0.1, 0.07), 0.95)
+	var leather: StandardMaterial3D = HouseProps.material(Color(0.13, 0.065, 0.045), 0.8)
+	var page_edge: StandardMaterial3D = HouseProps.material(Color(0.7, 0.6, 0.4), 0.95)
+	var width: float = LOGBOOK_PAGE.x * 2.0 + 0.016
+	var height: float = LOGBOOK_PAGE.y + 0.01
+	# The boards lying open, and on their outside (underneath) the leather spine, the four leather corners and the label on the front board.
+	HouseProps.add_box(root, "Boards", Vector3(width, height, 0.004), Vector3(0.0, 0.0, -0.0045), cloth)
+	HouseProps.add_box(root, "Spine", Vector3(0.036, height + 0.002, 0.0012), Vector3(0.0, 0.0, -0.0071), leather)
+	for side: float in [-1.0, 1.0]:
+		for end: float in [-1.0, 1.0]:
+			HouseProps.add_box(root, "Corner", Vector3(0.026, 0.026, 0.0008), Vector3(side * (width * 0.5 - 0.013), end * (height * 0.5 - 0.013), -0.0069), leather)
+	HouseProps.add_box(root, "Label", Vector3(0.078, 0.034, 0.0008), Vector3(LOGBOOK_PAGE.x * 0.5 + 0.008, 0.05, -0.0069), HouseProps.material(Color(0.7, 0.62, 0.44), 0.95))
+	# The two blocks of pages, each dipping a little into the gutter, with its page on top; the shadow of the gutter between them.
+	for right: bool in [false, true]:
+		var side: float = 1.0 if right else -1.0
+		var block: MeshInstance3D = HouseProps.add_box(
+			root, "PagesRight" if right else "PagesLeft", Vector3(LOGBOOK_PAGE.x, LOGBOOK_PAGE.y, 0.0075),
+			Vector3(side * (LOGBOOK_PAGE.x * 0.5 + 0.002), 0.0, 0.00125), page_edge, Vector3(0.0, -side * 2.0, 0.0)
 		)
-
-	HouseProps.add_box(paper, "Crease", Vector3(0.0012, 0.08, 0.0004), Vector3(0.0, 0.0, 0.0009), HouseProps.material(Color(0.6, 0.57, 0.48), 1.0))
-	HouseProps.add_box(paper, "Damp", Vector3(0.05, 0.034, 0.0003), Vector3(0.026, -0.018, 0.0008), HouseProps.material(Color(0.5, 0.42, 0.3), 1.0))
-
-
-## The note Juliana wrote, facing +Z, centred on the origin: a page torn from a school notebook (cream, ruled with a few lines of her pencil, a
-## crease down the middle where it was folded once), her little face with a fringe drawn in the top corner. The words are not drawn on it (the
-## player reads them as an overlay).
-static func _build_juliana_note(root: Node3D) -> void:
-	_build_note(root, Color(0.86, 0.82, 0.68))
-	var paper: Node3D = root.get_node("Paper") as Node3D
-	var pencil: StandardMaterial3D = HouseProps.material(Color(0.2, 0.2, 0.22), 1.0)
-	HouseProps.add_ring(paper, "Face", 0.0062, 0.0078, Vector3(0.039, 0.0275, 0.001), pencil)
-	HouseProps.add_box(paper, "Fringe", Vector3(0.015, 0.0028, 0.0004), Vector3(0.039, 0.0328, 0.0011), pencil)
+		var quad: QuadMesh = QuadMesh.new()
+		quad.size = LOGBOOK_PAGE
+		var paper: StandardMaterial3D = HouseProps.material(Color.WHITE, 0.95)
+		paper.albedo_texture = _logbook_page(1 if right else 0)
+		HouseProps._add_mesh(block, "Page", quad, Vector3(0.0, 0.0, 0.00395), paper, Vector3.ZERO)
+		if right:
+			# The ribbon marker, faded red, from the gutter across the foot of the page.
+			HouseProps.add_box(block, "Ribbon", Vector3(0.004, 0.06, 0.0006), Vector3(-0.058, -0.083, 0.0045), HouseProps.material(Color(0.42, 0.12, 0.1), 0.9), Vector3(0.0, 0.0, 28.0))
+	HouseProps.add_box(root, "Gutter", Vector3(0.006, LOGBOOK_PAGE.y, 0.003), Vector3(0.0, 0.0, -0.0005), HouseProps.material(Color(0.16, 0.12, 0.08), 1.0))
 
 
-## A sheet of graph paper folded in four, facing +Z, centred on the origin: pale blue squares printed on cream
-## paper, a crease down the middle and across it, one corner turned back. The words are not on it (the player
-## reads them as an overlay).
-static func _build_graph_paper(root: Node3D) -> void:
-	var paper: MeshInstance3D = HouseProps.add_box(
-		root, "Paper", Vector3(0.09, 0.07, 0.003), Vector3.ZERO, HouseProps.material(Color(0.5, 0.48, 0.42), 0.96)
-	)
-	var grid: MeshInstance3D = MeshInstance3D.new()
-	grid.name = "Squares"
-	var quad: QuadMesh = QuadMesh.new()
-	quad.size = Vector2(0.09, 0.07)
-	grid.mesh = quad
-	var grid_material: StandardMaterial3D = HouseProps.material(Color(0.62, 0.6, 0.55), 0.96)
-	grid_material.albedo_texture = _make_graph_texture()
-	grid.material_override = grid_material
-	grid.position = Vector3(0.0, 0.0, 0.0016)
-	paper.add_child(grid)
-	var crease: StandardMaterial3D = HouseProps.material(Color(0.2, 0.2, 0.18), 1.0)
-	HouseProps.add_box(paper, "CreaseUp", Vector3(0.0012, 0.07, 0.0004), Vector3(0.0, 0.0, 0.0019), crease)
-	HouseProps.add_box(paper, "CreaseAcross", Vector3(0.09, 0.0012, 0.0004), Vector3(0.0, 0.0, 0.0019), crease)
-	# A turned back corner showing the paper's other side.
-	HouseProps.add_box(paper, "Corner", Vector3(0.026, 0.026, 0.001), Vector3(0.032, -0.022, 0.0025), HouseProps.material(Color(0.36, 0.34, 0.3), 0.96), Vector3(0.0, 0.0, 45.0))
+## The texture of a page of the logbook (0: the left one, 1: the right one), drawn the first time it is wanted.
+static func _logbook_page(index: int) -> ImageTexture:
+	if _logbook_pages.size() < 2:
+		_logbook_pages = [_draw_logbook_page(false), _draw_logbook_page(true)]
+	return _logbook_pages[index]
 
 
-static func _make_graph_texture() -> ImageTexture:
-	var width: int = 180
-	var height: int = 140
-	var image: Image = Image.create(width, height, false, Image.FORMAT_RGB8)
-	for y: int in height:
-		for x: int in width:
-			var on_line: bool = x % 10 == 0 or y % 10 == 0
-			var heavy: bool = x % 50 == 0 or y % 50 == 0
-			var color: Color = Color(0.72, 0.68, 0.58)
-			if heavy:
-				color = Color(0.3, 0.42, 0.58)
-			elif on_line:
-				color = Color(0.48, 0.58, 0.68)
-			image.set_pixel(x, y, color)
+## One page of the logbook at `LOGBOOK_DOTS` per metre: the paper, the printed ruling (a head band with the columns' titles, blue lines, a red date
+## column at the left and a narrow column for the initials at the right), then the writing.
+static func _draw_logbook_page(right: bool) -> ImageTexture:
+	var size: Vector2i = Vector2i(roundi(LOGBOOK_PAGE.x * LOGBOOK_DOTS), roundi(LOGBOOK_PAGE.y * LOGBOOK_DOTS))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 2109 if right else 1909
+
+	# The paper: drawn small and enlarged smooth. Yellowed toward the head, the foot and the fore edge (the gutter's side kept its colour), mottled.
+	var small: Image = Image.create(size.x / 5, size.y / 5, false, Image.FORMAT_RGB8)
+	var noise: FastNoiseLite = FastNoiseLite.new()
+	noise.seed = rng.randi()
+	noise.frequency = 0.09
+	var fresh: Color = Color(0.8, 0.73, 0.55)
+	var aged: Color = Color(0.58, 0.46, 0.28)
+	for y: int in small.get_height():
+		for x: int in small.get_width():
+			var u: float = (float(x) + 0.5) / float(small.get_width())
+			var v: float = (float(y) + 0.5) / float(small.get_height())
+			var to_fore: float = (1.0 - u if right else u) * LOGBOOK_PAGE.x
+			var to_edge: float = minf(to_fore, minf(v, 1.0 - v) * LOGBOOK_PAGE.y)
+			var yellow: float = 0.55 * (1.0 - smoothstep(0.0, 0.018, to_edge)) + 0.07 + 0.07 * noise.get_noise_2d(float(x), float(y))
+			small.set_pixel(x, y, fresh.lerp(aged, clampf(yellow, 0.0, 1.0)))
+	var image: Image = small.duplicate() as Image
+	image.resize(size.x, size.y, Image.INTERPOLATE_CUBIC)
+
+	# A few spots of foxing, and on the left page the faint ring a mug left.
+	var fox: Color = Color(0.5, 0.34, 0.18)
+	for i: int in 7:
+		_ink_dot(image, Vector2(rng.randf_range(10.0, size.x - 10.0), rng.randf_range(10.0, size.y - 10.0)), rng.randf_range(0.8, 2.2), fox, 0.35)
+	if not right:
+		var centre: Vector2 = Vector2(size.x * 0.68, size.y * 0.74)
+		var radius: float = 0.034 * LOGBOOK_DOTS
+		for step: int in 560:
+			var angle: float = TAU * float(step) / 560.0
+			if angle > 4.9 and angle < 5.6:
+				continue
+			var ring: float = 0.13 + 0.06 * sin(angle * 3.0)
+			_ink_dot(image, centre + Vector2(cos(angle), sin(angle)) * (radius + sin(angle * 5.0) * 0.8), 1.3, Color(0.45, 0.3, 0.16), ring)
+
+	# The ruling, printed: the head band (two rules, the columns' titles in small print), the lines, the date column (a double red rule) and the column
+	# for the initials (one).
+	var print_ink: Color = Color(0.24, 0.22, 0.22)
+	var blue: Color = Color(0.36, 0.46, 0.6)
+	var red: Color = Color(0.66, 0.16, 0.12)
+	var head: int = 38
+	var date_rule: int = 62
+	var initials_rule: int = size.x - 46
+	for y: int in [head, head + 3]:
+		_rule(image, Vector2i(8, y), Vector2i(size.x - 8, y), print_ink, 0.6)
+	for title: Vector2i in [Vector2i(20, 24), Vector2i(150, 60), Vector2i(size.x - 38, 26)]:
+		image.fill_rect(Rect2i(title.x, 26, title.y, 5), print_ink.lerp(fresh, 0.35))
+	var row_top: int = head + 18
+	var rows: int = (size.y - 24 - row_top) / LOGBOOK_ROW + 1
+	for row: int in rows:
+		var y: int = row_top + row * LOGBOOK_ROW
+		_rule(image, Vector2i(8, y), Vector2i(size.x - 8, y), blue, 0.42)
+	for x: int in [date_rule, date_rule + 3]:
+		_rule(image, Vector2i(x, head - 6), Vector2i(x, size.y - 18), red, 0.55)
+	_rule(image, Vector2i(initials_rule, head - 6), Vector2i(initials_rule, size.y - 18), red, 0.4)
+
+	# The writing: on the left page entries all the way down, in ink gone brown with age, some initialled; on the right three entries in pencil
+	# (two lines, three lines, two lines: the three days of the overlay's text) and nothing under them.
+	var entries: Array[int] = [2, 3, 2]
+	var ink: Color = Color(0.2, 0.2, 0.22)
+	var strength: float = 0.75
+	if not right:
+		entries = []
+		var filled: int = 0
+		while filled < rows - 1:
+			var lines: int = mini(rng.randi_range(1, 3), rows - 1 - filled)
+			entries.append(lines)
+			filled += lines
+		ink = Color(0.26, 0.2, 0.16)
+		strength = 0.7
+	var row_at: int = 0
+	for lines: int in entries:
+		var baseline: float = float(row_top + (row_at + 1) * LOGBOOK_ROW) - 3.5
+		# The date in its column, then the lines of the entry: the last one shorter.
+		_write(image, rng, baseline, 12.0, float(date_rule) - 8.0, ink, strength)
+		for line: int in lines:
+			var line_end: float = float(initials_rule) - 6.0
+			if line == lines - 1:
+				line_end = rng.randf_range(float(date_rule) + 60.0, line_end)
+			_write(image, rng, baseline + float(line * LOGBOOK_ROW), float(date_rule) + 9.0, line_end, ink, strength)
+		if not right and rng.randf() < 0.5:
+			_write(image, rng, baseline, float(initials_rule) + 8.0, float(size.x) - 14.0, ink, strength)
+		row_at += lines
 
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
+
+
+## A line from `from` to `to` one pixel wide (straight across or straight down), `color` laid over the paper at `alpha`.
+static func _rule(image: Image, from: Vector2i, to: Vector2i, color: Color, alpha: float) -> void:
+	var length: int = maxi(absi(to.x - from.x), absi(to.y - from.y))
+	for i: int in length + 1:
+		var at: Vector2i = from + (to - from) * i / maxi(length, 1)
+		image.set_pixelv(at, image.get_pixelv(at).lerp(color, alpha))
+
+
+## A round spot of `radius` pixels at `centre`, `color` at `alpha` in the middle, fading out to its edge.
+static func _ink_dot(image: Image, centre: Vector2, radius: float, color: Color, alpha: float) -> void:
+	var reach: int = ceili(radius)
+	for dy: int in range(-reach, reach + 1):
+		for dx: int in range(-reach, reach + 1):
+			var at: Vector2i = Vector2i(roundi(centre.x) + dx, roundi(centre.y) + dy)
+			if at.x < 0 or at.y < 0 or at.x >= image.get_width() or at.y >= image.get_height():
+				continue
+			var fall: float = 1.0 - Vector2(dx, dy).length() / (radius + 0.5)
+			if fall > 0.0:
+				image.set_pixelv(at, image.get_pixelv(at).lerp(color, alpha * minf(fall * 1.6, 1.0)))
+
+
+## A line of handwriting between `from_x` and `to_x` on `baseline` (pixels): words of joined letters (a running wave, now and then a tall stroke up
+## or a tail down), gaps between them. Only strokes: no letters are read from it.
+static func _write(image: Image, rng: RandomNumberGenerator, baseline: float, from_x: float, to_x: float, ink: Color, alpha: float) -> void:
+	var x: float = from_x
+	var drift: float = rng.randf_range(-0.6, 0.6)
+	while x < to_x - 6.0:
+		var word_end: float = minf(x + rng.randf_range(8.0, 34.0), to_x)
+		var phase: float = rng.randf_range(0.0, TAU)
+		var pace: float = rng.randf_range(0.85, 1.15)
+		var tall_at: float = x + rng.randf_range(2.0, 10.0) if rng.randf() < 0.55 else -100.0
+		var tail_at: float = x + rng.randf_range(4.0, 20.0) if rng.randf() < 0.3 else -100.0
+		var t: float = x
+		while t < word_end:
+			var wave: float = 0.5 - 0.5 * cos((t - x) * pace * 1.25 + phase)
+			var y: float = baseline + drift * (t - from_x) / 100.0 - wave * 3.6
+			if absf(t - tall_at) < 1.6:
+				y -= (1.6 - absf(t - tall_at)) * 3.4
+			if absf(t - tail_at) < 1.4:
+				y += (1.4 - absf(t - tail_at)) * 3.2
+			_ink_dot(image, Vector2(t, y), 0.7, ink, alpha)
+			t += 0.5
+		x = word_end + rng.randf_range(3.5, 6.0)
 
 
 # ============================================================
@@ -196,17 +311,17 @@ func _build_relay_room() -> void:
 	var floor_y: float = SignalTowerBuilder.FLOOR_TOP
 	var inner: float = SignalTowerBuilder.ROOM_HALF
 
-	# The relay cabinet against the right wall, in the back corner: the wooden cabinet of the models (its doors open and close like any door), turned to
-	# face the room (-X), with coils in its lower compartment.
+	# The relay cabinet against the right wall, toward the front: the first thing one sees on the right coming in. The wooden cabinet of the models (its doors open and close like any
+	# door), turned to face the room (-X), its lower compartment empty (the coils were taken long ago: after the loop its doors stand open on nothing, a place someone might have hidden).
 	var cabinet: WoodCabinet = WoodCabinet.new()
 	cabinet.name = "RelayCabinet"
 	cabinet.persistent_prefix = &"tower_relay_cabinet"
-	cabinet.coils = true
-	cabinet.position = Vector3(inner - 0.33, floor_y, -1.2)
+	cabinet.coils = false
+	cabinet.position = Vector3(inner - 0.33, floor_y, CABINET_Z)
 	cabinet.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	room.add_child(cabinet)
 
-	# Conduit along the back wall under the deck, with a drop to the floor between the window and the cabinet.
+	# Conduit along the back wall under the deck, with a drop to the floor between the window and the wardrobe's corner.
 	var pipe_y: float = 2.35
 	HouseProps.add_cylinder(room, "ConduitBack", 0.035, inner * 2.0 - 0.1, Vector3(0.0, pipe_y, -inner + 0.06), _iron, Vector3(0.0, 0.0, 90.0))
 	HouseProps.add_cylinder(room, "ConduitDrop", 0.035, pipe_y - floor_y, Vector3(1.27, floor_y + (pipe_y - floor_y) * 0.5, -inner + 0.06), _iron)
@@ -253,7 +368,7 @@ func _build_zones() -> void:
 
 
 ## Zone 1, the HQ desk in the back left corner: a table of two crates and a plank (the plank's top is 0.74 m over the floor, a real table's) with a drawer under
-## the plank, two stools and a desk lamp. The Scraped Knee lies flat in the middle of the plank; in the drawer lies the note Juliana wrote.
+## the plank, two stools and a desk lamp. The operator's logbook lies open on the plank; the drawer is only furniture (`_fixed_drawer`).
 func _build_desk_zone(corner: Node3D) -> void:
 	var table: Node3D = Node3D.new()
 	table.name = "CrateTable"
@@ -266,6 +381,8 @@ func _build_desk_zone(corner: Node3D) -> void:
 	HouseProps.add_box(table, "Plank", Vector3(1.24, 0.04, 0.66), Vector3(0.0, 0.72, 0.0), _wood_pale)
 	HouseProps.add_solid(table, "Solid", Vector3(1.24, 0.76, 0.66), Vector3(0.0, 0.38, 0.0))
 	HouseProps.add_cylinder(table, "Pencil", 0.005, 0.15, Vector3(0.2, 0.744, 0.2), HouseProps.material(Color(0.7, 0.55, 0.15), 0.6), Vector3(90.0, 40.0, 0.0))
+	# The signal operator's logbook, left open at its last written pages (`_build_logbook`; read in the inspect view, nothing depends on it).
+	_place_ground_item(&"signal_logbook", LOGBOOK_SCENE_PATH, table, LOGBOOK_AT, Vector3(-90.0, LOGBOOK_YAW, 0.0))
 
 	# The desk lamp, back left on the plank: a round iron foot, a thin stem, an arm and a green enamel shade.
 	desk_lamp = Node3D.new()
@@ -291,33 +408,52 @@ func _build_desk_zone(corner: Node3D) -> void:
 	# (No photograph lies here any more: the three of the album are the camp's and the tower's own memory, none is carried from the HQ. `_place_photo` stays for
 	# whatever is laid out in the HQ later.)
 
-	# The drawer under the plank, between the crates: its front flush with the plank's front edge. Juliana's note lies in it, near the front, so that it
-	# shows when the drawer is out.
-	desk_drawer = DeskDrawer.build(Vector3(0.0, 0.632, 0.332), 0.42, 0.11, 0.46, _wood, _wood_pale, _brass, _wood)
-	desk_drawer.persistent_id = &"tower_desk_drawer"
-	desk_drawer.travel = 0.34
-	var note: Node3D = (load(JULIANA_NOTE_SCENE_PATH) as PackedScene).instantiate() as Node3D
-	note.name = "JulianaNote"
-	note.position = Vector3(0.01, 0.0012, 0.0)
-	note.rotation_degrees = Vector3(-90.0, 6.0, 0.0)
-	desk_drawer.contents.add_child(note)
-	ground_items[&"juliana_note"] = note as Inspectable
-	table.add_child(desk_drawer)
+	# The drawer under the plank, between the crates: its front flush with the plank's front edge. Shut, and nothing in it: plain furniture.
+	desk_drawer = _fixed_drawer(table, Vector3(0.0, 0.632, 0.332), 0.42, 0.11, 0.46)
 
 	_stool(corner, "StoolA", HQ_TABLE + Vector3(0.5, 0.0, 0.85), 20.0)
 	_stool(corner, "StoolB", HQ_TABLE + Vector3(-0.45, 0.0, 0.78), -35.0)
 
 
-## Zone 2, the staff wardrobe on the right wall: the signal box's old coat wardrobe (where the linemen's oilskins and caps were kept), a tall, plain cupboard of dark, aged boards on a plinth under a heavy cornice, 1.2 m wide,
+## A shut drawer under a desk, as furniture only: the boards and the brass pull a drawer has (its front panel at `front_center`, `width` x `height`, `depth` deep), and nothing
+## that moves, is offered or is kept in the save. What bumps into it is the desk's own solid.
+func _fixed_drawer(desk: Node3D, front_center: Vector3, width: float, height: float, depth: float) -> Node3D:
+	var drawer: Node3D = Node3D.new()
+	drawer.name = "Drawer"
+	drawer.position = front_center + Vector3(0.0, 0.0, -depth * 0.5)
+	desk.add_child(drawer)
+	var panel: float = 0.022
+	var wall: float = 0.012
+	var floor_board: float = 0.008
+	var side_height: float = height - 0.02
+	HouseProps.add_box(drawer, "Front", Vector3(width, height, panel), Vector3(0.0, 0.0, depth * 0.5 - panel * 0.5), _wood_pale)
+	for side: float in [-1.0, 1.0]:
+		HouseProps.add_box(drawer, "Side", Vector3(wall, side_height, depth - panel), Vector3(side * (width * 0.5 - 0.02 - wall * 0.5), -0.005, -panel * 0.5), _wood)
+	HouseProps.add_box(drawer, "Back", Vector3(width - 0.04 - wall * 2.0, side_height, wall), Vector3(0.0, -0.005, -depth * 0.5 + wall * 0.5), _wood)
+	HouseProps.add_box(drawer, "Bottom", Vector3(width - 0.04, floor_board, depth - panel), Vector3(0.0, -height * 0.5 + 0.012 + floor_board * 0.5, -panel * 0.5), _wood)
+	HouseProps.add_cylinder(drawer, "Pull", 0.0065, width * 0.3, Vector3(0.0, 0.0, depth * 0.5 + 0.028), _brass, Vector3(0.0, 0.0, 90.0))
+	for post: float in [-1.0, 1.0]:
+		HouseProps.add_cylinder(drawer, "PullPost", 0.005, 0.03, Vector3(post * width * 0.13, 0.0, depth * 0.5 + 0.012), _brass, Vector3(90.0, 0.0, 0.0))
+	# The runners it rests on and the board that closes the space behind it.
+	for side: float in [-1.0, 1.0]:
+		HouseProps.add_box(drawer, "Runner", Vector3(0.024, 0.014, depth), Vector3(side * (width * 0.5 - 0.005), -height * 0.5 + 0.002, 0.0), _wood)
+	HouseProps.add_box(drawer, "BackBoard", Vector3(width + 0.04, height + 0.04, 0.012), Vector3(0.0, 0.0, -depth * 0.5 - 0.012), _wood)
+	return drawer
+
+
+## Zone 2, the staff wardrobe on the right wall, deep in the room (the back right corner; the relay cabinet stands nearer the door on the same wall): the signal box's old coat wardrobe (where the linemen's oilskins and caps were kept), a tall, plain cupboard of dark, aged boards on a plinth under a heavy cornice, 1.2 m wide,
 ## 0.7 m deep and 2.05 m high (a grown person could stand in it), with two full-height panelled doors, each hung on two iron hinges at its outer edge and with a small iron knob by the middle. Inside it is all dark: a hat shelf, a
 ## rail under it with two empty hangers (on the left-hand side), a linesman's cap left on the shelf. Shut on the first visit and nothing is offered at it; after the loop `TowerGroundEncounter` hangs Sophia's torn jacket
-## in it (on the rail, in the right-hand side) and its right door is the encounter's. Beside it, on the wall toward the front of the room, a short shelf on two brackets: Sophia's folded letter, two wrenches and a flat tin.
+## in it (on the rail, in the right-hand side) and its right door is the encounter's. Toward the front of the room, past the cabinet, a short shelf on two brackets: two wrenches and a flat tin.
 ## The wardrobe's frame: its origin on the floor at the middle of its foot, +X to the right as one faces its doors (the room's +Z), +Z out of its front (the room's -X).
 const WARDROBE_WIDTH: float = 1.2
 const WARDROBE_DEPTH: float = 0.7
 const WARDROBE_HEIGHT: float = 2.05
-## Where it stands (the middle of its foot, tower frame): its back a centimetre off the right wall, between the relay cabinet and the front corner.
-const WARDROBE_AT: Vector3 = Vector3(SignalTowerBuilder.ROOM_HALF - 0.01 - WARDROBE_DEPTH * 0.5, SignalTowerBuilder.FLOOR_TOP, 0.45)
+## Where it stands (the middle of its foot, tower frame): its back a centimetre off the right wall, in the back right corner (a quarter of a metre clear of the back wall's conduit), farther in than the relay
+## cabinet: coming in, the cabinet is met first and the wardrobe after it.
+const WARDROBE_AT: Vector3 = Vector3(SignalTowerBuilder.ROOM_HALF - 0.01 - WARDROBE_DEPTH * 0.5, SignalTowerBuilder.FLOOR_TOP, -1.12)
+## The relay cabinet's place along the right wall (tower frame, Z): toward the front, between the wardrobe and the short shelf.
+const CABINET_Z: float = 0.5
 const WARDROBE_BOARD: float = 0.025
 ## The inside's floor (over the plinth) and the underside of its top, over the room's floor.
 const WARDROBE_FLOOR: float = 0.125
@@ -345,7 +481,7 @@ const WARDROBE_RAIL_Z: float = WARDROBE_BACK + 0.012 + WARDROBE_SHELF_DEPTH * 0.
 const WOOD_COLOR_PATH: String = "res://assets/models/furniture/wood_cabinet_large/wood_cabinet_large_Wood051_1K-JPG_Color.jpg"
 const WOOD_NORMAL_PATH: String = "res://assets/models/furniture/wood_cabinet_large/wood_cabinet_large_Wood051_1K-JPG_NormalGL.jpg"
 const WOOD_ROUGHNESS_PATH: String = "res://assets/models/furniture/wood_cabinet_large/wood_cabinet_large_Wood051_1K-JPG_Roughness.png"
-## The letter's shelf on the right wall, toward the front of the room from the wardrobe (tower frame): its top over the floor, how far it stands out from the wall, its stretch along the wall (Z).
+## The letter's shelf on the right wall, toward the front of the room past the cabinet (tower frame): its top over the floor, how far it stands out from the wall, its stretch along the wall (Z).
 const LEDGE_TOP: float = 1.02
 const LEDGE_DEPTH: float = 0.26
 const LEDGE_FROM: float = 1.3
@@ -428,7 +564,7 @@ func _build_wardrobe_zone(corner: Node3D) -> void:
 	HouseProps.add_solid(wardrobe, "SolidBack", Vector3(WARDROBE_WIDTH, body_top, 0.026), Vector3(0.0, body_top * 0.5, WARDROBE_BACK + 0.013))
 	HouseProps.add_solid(wardrobe, "SolidTop", Vector3(WARDROBE_WIDTH + 0.05, WARDROBE_HEIGHT - WARDROBE_CEILING, WARDROBE_DEPTH + 0.025), Vector3(0.0, (WARDROBE_HEIGHT + WARDROBE_CEILING) * 0.5, 0.0125))
 
-	# Beside it on the wall, toward the front: the short shelf on two iron brackets with two wrenches and a flat tin, and Sophia's folded letter on it, a little turned.
+	# On the same wall toward the front, past the cabinet: the short shelf on two iron brackets with two wrenches and a flat tin on it.
 	var ledge: Node3D = Node3D.new()
 	ledge.name = "LetterShelf"
 	ledge.position = Vector3(SignalTowerBuilder.ROOM_HALF - LEDGE_DEPTH * 0.5, SignalTowerBuilder.FLOOR_TOP, (LEDGE_FROM + LEDGE_TO) * 0.5)
@@ -441,7 +577,6 @@ func _build_wardrobe_zone(corner: Node3D) -> void:
 	HouseProps.add_box(ledge, "WrenchA", Vector3(0.02, 0.008, 0.24), Vector3(0.05, LEDGE_TOP + 0.004, ledge_len * 0.5 - 0.15), _iron, Vector3(0.0, 12.0, 0.0))
 	HouseProps.add_box(ledge, "WrenchB", Vector3(0.022, 0.008, 0.2), Vector3(-0.04, LEDGE_TOP + 0.004, ledge_len * 0.5 - 0.22), _iron, Vector3(0.0, -18.0, 0.0))
 	HouseProps.add_box(ledge, "FlatTin", Vector3(0.12, 0.03, 0.09), Vector3(0.0, LEDGE_TOP + 0.015, -ledge_len * 0.5 + 0.1), _brass, Vector3(0.0, 20.0, 0.0))
-	_place_ground_item(&"sophia_note", "res://scenes/objects/signal_tower/tower_sophia_note.tscn", ledge, Vector3(-0.02, LEDGE_TOP + 0.0022, -0.03), Vector3(-90.0, 12.0, 0.0))
 
 
 ## One of the wardrobe's doors: `side` -1 is the left one, +1 the right one. A hinge node at the leaf's outer front corner (it turns about Y; the leaf runs from it toward the middle), the leaf with its frame and panels, the knob.

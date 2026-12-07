@@ -8,27 +8,28 @@ class_name TowerGroundEncounter
 ##   1. The front door is barricaded from inside (a barrel dragged against it, a stool wedged behind the barrel). Aiming at the door offers the hand: the first use tries it as anyone would (it gives a few degrees and stops
 ##      against something heavy, wood scrapes), then "Push": each press is one shove, a distinct one (the door gives a little more, the barrel scrapes along the leaf, the stool goes over), three shoves after the try, the last
 ##      one yielding and carrying her a half step forward. No timer, no failure, nothing to mash: every press is the next stage, and the stage is saved.
-##   2. Inside, the room has been disturbed: the cabinet's doors stand part open (its inside is all relay coils: no one could have hidden in it), a stool is over, a crate has fallen, there are drag marks and a streak through the dust,
-##      and the staff wardrobe on the right wall (`SignalTowerProps.wardrobe`: two full-height doors, 2.05 m high, a grown person could stand in it) has its right door ajar (`ENTRY_AJAR`). The first time she comes into
-##      the room it shuts by itself (`_tick_entry`): once she is past the doorway and has it in view for a moment (or is near it whatever she looks at), it is pulled to its frame in under a second and lands with a
-##      soft wooden knock and its latch, as though someone inside had just pulled it shut. Nothing else: no turn of her head, no sting, no line; once only (saved, `KEY_WARDROBE_ENTRY`). Shut, its right door offers the
-##      hand ("Open"); nothing else is said.
+##   2. Inside, the room has been disturbed: the relay cabinet by the door, the first thing met on the right, stands with its lower doors wide open on nothing (empty: a place someone could have hidden, and nothing there; no scare, nothing to take), a stool is over, a crate has fallen, there are drag marks and a streak through the dust,
+##      and farther in, in the back right corner, the staff wardrobe (`SignalTowerProps.wardrobe`: two full-height doors, 2.05 m high, a grown person could stand in it) has its right door ajar (`ENTRY_AJAR`). The first time she comes into
+##      the room it shuts by itself (`_tick_entry`): once she is past the doorway and has it in view for a moment (or is near it whatever she looks at), it is pulled to its frame in under half a second, briskly but without a slam, silently, as
+##      though someone inside had just pulled it shut (the wardrobe's doors make no sound, here or under the mouse). Nothing else: no turn of her head, no sting, no line; once only (saved, `KEY_WARDROBE_ENTRY`). Its knob carries the hand's mark from the first (while ajar, and as it swings: `WARDROBE_MARK_DISTANCE`); shut, its right door
+##      offers the hand ("Open"); nothing else is said. (E while it still stands ajar only shuts it in her face: `_on_wardrobe_used`.)
 ##   3. E: she steps to her place, left of its middle and about 30 degrees off the right door's front, her hand on its knob, and her eyes settle not on the knob but on the seam between the doors at a grown person's chest
 ##      height (`LOOK_GRIP`), where a face would be if someone stood behind it. The door is then the mouse's (`Phase.GRIP`): moved to the right it opens, to the left it closes, still it stays (`door_drag_sensitivity`,
-##      `_drive_door`); the latch clicks as it leaves its frame. Her view is held on it and goes with it: into the dark of the gap at the same height as it opens (`LOOK_DEEP`), her head leaning in and the lens narrowing a
+##      `_drive_door`), without a sound. Her view is held on it and goes with it: into the dark of the gap at the same height as it opens (`LOOK_DEEP`), her head leaning in and the lens narrowing a
 ##      little (`_grip_pose`), and back as it closes. Esc lets go (the door stays where it is, saved). After a while with the mouse still, one quiet hint ("Move the mouse to open").
 ##   4. Sophia's torn jacket, darkened and dirty (`SophiaJacket.build_hung`, its worn colours: this one only), hangs in the wardrobe from the start on a hanger on the rail at the back of the right-hand side, its front to
 ##      the doors: shoulders at about a short person's height, a sleeve hanging down its side, the dark above the collar. As the door opens the gap shows its right side first, a shoulder and the hanging sleeve, then
-##      more of its front, at the height her eyes are already on, while her flashlight stays low on the door by her hand (`BEAM_ON_DOOR`): only the beam's edge reaches into the gap, a dark rounded shape (a figure
-##      standing in there?). Wider, the beam comes up into the gap with her eyes (`BEAM_FROM`, `BEAM_TO`): the hanger, the collar on it and the limp sleeve make it clothing. At `REVEAL_AT` the mouse lets go, the door
-##      swings on wide by itself, the beam is hers again, and her view settles on the jacket (no other press). She says it is Sophia's, and leans in toward it.
+##      more of its front, at the height her eyes are already on. Her flashlight searches with her: on the seam at a grown person's upper chest while the door is shut, then into the opening as it widens, on the middle of
+##      its mouth (`_beam_target`, from the door's own pose: back out with it as it closes), so that the dark in there is lit a little more with every degree and what stands in it is a shape, its edges caught by the
+##      beam (a figure standing in there?). As soon as that shape could be a person (`REVEAL_AT`) the mouse lets go, the door swings on wide by itself from the speed the hand gave it, the beam is hers again, and her
+##      view settles on the jacket (no other press): the hanger, the collar on it and the limp sleeve make it clothing. She says it is Sophia's, and leans in toward it.
 ##   5. The climax, overhead (3-D sounds from the cabin, muffled by the ceiling): a scream, quick heavy steps and a scuffle, the shutter, the print coming out, nothing. She starts at the scream, looks up, and the view is hers again before
 ##      the steps are over; "Sophia?!" comes when it is quiet. The sounds have no recordings yet (`TowerGroundAudio`).
 ##
 ## State (`puzzles/tower_ground_state`, 0 to 4), the push stage (`tower_ground_push`, 0 to 4), the wardrobe's stage (`tower_wardrobe_stage`, `Wardrobe`; the angle it was let go at, `tower_wardrobe_angle`) and whether it
 ## has shut by itself (`tower_wardrobe_entry_shut`) are saved; see `State`. It is eligible only after Photo 2 (or the key) and before the tower's cinematic; once that has played the encounter resolves
-## by itself (door free, room as left, nothing replayed). The ramp to the cabin is never gated, but Sophia's camera is only on the cabin's sill once this encounter is over (`_sync_polaroid`,
-## `TowerPolaroid.available`): reaching the cabin first finds no camera and no message.
+## by itself (door free, room as left, nothing replayed). The ramp to the cabin is never gated, but the cabin's balcony door is locked until the disturbance and swings open with its running steps (`_sync_upper_door`,
+## `_open_upper_door`), and Sophia's camera is only on the cabin's sill once this encounter is over (`_sync_polaroid`, `TowerPolaroid.available`).
 
 signal state_changed(state: int)
 signal door_pushed(stage: int)
@@ -117,10 +118,10 @@ const LATCH_AT: float = 2.0
 const LATCH_GAIN: float = 0.55
 const WARDROBE_OPEN: float = 92.0
 const OLD_CRACK: float = 9.0
-## The door's angle at which the scene takes over (`_begin_reveal`). Up to here the gap has shown the hung jacket from its right side inward (nothing of it at 10 degrees; a strip of its side and sleeve, about a sixth
-## of what faces her, by 20; about half by 30, three quarters here: the tests measure it on its own surface), but her flashlight has been on the door until 44 (`BEAM_FROM`): what the gap shows is a shape in the
-## dark until then; the recognition is the reveal's.
-const REVEAL_AT: float = 62.0
+## The door's angle at which the scene takes over (`_begin_reveal`): as soon as what hangs in there reads as a figure. Up to here the gap has shown the hung jacket from its right side inward (nothing of it at 10
+## degrees; a strip of its side and sleeve by 20; about half of what faces her by 30: the tests measure it on its own surface), and the beam has gone in with the opening: a shoulder, an arm down its side, a shape the
+## height of a person in the dark. Wider than this, it would be plainly clothes on a hanger before the scene could show it.
+const REVEAL_AT: float = 40.0
 ## The mouse: the door's goal moves no faster than `DRAG_MAX_SPEED` (degrees a second: a jerk of the mouse is not a door flung open), an allowance kept for up to `DRAG_BURST` seconds (so that how the mouse's
 ## movement falls into frames loses none of it, at any frame rate; a jerk moves it `DRAG_MAX_SPEED * DRAG_BURST` degrees at most); and the door follows its goal at `DRAG_SMOOTHING` (1/s: a little weight, no lag to
 ## speak of).
@@ -136,29 +137,32 @@ const BODY_SETTLE: float = 0.4
 ## Taking the door (her eyes to it, her hand on the knob), and letting it go (her eye and the lens back to her own), in seconds.
 const GRIP_SETTLE: float = 0.7
 const LET_GO_SECONDS: float = 0.45
-## Her eye while she holds the door (the wardrobe's frame): reaching to the knob (`REACH`), and leaning into the gap as it opens (`LEAN`, all of it between `LEAN_FROM` and `LEAN_TO` degrees: to the right, toward the
+## Her eye while she holds the door (the wardrobe's frame): reaching to the knob (`REACH`), and leaning into the gap as it opens (`LEAN`, all of it between `LEAN_FROM` degrees and the threshold: to the right, toward the
 ## wardrobe and a little down: she peers round the door's edge); a slow breath. The lens narrows by up to `FOV_PUSH` degrees as the door goes to the threshold.
 const REACH: Vector3 = Vector3(0.012, -0.03, -0.04)
 const LEAN: Vector3 = Vector3(0.2, -0.03, -0.12)
-const LEAN_FROM: float = 25.0
-const LEAN_TO: float = 70.0
+const LEAN_FROM: float = 14.0
+const LEAN_TO: float = REVEAL_AT
 const BREATH_DEPTH: float = 0.003
 const BREATH_RATE: float = 1.6
 const FOV_PUSH: float = 5.0
 ## The right door's knob (where her reach goes: her body's frame is turned to it), and what her eyes rest on: not the knob but the seam between the doors at a grown person's chest height, where the gap will open
-## (the door shut), and the dark behind it at the same height, just over the hung jacket's collar, where a face would be (the door open), between `GAZE_FROM` and `GAZE_TO` degrees. Her eyes are about 1.5 m up: the view is
-## nearly level, a few degrees down.
+## (the door shut), and the dark behind it at the same height, just over the hung jacket's collar, where a face would be (the door open), between `GAZE_FROM` degrees and the threshold. Her eyes are about 1.5 m up: the
+## view is nearly level, a few degrees down.
 const KNOB_AT: Vector3 = Vector3(0.057, 1.05, 0.38)
 const LOOK_GRIP: Vector3 = Vector3(0.03, 1.42, 0.35)
 const LOOK_DEEP: Vector3 = Vector3(0.2, 1.46, -0.1)
 const GAZE_FROM: float = 3.0
-const GAZE_TO: float = 50.0
-## Her flashlight while she holds the door (when it is on; a held torch, not her eyes): low on the leaf by her hand at first (`BEAM_ON_DOOR`, a point on the leaf's face in the door's own frame, so that it swings with
-## it), so that the gap and what stands in it have only the beam's falloff (a dark shape, its details in shadow); raised into the gap as the door goes on, from `BEAM_FROM` to `BEAM_TO` degrees, where it is on what her
-## eyes are on (`_beam_target`). Given back to the view as she lets go or the scene takes over.
-const BEAM_ON_DOOR: Vector3 = Vector3(-0.45, 1.05, 0.01)
-const BEAM_FROM: float = 44.0
-const BEAM_TO: float = 66.0
+const GAZE_TO: float = REVEAL_AT
+## Her flashlight while she holds the door (when it is on: the torch in her hand searching the dark, not her eyes). The door shut, it is on the seam between the doors at the upper chest of someone standing behind them
+## (`BEAM_HEIGHT`, on the plane of the rail where things hang); as it opens, it goes into the opening: through the middle of its mouth, between the centre post's edge and the door's free edge wherever the door is,
+## to that height in there, on what her eye sees through it (`_beam_target`, worked out from the door's pose and her eye every frame: it follows the door both ways, and the light reaches further in as the gap
+## widens). The beam turns there from wherever it was pointing, closing on it at `BEAM_EASE` a second while the door is hers (close behind the opening as it moves) and `BEAM_SETTLE_EASE` as she takes hold
+## (from where her view had it to the seam), never faster than `BEAM_TURN_MAX` degrees a second: a hand, never a jump. Given back to her view as she lets go or the scene takes over.
+const BEAM_HEIGHT: float = 1.22
+const BEAM_EASE: float = 8.0
+const BEAM_SETTLE_EASE: float = 3.5
+const BEAM_TURN_MAX: float = 70.0
 ## The hint: after this long holding the door with the mouse still (seconds), for this long; the mouse has moved it once it has gone this far (pixels).
 const HINT_AFTER: float = 2.5
 const HINT_SECONDS: float = 6.0
@@ -174,25 +178,27 @@ const TORN_STRIP_YAW: float = 35.0
 const JACKET_LOOK: Vector3 = Vector3(0.17, 1.17, -0.1)
 ## The wardrobe's right door as the encounter finds it, before she has been in the room (`_tick_entry`): ajar `ENTRY_AJAR` degrees; it shuts once she is `ENTRY_INSIDE` metres past the doorway (tower-local z, the door's
 ## line) and has had the door within `ENTRY_VIEW_CONE` degrees of the middle of her view for `ENTRY_DWELL` seconds, or at once when she is within `ENTRY_NEAR` metres of it (flat); it is pulled to over
-## `ENTRY_CLOSE_SECONDS`, from slow to quick (it lands moving), and lands with a soft wooden knock (`door_stop`, `ENTRY_KNOCK_DB`) and the latch (`_play_wardrobe_latch`). `ENTRY_LOOK`: the right door's middle (the
+## `ENTRY_CLOSE_SECONDS`, briskly (a quick pull that eases into the frame: no slam, no bounce), with no sound while it moves (the wardrobe's doors make no sound: the user's choice) and one quiet
+## dry bump as it lands in the frame (`ENTRY_BUMP_DB`: `TowerGroundAudio` `wardrobe_bump`, the first hit of the furniture's fall at the barricade). `ENTRY_LOOK`: the right door's middle (the
 ## wardrobe's frame).
 const ENTRY_AJAR: float = 18.0
 const ENTRY_INSIDE: float = 0.3
 const ENTRY_VIEW_CONE: float = 22.0
 const ENTRY_DWELL: float = 0.45
 const ENTRY_NEAR: float = 1.5
-const ENTRY_CLOSE_SECONDS: float = 0.8
-const ENTRY_KNOCK_DB: float = -12.0
+const ENTRY_CLOSE_SECONDS: float = 0.42
+## The bump as the door lands: its level (dB) and the distance (m) it is heard at full (it is at the door, in 3D).
+const ENTRY_BUMP_DB: float = -20.0
+const ENTRY_BUMP_UNIT: float = 2.5
+## How far (metres, from her eyes) the hand's mark on the wardrobe's knob is shown: from a step or two into the room, never from the doorway; the reticle's own rules do the rest (in view, nothing solid between).
+const WARDROBE_MARK_DISTANCE: float = 3.0
 const ENTRY_LOOK: Vector3 = Vector3(0.3, 1.2, 0.36)
-## The reveal: the door swings on from the threshold to `WARDROBE_OPEN` over `REVEAL_SWING` (easing out), the lens comes back to its own over `REVEAL_FOV_SECONDS`, and she leans on into the gap toward it
-## (`REVEAL_STEP`, the wardrobe's frame, over the first second); then the lean toward it, as though to touch it (`LEAN_IN`).
-const REVEAL_SWING: float = 0.9
+## The reveal: the door swings on from the threshold to `WARDROBE_OPEN` over `REVEAL_SWING` (from the speed her hand gave it, easing to a stop: `_swing_at`), the lens comes back to its own over
+## `REVEAL_FOV_SECONDS`, and she leans on into the gap toward it (`REVEAL_STEP`, the wardrobe's frame, over the first second); then the lean toward it, as though to touch it (`LEAN_IN`).
+const REVEAL_SWING: float = 1.5
 const REVEAL_FOV_SECONDS: float = 1.2
 const REVEAL_STEP: Vector3 = Vector3(0.14, -0.04, -0.12)
 const LEAN_IN: Vector3 = Vector3(0.12, -0.08, -0.2)
-## The latch (the front door's own handle recording, `DoorController.handle_sound_b`): quieter and a little higher.
-const LATCH_DB: float = -9.0
-const LATCH_PITCH: float = 1.15
 ## As the sounds begin she draws back: her eyes go from the jacket to the wardrobe's top, and up to the ceiling over it.
 const RETREAT_LOOK: Vector3 = Vector3(0.18, 1.45, 0.3)
 const RETREAT_LOOK_UP: Vector3 = Vector3(-0.3, 2.6, -0.33)
@@ -209,14 +215,15 @@ const CLIMAX_SHUTTER_AT: float = 4.3
 const CLIMAX_END_AT: float = 6.9
 const LINE_JACKET_SECONDS: float = 2.7
 const LEAN_EVENT_AT: float = 1.5
-## After the disturbance, a presence round Sophia's Polaroid (`PolaroidPresence`: a hum at the camera, upstairs): it begins this long after the last beat (`CLIMAX_END_AT`, which is after the shutter's
-## last sound: the shutter is heard from 4.3 to 6.7 s), so that there is a breath of silence first; on a game loaded with this encounter over and the cabin not yet played, it is there from the start.
-const PRESENCE_AFTER_END: float = 1.0
+## The presence round Sophia's Polaroid (`PolaroidPresence`: a hum at the camera, upstairs) begins at the first instant of the scream (2026-12-06; it used to wait for a second after the shutter): the forest
+## goes away and the hum comes up together over `PRESENCE_RAMP_SECONDS` (one clock, one smoothstep in decibels), so the hum is still rising through the scream and is at its level by the shutter (3.3 s after the scream).
+## The scream, her line and the shutter are on their own buses, untouched. On a game loaded with this encounter over and the cabin not yet played, it is there from the start (its usual six seconds).
+const PRESENCE_RAMP_SECONDS: float = 3.0
 ## Where the running starts and ends in the cabin (offsets from its middle; the cabin is 4 m across): about two metres, along the way from the east window toward the stair side.
 const STEPS_FROM: Vector3 = Vector3(1.0, -0.4, -0.9)
 const STEPS_TO: Vector3 = Vector3(-0.6, -0.4, 0.7)
 
-## Tests that play the cabin's cinematic on its own (the camera, the throw) turn this off: the camera is then on its sill whatever this encounter's state.
+## Tests that play the cabin's cinematic on its own (the camera, the throw) turn this off: the camera is then on its sill, and the cabin's door unlocked, whatever this encounter's state.
 static var gates_the_camera: bool = true
 
 ## The wardrobe's door under the mouse: degrees of door per 100 pixels of horizontal mouse movement (`InputEventMouseMotion.screen_relative`), its own, apart from the view's sensitivity.
@@ -296,6 +303,9 @@ var _hint_shown: bool = false
 var _hint_layer: CanvasLayer = null
 var _hint: InteractionPromptView = null
 var _swing_from: float = 0.0
+## How fast the door was going when the hand left it (degrees a second: `_drive_door`), and so how it goes on (`_swing_at`).
+var _door_speed: float = 0.0
+var _swing_speed: float = 0.0
 var _fov_from: float = 75.0
 ## The right door's shutting by itself (`_tick_entry`): it waits for her (ajar), it is shutting (since `_entry_clock` seconds), and how long she has had it in view.
 var _entry_waiting: bool = false
@@ -305,6 +315,15 @@ var _entry_seen: float = 0.0
 ## The flashlight's scripted aim is ours (`_aim_beam`), and what it was before.
 var _beam_taken: bool = false
 var _beam_prev: Array = []
+## Where the beam points now while it is ours (eased toward `_beam_target`, from where the light pointed as it was taken).
+var _beam_dir: Vector3 = Vector3.FORWARD
+## The light her beam throws back off the wardrobe's wood while she is at it (`_tick_bounce`), and how far it has faded in (0 to 1).
+var bounce_light: OmniLight3D = null
+var _bounce_mix: float = 0.0
+## The flashlight the bounce follows, kept past the end of the hold (`_tick_bounce`: it fades out after she has her view back).
+var _bounce_torch: SpotLight3D = null
+## A game loaded in SEEN (resolved to DONE): the cabin's door is opened once the doors have restored themselves.
+var _open_door_on_start: bool = false
 
 
 func _ready() -> void:
@@ -323,9 +342,10 @@ func _ready() -> void:
 	state = clampi(int(SaveManager.get_state_value(STATE_SECTION, KEY_STATE, State.DORMANT)), 0, State.DONE)
 	push_stage = clampi(int(SaveManager.get_state_value(STATE_SECTION, KEY_PUSH, 0)), 0, ANGLES.size() - 1)
 	wardrobe_stage = clampi(int(SaveManager.get_state_value(STATE_SECTION, KEY_WARDROBE, Wardrobe.CLOSED)), Wardrobe.CLOSED, Wardrobe.DISTURBANCE_COMPLETE)
-	# A game saved while the jacket was being seen does not play the climax again.
+	# A game saved while the jacket was being seen does not play the climax again (the cabin's door, which the disturbance opens, is opened when the doors have restored themselves: `_start`).
 	if state == State.SEEN:
 		_set_state(State.DONE)
+		_open_door_on_start = true
 	# The wardrobe as the encounter has it: shut before the room is reached, wide open once it is over (an older game, saved before there was a wardrobe, finds it so), never past where it was let go before the jacket.
 	if state == State.DONE:
 		_set_wardrobe(Wardrobe.DISTURBANCE_COMPLETE)
@@ -336,7 +356,7 @@ func _ready() -> void:
 
 	# The camera on the cabin's sill is there or not from the first frame.
 	_sync_polaroid()
-	# Built a frame late: the cabinet's doors and the desk's drawer have restored their own saved states by then.
+	# Built a frame late: the cabinet's doors and the tower's doors have restored their own saved states by then.
 	_start.call_deferred()
 
 
@@ -351,6 +371,10 @@ func _start() -> void:
 		return
 
 	_sync_polaroid()
+	if _open_door_on_start:
+		_open_door_on_start = false
+		_open_upper_door()
+	_sync_upper_door()
 	if state != State.DORMANT:
 		_arrange()
 		_build_interactables()
@@ -370,7 +394,74 @@ func _set_state(value: int) -> void:
 	state = value
 	SaveManager.set_state_value(STATE_SECTION, KEY_STATE, state)
 	_sync_polaroid()
+	_sync_upper_door()
 	state_changed.emit(state)
+
+
+## The cabin's balcony door (`SignalTowerBuilder.upper_door`) is LOCKED until the disturbance overhead (before the encounter is armed as well as while it waits): the cabin and Sophia's camera are not reached
+## before it. The disturbance's first beat (the running steps, `_fire_beat`) unlocks it and swings it open into the cabin, with the door's own swing (`_open_upper_door`), so that it stands open when she comes up;
+## from then on it is an ordinary door, kept as the player leaves it (the door saves itself). Once the tower has been played, or where the cabin is played on its own (`gates_the_camera` off), it is the ordinary
+## door it always was. It is never locked while she is upstairs (and unlocked should she ever be inside the cabin while it is held: an older save), and an open door is only shut (at once) while she is far from
+## the tower, so nobody sees it move and nobody is shut in.
+func _upper_door_held() -> bool:
+	return gates_the_camera and state != State.DONE and not climax_started and not _tower_done()
+
+
+func _sync_upper_door() -> void:
+	var door: DoorController = tower.upper_door if tower != null else null
+	if door == null or not is_instance_valid(door):
+		return
+
+	if not _upper_door_held():
+		if door.is_locked:
+			door.unlock()
+		return
+
+	if door.is_locked:
+		if _player_in_cabin():
+			door.unlock()
+		return
+
+	if _player_upstairs():
+		return
+
+	if door.is_open or door.ajar_degrees > 0.0:
+		if not _player_far():
+			return
+		door.close_instantly()
+	door.lock()
+
+
+## The disturbance has begun: the balcony door is unlocked and swings open into the cabin (away from the balcony she will come by), once.
+func _open_upper_door() -> void:
+	var door: DoorController = tower.upper_door if tower != null else null
+	if door == null or not is_instance_valid(door):
+		return
+
+	door.unlock()
+	if door.is_open:
+		return
+
+	var balcony: Vector3 = tower.to_global(Vector3(SignalTowerBuilder.UPPER_DOOR_X + 1.0, SignalTowerBuilder.BASE_HEIGHT + 1.0, SignalTowerBuilder.UPPER_DOOR_Z))
+	door.force_open(1.0 if door.to_local(balcony).z >= 0.0 else -1.0)
+
+
+## She is up at the cabin's level (in it, on the balcony or the top of the stairs).
+func _player_upstairs() -> bool:
+	var player: Node3D = get_tree().get_first_node_in_group(&"player") as Node3D
+	if player == null or tower == null:
+		return false
+	var at: Vector3 = tower.to_local(player.global_position)
+	return at.y > SignalTowerBuilder.BASE_HEIGHT - 1.5 and Vector2(at.x, at.z).length() < 6.0
+
+
+## She is inside the cabin itself (inside its walls, at its floor).
+func _player_in_cabin() -> bool:
+	var player: Node3D = get_tree().get_first_node_in_group(&"player") as Node3D
+	if player == null or tower == null:
+		return false
+	var at: Vector3 = tower.to_local(player.global_position)
+	return at.y > SignalTowerBuilder.BASE_HEIGHT - 0.5 and absf(at.x) < SignalTowerBuilder.ROOM_HALF and absf(at.z) < SignalTowerBuilder.ROOM_HALF
 
 
 ## Sophia's Polaroid stands on the cabin's sill only once this encounter is over (its shutter is what she hears from down here), or once the tower has been played: before that the cabin has no camera in it (`TowerPolaroid.available`), and nothing says so. It is put there while she is on the ground floor, under the cabin's floor: nobody sees it appear.
@@ -417,10 +508,12 @@ func _process(delta: float) -> void:
 	_tick_entry(delta)
 	_tick(delta)
 	_tick_climax(delta)
+	_tick_bounce(delta)
 
 
 func _watch_state() -> void:
 	_sync_polaroid()
+	_sync_upper_door()
 	match state:
 		State.DORMANT:
 			# It is armed while nobody is near, or while the door is shut and locked (nothing inside can be seen then): nothing is ever seen to change.
@@ -474,7 +567,7 @@ func resolve_silently() -> void:
 func _arrange() -> void:
 	_collect()
 	# The generated stand-ins of the door and the climax are made now, off the main thread, so that their first play never stalls a frame.
-	TowerGroundAudio.warm_async([&"door_stop", &"furniture_fall", &"shutter", &"eject"])
+	TowerGroundAudio.warm_async([&"door_stop", &"furniture_fall", &"wardrobe_bump", &"shutter", &"eject"])
 	TowerGroundAudio.warm_files([TowerGroundAudio.PUSH_PATH, TowerGroundAudio.SCREAM_PATH, TowerGroundAudio.STEPS_PATH])
 	_disturb_room()
 	# The jacket is in the wardrobe from the start (`_place_jacket`): what hides it is the wardrobe.
@@ -520,19 +613,19 @@ func _collect() -> void:
 			_rest[StringName(stool_name)] = stool.transform
 
 
-## The relay room after someone frightened has been through it: the cabinet part open, a stool over, a crate fallen, the floor scuffed.
+## The relay room after someone frightened has been through it: the cabinet's lower doors wide open on nothing, a stool over, a crate fallen, the floor scuffed.
 func _disturb_room() -> void:
 	if _disturbed:
 		return
 
 	_disturbed = true
-	# The cabinet, its two doors a different way open (a hand, then another try): its inside is full of coils, no place for a person.
+	# The relay cabinet by the door, its two lower doors flung wide (each a different way: a hand, then another), on nothing: empty, a place someone might have hidden. Misdirection only (no sound, nothing in it).
 	var cabinet: WoodCabinet = props.get_node_or_null("RelayRoom/RelayCabinet") as WoodCabinet
 	if cabinet != null:
 		if cabinet.left_door != null and not cabinet.left_door.is_open:
-			cabinet.left_door.force_open(0.0, 34.0)
+			cabinet.left_door.force_open(0.0, 88.0)
 		if cabinet.right_door != null and not cabinet.right_door.is_open:
-			cabinet.right_door.force_open(0.0, 71.0)
+			cabinet.right_door.force_open(0.0, 101.0)
 
 	# The second stool lies on its side by the desk; the small crate that stood on the large one has fallen to the floor.
 	var stool_b: Node3D = _node3d("HeadQuarters/StoolB")
@@ -543,11 +636,6 @@ func _disturb_room() -> void:
 	if small != null:
 		small.position = Vector3(-0.55, SignalTowerBuilder.FLOOR_TOP, 0.1)
 		small.rotation_degrees = Vector3(0.0, 31.0, 0.0)
-
-	# The drawer is shut (a drawer left open would be in the gap).
-	var drawer: DeskDrawer = props.desk_drawer
-	if drawer != null and drawer.is_open:
-		drawer.set_open_now(false)
 
 	# The floor: a pair of drag marks from the barrel's old place to the door and a long streak through the dust where something was dragged from the cabinet's side toward the desk.
 	var marks: Node3D = Node3D.new()
@@ -648,9 +736,14 @@ func _build_interactables() -> void:
 		_size_door_area.call_deferred()
 	var right_door: Node3D = props.wardrobe_right_door
 	if wardrobe_interactable == null and right_door != null:
-		# On the right door, turning with it: nearly the whole of its face (no knob to hunt for), standing a little out in front of it so that the ray meets it before the leaf.
+		# On the right door, turning with it: nearly the whole of its face (no knob to hunt for), standing a little out in front of it so that the ray meets it before the leaf. Its mark sits on the knob itself
+		# (`mark_offset`, in the box's frame, which turns with the leaf), offered from the first: while the door stands ajar, as it swings to, and shut (`_offer_wardrobe`).
 		var door_height: float = SignalTowerProps.WARDROBE_DOOR_TOP - SignalTowerProps.WARDROBE_DOOR_BOTTOM
-		wardrobe_interactable = _make(right_door, "WardrobeDoor", Vector3(-SignalTowerProps.WARDROBE_DOOR_WIDTH * 0.5, door_height * 0.5, 0.0), PROMPT_WARDROBE, &"hand", Vector3(SignalTowerProps.WARDROBE_DOOR_WIDTH - 0.06, door_height - 0.3, 0.1), Vector3(0.0, 0.0, 0.06), _can_wardrobe)
+		wardrobe_interactable = _make(right_door, "WardrobeDoor", Vector3(-SignalTowerProps.WARDROBE_DOOR_WIDTH * 0.5, door_height * 0.5, 0.0), PROMPT_WARDROBE, &"hand", Vector3(SignalTowerProps.WARDROBE_DOOR_WIDTH - 0.06, door_height - 0.3, 0.1), Vector3(0.0, 0.0, 0.06), _offer_wardrobe)
+		var box_centre: Vector3 = Vector3(-SignalTowerProps.WARDROBE_DOOR_WIDTH * 0.5, door_height * 0.5, 0.06)
+		var knob: Vector3 = Vector3(-(SignalTowerProps.WARDROBE_DOOR_WIDTH - SignalTowerProps.WARDROBE_KNOB_IN), SignalTowerProps.WARDROBE_KNOB_HEIGHT - SignalTowerProps.WARDROBE_DOOR_BOTTOM, 0.042)
+		wardrobe_interactable.mark_offset = knob - box_centre
+		wardrobe_interactable.mark_notice_distance = WARDROBE_MARK_DISTANCE
 		wardrobe_interactable.used.connect(_on_wardrobe_used)
 	_update_interactables()
 
@@ -702,6 +795,11 @@ func _can_push() -> bool:
 ## (Not while it is still ajar from before she came in, nor while it shuts by itself: it offers the hand once it is shut.)
 func _can_wardrobe() -> bool:
 	return state == State.OPENED and wardrobe_stage <= Wardrobe.PARTIALLY_OPEN and not busy and not climax_started and props.wardrobe != null and not _entry_waiting and not _entry_closing
+
+
+## The hand's mark on the knob: as `_can_wardrobe`, and also while the right door still stands ajar before she has come in, and as it swings to (E then is `_on_wardrobe_used`'s).
+func _offer_wardrobe() -> bool:
+	return _can_wardrobe() or (state == State.OPENED and wardrobe_stage <= Wardrobe.PARTIALLY_OPEN and not busy and not climax_started and props.wardrobe != null and (_entry_waiting or _entry_closing))
 
 
 # ============================================================
@@ -1187,18 +1285,18 @@ func _entry_pending() -> bool:
 
 ## The first time she comes into the room the ajar right door shuts by itself, as though pulled to from inside: once she is past the doorway (`ENTRY_INSIDE`) and has had it near the middle of her view for a moment
 ## (`ENTRY_VIEW_CONE`, `ENTRY_DWELL`: so that it is seen to move, not caught at the edge of the picture), or at once if she comes near it (`ENTRY_NEAR`) whatever she looks at. Her view is never touched. It goes
-## from slow to quick over `ENTRY_CLOSE_SECONDS` and lands with a soft knock and the latch; saved as done as it begins (a reload never plays it again, and finds it shut).
+## briskly over `ENTRY_CLOSE_SECONDS` (smoothstep: a pull, eased into the frame) and lands with one quiet bump (nothing while it moves); saved as done as it begins (a reload never plays it again, and finds it shut).
 func _tick_entry(delta: float) -> void:
 	if _entry_closing:
 		_entry_clock += delta
 		var k: float = clampf(_entry_clock / ENTRY_CLOSE_SECONDS, 0.0, 1.0)
-		# (k^2 (2 - k): still at first, still moving when it meets the frame.)
-		_pose_wardrobe(ENTRY_AJAR * (1.0 - k * k * (2.0 - k)))
+		# (Smoothstep: under way at once and quickly, easing into the frame rather than slamming into it.)
+		_pose_wardrobe(ENTRY_AJAR * (1.0 - k * k * (3.0 - 2.0 * k)))
 		if k >= 1.0:
 			_entry_closing = false
 			_pose_wardrobe(0.0)
-			TowerGroundAudio.play_at(tower, &"door_stop", _ward(Vector3(0.03, 1.0, 0.36)), ENTRY_KNOCK_DB, 1.15)
-			_play_wardrobe_latch()
+			# One quiet bump as it lands in the frame, at the door (as though it were pulled to from inside); nothing else.
+			TowerGroundAudio.play_at(tower, &"wardrobe_bump", _ward(ENTRY_LOOK), ENTRY_BUMP_DB, 1.0, false, ENTRY_BUMP_UNIT, 20.0)
 			audio_event.emit(&"wardrobe_entry_shut")
 		return
 	if not _entry_waiting or state != State.OPENED or props.wardrobe == null:
@@ -1294,6 +1392,12 @@ func _place_jacket() -> void:
 ## E on the right door: a few steps to her place (left of its middle, about 30 degrees off its front; none if she is there), her eyes settle on the door by its knob and her hand is on it (`GRIP_SETTLE`), and the door
 ## is the mouse's (`Phase.GRIP`, `_tick_grip`). Nothing opens by itself.
 func _on_wardrobe_used(player: Node) -> void:
+	# Before it has shut by itself: E while it stands ajar pulls it shut in her face (the same silent pull, once); E while it swings to does nothing (one press is one thing).
+	if _entry_waiting and state == State.OPENED and not busy:
+		_begin_entry_close()
+		return
+	if _entry_closing:
+		return
 	if not _can_wardrobe() or not _begin(player):
 		return
 
@@ -1331,7 +1435,7 @@ func _on_wardrobe_used(player: Node) -> void:
 
 
 ## Her view with the door at `angle`: `[eye offset (the gesture's frame), yaw, pitch, fov]`. The eye: `grip_eye_offset` and a slow breath; the gaze: from the seam between the doors at chest height (`LOOK_GRIP`) into the dark of
-## the right-hand side at the same height, where the jacket's collar is (`LOOK_DEEP`), as the door opens (`GAZE_FROM` to `GAZE_TO` degrees: the beam, if it is on, goes with it); the lens: up to `FOV_PUSH` degrees narrower, all of it at the threshold (a slow push-in
+## the right-hand side at the same height, where the jacket's collar is (`LOOK_DEEP`), as the door opens (`GAZE_FROM` to `GAZE_TO` degrees: the beam, if it is on, searches the opening below her gaze, `_beam_target`); the lens: up to `FOV_PUSH` degrees narrower, all of it at the threshold (a slow push-in
 ## that the door itself drives: closing it gives it back).
 func _grip_pose(angle: float) -> Array:
 	var world: Vector3 = _ward_dir(grip_eye_offset(angle)) + Vector3.UP * sin(_breath * BREATH_RATE) * BREATH_DEPTH
@@ -1356,7 +1460,7 @@ func _tick_grip(delta: float) -> void:
 			var pose: Array = _grip_pose(_door_angle)
 			_apply((pose[0] as Vector3) * k, lerpf(_grip_from.x, float(pose[1]), k), lerpf(_grip_from.y, float(pose[2]), k), 0.0)
 			_set_fov(lerpf(_grip_from.z, float(pose[3]), k))
-			_aim_beam(_beam_target(_door_angle))
+			_aim_beam(delta, BEAM_SETTLE_EASE)
 			if _clock >= GRIP_SETTLE:
 				phase = Phase.GRIP
 				_clock = 0.0
@@ -1366,7 +1470,7 @@ func _tick_grip(delta: float) -> void:
 			var pose: Array = _grip_pose(_door_angle)
 			_apply(pose[0] as Vector3, float(pose[1]), float(pose[2]), 0.0)
 			_set_fov(float(pose[3]))
-			_aim_beam(_beam_target(_door_angle))
+			_aim_beam(delta, BEAM_EASE)
 			_tick_hint(delta)
 			if _door_angle >= REVEAL_AT:
 				_begin_reveal()
@@ -1380,27 +1484,125 @@ func _tick_grip(delta: float) -> void:
 				_release_all()
 
 
-## Where her flashlight points with the door at `angle` (`BEAM_ON_DOOR` to her gaze, from `BEAM_FROM` to `BEAM_TO` degrees).
-func _beam_target(angle: float) -> Vector3:
-	var gaze: Vector3 = _ward(LOOK_GRIP.lerp(LOOK_DEEP, smoothstep(GAZE_FROM, GAZE_TO, angle)))
+## Where her flashlight points, `eye` being where her eye is (the world): what she sees through the middle of the opening, at the upper chest of someone standing in there. The line from her eye through the
+## middle of the opening's mouth (between the centre post's edge, the left side of the opening behind the left door's edge, and the right door's free edge, half way through the leaf's thickness, as the door stands
+## now), on to the plane of the rail, `BEAM_HEIGHT` up. (The torch is in her hand, right of and below her eye: aimed at the opening as the torch sees it, its middle would land on what the post hides from her.) Shut,
+## the post's edge and the door's are a couple of centimetres apart and the door stops the beam on the seam, at about the same height.
+func _beam_target(eye: Vector3) -> Vector3:
+	var mouth: Vector3 = Vector3(SignalTowerProps.WARDROBE_MULLION_WIDTH * 0.5, BEAM_HEIGHT, SignalTowerProps.WARDROBE_FRONT)
 	var door: Node3D = props.wardrobe_right_door
-	if door == null:
-		return gaze
-	return door.to_global(BEAM_ON_DOOR).lerp(gaze, smoothstep(BEAM_FROM, BEAM_TO, angle))
+	if door != null and is_instance_valid(door):
+		var edge: Vector3 = props.wardrobe.to_local(door.to_global(Vector3(-SignalTowerProps.WARDROBE_DOOR_WIDTH, BEAM_HEIGHT - SignalTowerProps.WARDROBE_DOOR_BOTTOM, -SignalTowerProps.WARDROBE_DOOR_THICK * 0.5)))
+		mouth = mouth.lerp(edge, 0.5)
+	var from: Vector3 = props.wardrobe.to_local(eye)
+	# (She is always in front of the doors: the line goes in, toward -Z.)
+	var along: float = (SignalTowerProps.WARDROBE_RAIL_Z - from.z) / minf(mouth.z - from.z, -0.01)
+	return _ward(Vector3(from.x + (mouth.x - from.x) * along, BEAM_HEIGHT, SignalTowerProps.WARDROBE_RAIL_Z))
 
 
-## Points her flashlight at `target` (its scripted aim, followed at its own pace: the beam glides there); the aim it had is kept for `_free_beam`. It does nothing to a light that is off.
-func _aim_beam(target: Vector3) -> void:
+## The faint light her flashlight's beam throws back off the wardrobe's wood, while she is at it (from her hand settling on the door to the lean after the reveal: `BOUNCE_PHASES`; not on the step to it, while the flashlight is still dimming for the near wood), so that the door's panels, its edges and the mouth of the
+## opening round the lit spot are not quite black. One small omni light, no shadow, no specular, no fog: it stands where the beam lands, pulled back toward her (`BOUNCE_BACK`) and never inside the doors' line (what
+## hangs in there is lit only from the mouth, from `BOUNCE_MIN_FRONT` or more away), and it is as strong as the beam is (`bounce_fraction` of its energy, in its colour, which the flashlight already dims near surfaces, tinted
+## by the wood): with the flashlight off there is none. It is never switched: it eases in over `BOUNCE_IN_SECONDS` as she takes the door (the room's own light is kept, the wood comes up out of it)
+## It lights the wardrobe and nothing else (2026-12-06): its cull mask is `WARDROBE_LIGHT_LAYER` alone, which every mesh of the wardrobe (carcass, doors, rail, hangers, cap, the jacket) also carries
+## (`_mark_wardrobe_layer`; they stay on their own layers too, so every other light and camera sees them as before). As an unmasked omni it reached 1.7 m round in every direction: the walls beside the wardrobe,
+## the floor and the ceiling came up with the wood as she took the door, which read as the room's light changing. Masked it is a little stronger (`bounce_fraction`), so the opening and the inside of the
+## wardrobe have some depth (still dark: it is a share of the beam's own light, from the mouth).
+## and eases out over `BOUNCE_OUT_SECONDS` when she lets go or the scene moves on (smoothstep both ways: no step in the picture's brightness at either end). Letting go hands her back her view at once, so the light the
+## bounce follows is kept (`_bounce_torch`) until it has faded.
+const BOUNCE_PHASES: Array[int] = [Phase.GRIP_SETTLE, Phase.GRIP, Phase.LET_GO, Phase.REVEAL, Phase.LEAN]
+const BOUNCE_TINT: Color = Color(1.0, 0.8, 0.6)
+const BOUNCE_BACK: float = 0.3
+const BOUNCE_MIN_FRONT: float = 0.12
+const BOUNCE_IN_SECONDS: float = 0.9
+const BOUNCE_OUT_SECONDS: float = 0.8
+## The render layer (1 to 20) only the wardrobe's meshes and its bounce light share (unused by anything else; 20 is the inspection's).
+const WARDROBE_LIGHT_LAYER: int = 12
+@export var bounce_fraction: float = 0.04
+@export var bounce_range: float = 1.7
+
+
+func _tick_bounce(delta: float) -> void:
+	var wanted: bool = int(phase) in BOUNCE_PHASES
+	_bounce_mix = move_toward(_bounce_mix, 1.0 if wanted else 0.0, delta / (BOUNCE_IN_SECONDS if wanted else BOUNCE_OUT_SECONDS))
+	var held: SpotLight3D = _torch() as SpotLight3D
+	if held != null:
+		_bounce_torch = held
+	var light: SpotLight3D = _bounce_torch if _bounce_torch != null and is_instance_valid(_bounce_torch) else null
+	if _bounce_mix <= 0.0:
+		_bounce_torch = null
+	if _bounce_mix <= 0.0 or light == null or not light.is_visible_in_tree() or props == null or props.wardrobe == null:
+		if bounce_light != null:
+			bounce_light.visible = false
+		return
+
+	var first: bool = bounce_light == null or not bounce_light.visible
+	if first:
+		_mark_wardrobe_layer()
+	if bounce_light == null:
+		bounce_light = OmniLight3D.new()
+		bounce_light.name = "WardrobeBounce"
+		bounce_light.shadow_enabled = false
+		bounce_light.light_specular = 0.0
+		bounce_light.light_indirect_energy = 0.0
+		bounce_light.light_volumetric_fog_energy = 0.0
+		bounce_light.light_cull_mask = 1 << (WARDROBE_LIGHT_LAYER - 1)
+		tower.add_child(bounce_light)
+	bounce_light.omni_range = bounce_range
+	# Where the beam lands (the player's own body aside), pulled back toward her, and kept on the room's side of the doors.
+	var direction: Vector3 = -light.global_basis.z
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(light.global_position, light.global_position + direction * 4.0)
+	var body: CollisionObject3D = (_player if _player != null and is_instance_valid(_player) else get_tree().get_first_node_in_group(&"player")) as CollisionObject3D
+	if body != null:
+		query.exclude = [body.get_rid()]
+	var hit: Dictionary = light.get_world_3d().direct_space_state.intersect_ray(query)
+	var spot: Vector3 = (hit["position"] as Vector3) if not hit.is_empty() else light.global_position + direction * 1.0
+	var local: Vector3 = props.wardrobe.to_local(spot - direction * BOUNCE_BACK)
+	local.z = maxf(local.z, SignalTowerProps.WARDROBE_DEPTH * 0.5 + BOUNCE_MIN_FRONT)
+	var target: Vector3 = props.wardrobe.to_global(local)
+	bounce_light.global_position = target if first else bounce_light.global_position.lerp(target, 1.0 - exp(-8.0 * delta))
+	var colour: Color = light.light_color * BOUNCE_TINT
+	bounce_light.light_color = Color(colour.r, colour.g, colour.b, 1.0)
+	bounce_light.light_energy = bounce_fraction * light.light_energy * smoothstep(0.0, 1.0, _bounce_mix)
+	bounce_light.visible = true
+
+
+## Every mesh of the wardrobe (and the jacket in it) also on `WARDROBE_LIGHT_LAYER`, the only layer its bounce light lights (their own layers are kept).
+func _mark_wardrobe_layer() -> void:
+	if props == null or props.wardrobe == null:
+		return
+	for node: Node in props.wardrobe.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).set_layer_mask_value(WARDROBE_LIGHT_LAYER, true)
+
+
+## Her flashlight (the node that aims the beam), or null.
+func _torch() -> Node3D:
 	var light: Node3D = _player.get("flashlight_controller") as Node3D if _player != null and is_instance_valid(_player) else null
-	if light == null or not (&"scripted_aim_on" in light):
+	return light if light != null and is_instance_valid(light) and (&"scripted_aim_on" in light) else null
+
+
+## Points her flashlight into the wardrobe (`_beam_target`) through its scripted aim: `_beam_dir` turns toward it, closing on it at `rate` a second and never faster than `BEAM_TURN_MAX`, from the light's own
+## direction as it is taken (the flashlight lerps a point it aims at: one on the door just ahead swapped for one far behind it would swing the beam unevenly, so the far point starts on the same line). The aim
+## it had is kept for `_free_beam`. A light that is off is aimed all the same (nothing shows): switched on, its beam is where it should be.
+func _aim_beam(delta: float, rate: float) -> void:
+	var light: Node3D = _torch()
+	if light == null:
 		return
 	if not _beam_taken:
 		_beam_taken = true
 		_beam_prev = [light.get("scripted_aim_on"), light.get("scripted_aim_direction"), light.get("scripted_aim_speed")]
-		light.set("scripted_aim_speed", 1.0)
-	var to: Vector3 = target - light.global_position
+		_beam_dir = -light.global_basis.z
+		# The light keeps close behind the turning direction (its own easing on top would only add lag).
+		light.set("scripted_aim_speed", 3.0)
+	var camera: Camera3D = _movement.get("camera") as Camera3D if _movement != null and is_instance_valid(_movement) else null
+	var to: Vector3 = _beam_target(camera.global_position if camera != null else light.global_position) - light.global_position
 	if to.length() > 0.05:
-		light.set("scripted_aim_direction", to.normalized())
+		var want: Vector3 = to.normalized()
+		var off: float = _beam_dir.angle_to(want)
+		if off > 0.0001:
+			var turn: float = minf(off * (1.0 - exp(-rate * delta)), deg_to_rad(BEAM_TURN_MAX) * delta)
+			_beam_dir = _beam_dir.slerp(want, turn / off).normalized()
+	light.set("scripted_aim_direction", _beam_dir)
 	light.set("scripted_aim_on", true)
 
 
@@ -1409,7 +1611,7 @@ func _free_beam() -> void:
 	if not _beam_taken:
 		return
 	_beam_taken = false
-	var light: Node3D = _player.get("flashlight_controller") as Node3D if _player != null and is_instance_valid(_player) else null
+	var light: Node3D = _torch()
 	if light == null or not is_instance_valid(light) or _beam_prev.size() < 3:
 		return
 	light.set("scripted_aim_on", _beam_prev[0])
@@ -1426,20 +1628,20 @@ func _drive_door(delta: float) -> void:
 	_drag_budget -= absf(step)
 	_door_target = clampf(_door_target + step, 0.0, DOOR_MAX)
 	_drag_pending = 0.0
+	var was: float = _door_angle
 	_door_angle = lerpf(_door_angle, _door_target, 1.0 - exp(-DRAG_SMOOTHING * delta))
 	if absf(_door_angle - _door_target) < 0.01:
 		_door_angle = _door_target
+	_door_speed = (_door_angle - was) / maxf(delta, 0.0001)
 	_pose_wardrobe(_door_angle)
 	if _latched and _door_angle > LATCH_AT:
 		_latched = false
-		_play_wardrobe_latch()
 		audio_event.emit(&"wardrobe_latch")
 	elif not _latched and _door_target <= SHUT_BELOW and _door_angle <= SHUT_BELOW:
 		_latched = true
 		_door_angle = 0.0
 		_door_target = 0.0
 		_pose_wardrobe(0.0)
-		_play_wardrobe_latch()
 		audio_event.emit(&"wardrobe_shut")
 
 
@@ -1545,8 +1747,8 @@ func wardrobe_hint_text() -> String:
 	return _hint.get_text() if _hint != null and is_instance_valid(_hint) else ""
 
 
-## The door is open far enough to see it whole (`REVEAL_AT`): the mouse lets it go (nothing more is read), it swings on to `WARDROBE_OPEN` under its own weight, easing to a stop (`REVEAL_SWING`), and her view goes from
-## the dark by its collar to its chest (`JACKET_LOOK`): she leans on into the gap (`REVEAL_STEP`), the lens coming back to its own (the push-in is over).
+## The door is open far enough for the shape in there to be a figure (`REVEAL_AT`): the mouse lets it go (nothing more is read), it swings on to `WARDROBE_OPEN` from the speed her hand gave it, easing to a stop
+## (`REVEAL_SWING`, `_swing_at`), and her view goes from the dark by its collar to its chest (`JACKET_LOOK`): she leans on into the gap (`REVEAL_STEP`), the lens coming back to its own (the push-in is over).
 ## Saved as seen; her line a moment later; then the lean, the steps overhead, the scream, the shutter. Once.
 func _begin_reveal() -> void:
 	_hide_hint()
@@ -1559,6 +1761,7 @@ func _begin_reveal() -> void:
 	_lock_flashlight_key()
 	_free_beam()
 	_swing_from = _door_angle
+	_swing_speed = maxf(_door_speed, 0.0)
 	_fov_from = _fov_now()
 	var held: Vector3 = _eye_now
 	var step: Vector3 = _ward_dir(REVEAL_STEP)
@@ -1580,8 +1783,7 @@ func _tick_reveal(delta: float) -> void:
 	var view: Vector3 = _view_curve.sample(_clock)
 	_apply(_eye_curve.sample(_clock), _view_base.x + view.x, _view_base.y + view.y, view.z)
 	if _clock <= REVEAL_SWING + delta:
-		var k: float = clampf(_clock / REVEAL_SWING, 0.0, 1.0)
-		_door_angle = lerpf(_swing_from, WARDROBE_OPEN, 1.0 - pow(1.0 - k, 3.0))
+		_door_angle = _swing_at(clampf(_clock / REVEAL_SWING, 0.0, 1.0))
 		_pose_wardrobe(_door_angle)
 	_set_fov(lerpf(_fov_from, PlayerMovementController.BASE_FOV, smoothstep(0.0, REVEAL_FOV_SECONDS, _clock)))
 	if not _line_started and _clock >= REVEAL_LINE_AT:
@@ -1597,6 +1799,16 @@ func _tick_reveal(delta: float) -> void:
 
 
 var _line_started: bool = false
+
+
+## The door's angle `k` of the way through the reveal's swing (0 to 1): from where the hand left it, going on at the speed it had (`_swing_speed`), to `WARDROBE_OPEN`, coming to rest there (a cubic: no jump in where it
+## is or how fast it goes; the hand's speed is held to three times the swing's mean, beyond which it would overshoot and come back). Left still at the threshold it gathers speed and slows again.
+func _swing_at(k: float) -> float:
+	var span: float = WARDROBE_OPEN - _swing_from
+	var push: float = clampf(_swing_speed * REVEAL_SWING, 0.0, maxf(span, 0.0) * 3.0)
+	var k2: float = k * k
+	var k3: float = k2 * k
+	return _swing_from * (2.0 * k3 - 3.0 * k2 + 1.0) + push * (k3 - 2.0 * k2 + k) + WARDROBE_OPEN * (3.0 * k2 - 2.0 * k3)
 
 
 ## Slowly, toward it: she leans on in (`LEAN_IN`, her eyes on it), as though she will reach out and touch it (no hand, nothing is taken). About two seconds, eased; the upstairs event starts in the last part of it
@@ -1620,23 +1832,6 @@ func _tick_lean(delta: float) -> void:
 	_apply(_eye_curve.sample(_clock), _view_base.x + view.x, _view_base.y + view.y, view.z)
 	if _clock >= LEAN_EVENT_AT and not climax_started:
 		_start_climax()
-
-
-## The wardrobe's latch: the front door's own handle recording (`DoorController.handle_sound_b`), smaller and quieter, at the right door's knob.
-func _play_wardrobe_latch() -> void:
-	var stream: AudioStream = lower_door.handle_sound_b if lower_door != null else null
-	if stream == null or props.wardrobe_right_door == null:
-		return
-	var sound: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-	sound.stream = stream
-	sound.volume_db = LATCH_DB
-	sound.pitch_scale = LATCH_PITCH
-	sound.unit_size = 4.0
-	sound.max_distance = 20.0
-	tower.add_child(sound)
-	sound.global_position = props.wardrobe_right_door.to_global(Vector3(-(SignalTowerProps.WARDROBE_DOOR_WIDTH - SignalTowerProps.WARDROBE_KNOB_IN), SignalTowerProps.WARDROBE_KNOB_HEIGHT - SignalTowerProps.WARDROBE_DOOR_BOTTOM, 0.03))
-	sound.finished.connect(sound.queue_free)
-	sound.play()
 
 
 ## What the wardrobe offers can be used from a script (a test, a debug command): E on its right door. (If it has not yet shut by itself, it is shut first, silently: `_settle_entry`.)
@@ -1753,9 +1948,10 @@ func _tick_climax(delta: float) -> void:
 func _fire_beat(beat: StringName) -> void:
 	match beat:
 		&"steps":
-			# The state is DONE from here: no reload plays it again.
+			# The state is DONE from here: no reload plays it again. The cabin's door is unlocked and swings open with the steps (the same moment: a save never has one without the other).
 			_set_wardrobe(Wardrobe.DISTURBANCE_COMPLETE)
 			_set_state(State.DONE)
+			_open_upper_door()
 			_update_interactables()
 			_cl_mover = Node3D.new()
 			_cl_mover.name = "UpstairsSound"
@@ -1769,6 +1965,8 @@ func _fire_beat(beat: StringName) -> void:
 		&"scream":
 			if _cl_mover != null and is_instance_valid(_cl_mover):
 				TowerGroundAudio.play_region(_cl_mover, &"scream", _cl_mover.global_position, -1.0, 1.0, 0.18, TowerGroundAudio.CEILING_BUS, 3.5, 25.0)
+			# The forest out and the hum in, from this instant.
+			_begin_presence(0.0, PRESENCE_RAMP_SECONDS)
 			audio_event.emit(&"scream")
 		&"sophia_line":
 			CaptionManager.say(LINE_SOPHIA, 1.6)
@@ -1784,11 +1982,12 @@ func _fire_beat(beat: StringName) -> void:
 				_cl_mover.queue_free()
 			_cl_mover = null
 			climax_finished.emit()
-			_begin_presence(PRESENCE_AFTER_END)
+			# (Begun at the scream; this only covers a scream that could not begin it.)
+			_begin_presence(0.0, PRESENCE_RAMP_SECONDS)
 
 
 ## The hum at Sophia's camera upstairs (`PolaroidPresence`), once: never before this encounter is over, never once the cabin has been played or its photography has begun.
-func _begin_presence(delay: float) -> void:
+func _begin_presence(delay: float, ramp: float = 0.0) -> void:
 	if _presence_spent or (presence != null and is_instance_valid(presence)) or _tower_done() or tower == null:
 		return
 	var sequence: Node = tower.get_node_or_null("CameraSequence")
@@ -1797,7 +1996,7 @@ func _begin_presence(delay: float) -> void:
 	presence = PolaroidPresence.new()
 	presence.name = "PolaroidPresence"
 	tower.add_child(presence)
-	presence.begin(_polaroid_at(), _upstairs().y, delay, sequence, tower)
+	presence.begin(_polaroid_at(), _upstairs().y, delay, sequence, tower, ramp)
 	presence.ended.connect(func() -> void:
 		_presence_spent = true
 		presence = null)

@@ -900,7 +900,7 @@ msgid "READABLE_RECIPE"
 msgstr "[b]SOPA DE BATATA[/b]\n\nQuatro batatas, uma cebola pequena, dois dentes de alho e uma colher de manteiga.\n\nCobrir com água e cozinhar até as batatas desmancharem. Amassar algumas dentro da panela para engrossar.\n\nO sal só no fim. Sua mãe tinha razão.\n\n* * *\n\nVocê não queria que eu ajudasse. Disse que eu ia descobrir a surpresa.\n\nAcabei descascando as batatas enquanto você cuidava do fogão. Toda vez que provava, fazia aquela cara. Eu perguntava o que estava faltando e você dizia que não sabia. Só que não estava igual.\n\nEu repeti o prato. Foi quando você finalmente parou de pedir desculpa pela sopa.\n\nDepois derramou água no chão levando a panela para a pia. Escorregou antes que eu alcançasse o pano.\n\nQuando me abaixei para olhar o corte na sua testa, você estava olhando por cima do meu ombro.\n\nPerguntou por que eu tinha chamado a Juliana.\n\nDisse que ela estava diante da pia, com um papel aberto nas mãos. Que não levantava os olhos, mesmo quando você falava com ela.\n\nEu me virei. Não havia ninguém.\n\nFui buscar outro pano na despensa. Quando voltei, você tinha se levantado. Não quis mais sentar de costas para a pia.\n\nNo dia seguinte, você só me perguntou se eu tinha gostado mesmo da sopa.\n\nSophia"
 
 msgid "READABLE_PANTRY_NOTE"
-msgstr "Presos dentro desta despensa minúscula e escura enquanto sua família gritava uns com os outros na sala de jantar.\n\nO ar estava empoeirado e cheirava a madeira velha. Suas mãos tremiam nas minhas enquanto prendíamos a respiração, com medo de que alguém abrisse a porta e nos flagrasse.\n\nQuando você finalmente se inclinou e me beijou no escuro total, os gritos lá fora sumiram em nada. Lembro de pensar, bem ali, que eu nunca quis voltar para aquele corredor.\n\nS."
+msgstr "Presos dentro desta despensa minúscula e escura enquanto sua família gritava uns com os outros na sala de jantar.\n\nO ar estava empoeirado e cheirava a madeira velha. Suas mãos tremiam nas minhas enquanto prendíamos a respiração, com medo de que alguém abrisse a porta e nos flagrasse.\n\nQuando você finalmente se inclinou e me beijou no escuro total, os gritos lá fora sumiram em nada. Lembro de pensar, bem ali, que eu nunca quis voltar para aquele corredor.\n\nSophia"
 
 msgid "READABLE_NOTE_CAPSULE"
 msgstr "Para abrir daqui a cinco anos.\n\nSophia,\n\nGuardei o anúncio com as outras coisas.\n\nLiguei outra vez. Ainda não venderam. Vou pedir as medidas do quarto.\n\nLucas"
@@ -1105,23 +1105,14 @@ msgstr "Uma pesada chave de latão, com a argola polida por polegares pequenos. 
 
 # Signal tower: the children's headquarters
 
-msgid "ITEM_JULIANA_NOTE_NAME"
-msgstr "Bilhete da Juliana"
+msgid "ITEM_SIGNAL_LOGBOOK_NAME"
+msgstr "Livro da Torre"
 
-msgid "ITEM_JULIANA_NOTE_DESCRIPTION"
-msgstr "Uma folha arrancada de um caderno escolar, dobrada uma vez e deixada na gaveta da mesa. Um rostinho de franja está desenhado no canto."
+msgid "ITEM_SIGNAL_LOGBOOK_DESCRIPTION"
+msgstr "Um livro de ocorrências da ferrovia, de capa de pano gasta, deixado aberto sobre a mesa nas últimas páginas escritas."
 
-msgid "READABLE_JULIANA_NOTE"
-msgstr "Outubro de 1989. A mulher do açougueiro disse à Sophia, no mercado, que eu tenho olhos mortos como os pássaros que se afogam no reservatório quando chove forte. A Sophia não ficou brava nem gritou. Só sorriu, deu uma mordida demorada na maçã e disse: 'A Juliana enxerga as coisas que vocês têm medo demais de olhar.' Depois me entregou o miolo e mandou plantar bem atrás da torre de sinalização, para vermos crescer no meio do cascalho. Ela é a única pessoa que não baixa a voz quando eu entro numa sala. — Juliana"
-
-msgid "ITEM_SOPHIA_NOTE_NAME"
-msgstr "Carta Dobrada da Sophia"
-
-msgid "ITEM_SOPHIA_NOTE_DESCRIPTION"
-msgstr "Uma folha de papel quadriculado dobrada em quatro, deixada sobre a almofada do banco com um canto virado para trás."
-
-msgid "READABLE_SOPHIA_NOTE"
-msgstr "Para a Chefe de Operações do QG Nº 1: Ouvi meu pai conversando com o chefe da estação ontem à noite. Eles acham que a cidade vai fechar a linha norte antes do inverno porque o chão não para de se mexer debaixo dos dormentes. Meu pai disse que este lugar foi construído sobre uma crosta oca que está desabando devagar. Eu disse que ele estava sendo paranoico. Mas se os trilhos desabarem e os trens pararem de vir, nós vamos ficar com esta torre, Juli. Vamos trancar a porta de baixo, puxar a escada e deixar a neblina engolir o resto do vale. — Sophia"
+msgid "READABLE_SIGNAL_LOGBOOK"
+msgstr "[b]LIVRO DE OCORRÊNCIAS[/b]\n\n[b]17/09[/b]\nA luz da casa a leste acendeu de novo. Não lembro de ter visto ninguém entrar ou sair de lá.\n\n[b]19/09[/b]\nFui pela trilha tentar encontrar a casa. Andei até escurecer, mas não encontrei nada. Da torre ela parece bem mais perto.\n\n[b]21/09[/b]\nA luz continua acesa. Ontem fiquei olhando pela janela até tarde. Hoje tentei não olhar."
 
 msgid "ITEM_THERMOS_NAME"
 msgstr "Garrafa Térmica Gasta"
@@ -1463,7 +1454,7 @@ msgid "ITEM_PHOTO_EVENING_DESCRIPTION"
 msgstr "Juliana perto da fogueira, rindo, a mão erguida para a câmera. A Sophia guardou mesmo assim."
 
 msgid "PHOTO_NOTE_EVENING"
-msgstr "Você tava olhando pra mim, não pra câmera.\n\n— S."
+msgstr "Você tava olhando pra mim, não pra câmera.\n\n— Sophia"
 
 msgid "ITEM_PHOTO_SOPHIA_NAME"
 msgstr "Polaroid: Dormindo"
@@ -1472,7 +1463,7 @@ msgid "ITEM_PHOTO_SOPHIA_DESCRIPTION"
 msgstr "Juliana dormindo no colchonete, uma passagem de trem escorregando da mão aberta. A Sophia tirou antes de sair."
 
 msgid "PHOTO_NOTE_SOPHIA"
-msgstr "Você dormiu segurando a passagem do 0412 de novo.\n\nVou subir na torre de sinalização ver se aquela casa estranha tá com a luz acesa. Cinco minutos, prometo.\n\n— S."
+msgstr "Você dormiu segurando a passagem do 0412 de novo.\n\nVou subir na torre de sinalização ver se aquela casa estranha tá com a luz acesa. Cinco minutos, prometo.\n\n— Sophia"
 
 msgid "PHOTO_DETAIL_SOPHIA"
 msgstr "No álbum aberto, uma foto pequena de uma casa. Uma janela está acesa."

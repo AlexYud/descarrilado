@@ -9,6 +9,9 @@ extends Node3D
 ##   - the forest's wind and night chorus are taken down by `DUCK_DB` (-34 dB: all but inaudible). That is done by asking `OutdoorAmbience` (`set_hush`, the same named request the tower's photographs use) for the hush that gives that
 ##     decibel level at each moment (its curve is -80 dB * hush^1.5), so it touches the one bus the outdoors goes through and nothing else: not the master, not the dialogue, the interactions, the other horror sounds or the tower's own.
 ## After the six seconds the level as set stays where it is; what changes as she moves is only where she hears it from (below).
+## **At the scream** (2026-12-06) the ground floor's disturbance begins it with a shorter swell (`begin`'s `ramp_seconds`: `TowerGroundEncounter.PRESENCE_RAMP_SECONDS`, 3 s): the hum and the forest's drop are on the same clock,
+## so the forest goes away and the hum comes up together, from the first instant of the scream, the hum still rising through it and reaching its level by the shutter. A game loaded with the disturbance over begins it with the
+## six seconds.
 ##
 ## **Where from, and through what.** The hum is a 3-D sound at the camera (Godot's inverse distance model: its level as set within `UNIT_SIZE`, falling away beyond). It always goes through its own bus, `BUS` (sent to the master), whose low-pass
 ## and level follow how much is between her and the cabin (`muffle()`, 0 to 1, smoothed): below the cabin's floor (the ground floor, the forest round it, the foot of the ramp) all of it, so the hum is dull and low, felt through the floor
@@ -106,6 +109,8 @@ var _release_left: float = -1.0
 var _release_from: float = 0.0
 ## Seconds since the presence began sounding (the ramp's clock).
 var _ramp_clock: float = 0.0
+## How long the swell is (seconds): `RAMP_SECONDS` unless `begin` was given another.
+var ramp_seconds: float = RAMP_SECONDS
 ## The tension: its two players, which leads, when the leading one began and when the layer began (on `_clock`), its step now (dB), and the hum's settling under it (0 to 1).
 var tension_on: bool = false
 var _tension: Array[AudioStreamPlayer] = []
@@ -120,8 +125,9 @@ var _was_running: bool = false
 
 
 ## Begins the presence at `at` (the camera) after `delay` seconds; `cabin_floor_y` is the height of the cabin's floor (the listener below it hears through the floor); `sequence` is the cabin's photography; `cabin` (the tower) gives the cabin's
-## walls (its origin the middle of the cabin's 4 x 4 m, its axes the walls').
-func begin(at: Vector3, cabin_floor_y: float, delay: float, sequence: Node, cabin: Node3D = null) -> void:
+## walls (its origin the middle of the cabin's 4 x 4 m, its axes the walls'); `ramp` is the swell's length (seconds; 0 or less: `RAMP_SECONDS`).
+func begin(at: Vector3, cabin_floor_y: float, delay: float, sequence: Node, cabin: Node3D = null, ramp: float = 0.0) -> void:
+	ramp_seconds = ramp if ramp > 0.0 else RAMP_SECONDS
 	ensure_bus()
 	global_position = at
 	floor_y = cabin_floor_y
@@ -194,9 +200,9 @@ func _process(delta: float) -> void:
 	_update_duck(delta)
 
 
-## The six seconds' curve: 0 to 1 over `RAMP_SECONDS`, a smoothstep (slow at both ends), applied to levels in decibels.
+## The swell's curve: 0 to 1 over `ramp_seconds`, a smoothstep (slow at both ends), applied to levels in decibels.
 func ramp() -> float:
-	var p: float = clampf(_ramp_clock / RAMP_SECONDS, 0.0, 1.0)
+	var p: float = clampf(_ramp_clock / ramp_seconds, 0.0, 1.0)
 	return p * p * (3.0 - 2.0 * p)
 
 

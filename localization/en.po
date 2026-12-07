@@ -900,7 +900,7 @@ msgid "READABLE_RECIPE"
 msgstr "[b]POTATO SOUP[/b]\n\nFour potatoes, one small onion, two cloves of garlic, and a spoonful of butter.\n\nCover with water and cook until the potatoes fall apart. Mash a few in the pan to thicken the soup.\n\nAdd the salt at the end. Your mother was right.\n\n* * *\n\nYou didn't want me to help. You said I'd spoil the surprise.\n\nI ended up peeling the potatoes while you watched the stove. Every time you tasted it, you made that face. I'd ask what was missing and you'd say you didn't know. It just wasn't the same.\n\nI had a second helping. That was when you finally stopped apologizing for the soup.\n\nThen you spilled water on the floor carrying the pan to the sink. You slipped before I could reach the cloth.\n\nWhen I crouched down to look at the cut on your forehead, you were looking over my shoulder.\n\nYou asked why I'd invited Juliana.\n\nYou said she was standing at the sink with a sheet of paper open in her hands. That she wouldn't look up, even when you spoke to her.\n\nI turned around. There was nobody there.\n\nI went to get another cloth from the pantry. When I came back, you'd stood up. You didn't want to sit with your back to the sink anymore.\n\nThe next day, all you asked was whether I'd really liked the soup.\n\nSophia"
 
 msgid "READABLE_PANTRY_NOTE"
-msgstr "Trapped inside this tiny dark pantry while your family yelled at each other in the dining room.\n\nThe air was dusty and smelled like old wood. Your hands were shaking in mine while we held our breath, terrified someone would pull the door open and catch us.\n\nWhen you finally leaned down and kissed me in the pitch dark, the shouting outside just faded away into nothing. I remember thinking right then that I never wanted to step back out into that hallway.\n\nS."
+msgstr "Trapped inside this tiny dark pantry while your family yelled at each other in the dining room.\n\nThe air was dusty and smelled like old wood. Your hands were shaking in mine while we held our breath, terrified someone would pull the door open and catch us.\n\nWhen you finally leaned down and kissed me in the pitch dark, the shouting outside just faded away into nothing. I remember thinking right then that I never wanted to step back out into that hallway.\n\nSophia"
 
 msgid "READABLE_NOTE_CAPSULE"
 msgstr "To be opened in five years.\n\nSophia,\n\nI kept the advertisement with the other things.\n\nI called again. They still haven't sold it. I'll ask for the bedroom measurements.\n\nLucas"
@@ -1105,23 +1105,14 @@ msgstr "A heavy brass key, its bow rubbed bright by small thumbs. Stamped along 
 
 # Signal tower: the children's headquarters
 
-msgid "ITEM_JULIANA_NOTE_NAME"
-msgstr "Juliana's Note"
+msgid "ITEM_SIGNAL_LOGBOOK_NAME"
+msgstr "Tower Logbook"
 
-msgid "ITEM_JULIANA_NOTE_DESCRIPTION"
-msgstr "A page torn from a school notebook, folded once and left in the desk drawer. A small face with a fringe is drawn in the corner."
+msgid "ITEM_SIGNAL_LOGBOOK_DESCRIPTION"
+msgstr "A railway occurrence book in worn cloth boards, left open on the desk at its last written pages."
 
-msgid "READABLE_JULIANA_NOTE"
-msgstr "October 1989. The butcher's wife told Sophia at the market that I have dead eyes like the birds that drown in the reservoir during heavy rain. Sophia didn't get angry or shout. She just smiled, took a long bite of her apple, and said, 'Juliana sees the things you're too afraid to look at.' Then she handed me the core and told me to plant it right behind the signal tower so we could watch it grow out of the gravel. She is the only person who doesn't lower her voice when I walk into a room. — Juliana"
-
-msgid "ITEM_SOPHIA_NOTE_NAME"
-msgstr "Sophia's Folded Letter"
-
-msgid "ITEM_SOPHIA_NOTE_DESCRIPTION"
-msgstr "A sheet of graph paper folded in four, left on the bench cushion with one corner turned back."
-
-msgid "READABLE_SOPHIA_NOTE"
-msgstr "To the Chief Operator of HQ No. 1: I overheard my father talking to the station master last night. They think the town is going to close the northern line before winter because the ground keeps shifting under the ties. My father said this place is built on a hollow crust that is slowly caving in. I told him he was being paranoid. But if the tracks do collapse and the trains stop coming, we are keeping this tower, Juli. We will lock the bottom door, pull up the stairs, and let the fog swallow the rest of the valley. — Sophia"
+msgid "READABLE_SIGNAL_LOGBOOK"
+msgstr "[b]SIGNAL OPERATOR'S LOG[/b]\n\n[b]September 17[/b]\nThe light in the house to the east came on again. I don't remember seeing anyone go in or out.\n\n[b]September 19[/b]\nI followed the trail to find the house. Walked until dark, but found nothing. From the tower, it looks much closer.\n\n[b]September 21[/b]\nThe light is still on. Yesterday I spent hours watching it from the window. Today I tried not to look."
 
 msgid "ITEM_THERMOS_NAME"
 msgstr "Weathered Thermos"
@@ -1463,7 +1454,7 @@ msgid "ITEM_PHOTO_EVENING_DESCRIPTION"
 msgstr "Juliana by the fire, laughing, her hand up at the lens. Sophia kept it anyway."
 
 msgid "PHOTO_NOTE_EVENING"
-msgstr "You were looking at me, not at the camera.\n\n— S."
+msgstr "You were looking at me, not at the camera.\n\n— Sophia"
 
 msgid "ITEM_PHOTO_SOPHIA_NAME"
 msgstr "Polaroid: Asleep"
@@ -1472,7 +1463,7 @@ msgid "ITEM_PHOTO_SOPHIA_DESCRIPTION"
 msgstr "Juliana asleep on her bedroll, a train ticket slipping from her open hand. Sophia took it before she went out."
 
 msgid "PHOTO_NOTE_SOPHIA"
-msgstr "You fell asleep holding your 0412 ticket again.\n\nI'm going up the signal tower to see if that strange house has its light on. Five minutes, I promise.\n\n— S."
+msgstr "You fell asleep holding your 0412 ticket again.\n\nI'm going up the signal tower to see if that strange house has its light on. Five minutes, I promise.\n\n— Sophia"
 
 msgid "PHOTO_DETAIL_SOPHIA"
 msgstr "In the open album, a small photograph of a house. One window is lit."

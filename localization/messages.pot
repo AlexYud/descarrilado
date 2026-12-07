@@ -965,22 +965,13 @@ msgstr ""
 
 # Signal tower: the children's headquarters
 
-msgid "ITEM_JULIANA_NOTE_NAME"
+msgid "ITEM_SIGNAL_LOGBOOK_NAME"
 msgstr ""
 
-msgid "ITEM_JULIANA_NOTE_DESCRIPTION"
+msgid "ITEM_SIGNAL_LOGBOOK_DESCRIPTION"
 msgstr ""
 
-msgid "READABLE_JULIANA_NOTE"
-msgstr ""
-
-msgid "ITEM_SOPHIA_NOTE_NAME"
-msgstr ""
-
-msgid "ITEM_SOPHIA_NOTE_DESCRIPTION"
-msgstr ""
-
-msgid "READABLE_SOPHIA_NOTE"
+msgid "READABLE_SIGNAL_LOGBOOK"
 msgstr ""
 
 msgid "ITEM_THERMOS_NAME"

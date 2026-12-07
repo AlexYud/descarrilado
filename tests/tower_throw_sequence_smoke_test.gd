@@ -270,6 +270,11 @@ func _play(throw: TowerThrowSequence, seq: TowerCameraSequence, camera: TowerPol
 	_expect(camera.broken.visible and not camera.intact.visible and not camera.can_interact(player), tag + "the camera lies broken, not to be used again")
 	_expect(throw.dropped_print == null and seq.print_card == null, tag + "there is no print in her hand to drop and none on the floor: the photographs were looked at and are gone")
 	_expect(not _has_person_in_tower(), tag + "Sophia is nowhere in the picture: nothing of her is built")
+	var drops_left: int = 0
+	for drop: Node in tower.find_children("WindowDrop*", "", true, false):
+		if not drop.is_queued_for_deletion() and ((drop as Node3D).visible or ((drop as WindowDrop).lamp != null and (drop as WindowDrop).lamp.light_energy > 0.0)):
+			drops_left += 1
+	_expect(drops_left == 0, tag + "the body that dropped past the window and its light are gone (%d left)" % drops_left)
 
 	if not fallback:
 		# Handed on: black, the player still held until Part D restores them.
