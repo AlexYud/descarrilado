@@ -4,7 +4,7 @@ class_name CampWaiting
 ## Sitting down to wait for Sophia (built by `FigClearingProps`), and the one small thing in the camp that is not as it was left.
 ##
 ## **Sitting.** From her arrival in the camp (Sophia's photograph read or not; only the cup below waits for `puzzles/fig_departure_done`) until the tower's cinematic has been played, the log south of the fire (`Seat2`) offers "Sit", once in each evening of the camp
-## (the first clearing and the altered one, each saved apart: `FigClearingProps.done_key`): until the wait has been had (in the first clearing her line said; at the altered camp the one among the trees seen), it is offered again. She sits ON the log with
+## (the first clearing and the altered one, each saved apart: `FigClearingProps.done_key`): until the wait has been had (in the first clearing her line said; at the altered camp the one behind the tent found in the beam during that sitting), it is offered again. She sits ON the log with
 ## the fire in front of her, whichever side she came from, and how she gets there depends on where she stands (read from the real geometry, see `plan_route`):
 ##   - **From the fire's side of the log** (`FRONT`): she walks up to the log, looks down at it, turns round with her back to it, takes her time, and lowers herself onto it. About 4.7 s from the moment she is at the log.
 ##   - **From behind the log** (`STEP_OVER`): she slows, looks down at the log, shifts her weight, lifts a leg over it, transfers her weight, brings the other leg across (the body really goes over the log: its collision is
@@ -211,7 +211,8 @@ func is_sit_done() -> bool:
 
 
 ## What makes a sit THE wait of its evening (saved when she stands up after it; a shorter one leaves the log offered): in the first clearing, Juliana's line ("Five minutes...") has been said;
-## at the altered camp, the one among the trees has been seen (`ClearingWatcher`: until then it comes again each time she sits).
+## at the altered camp, the one behind the tent has been found in the beam during this sitting (`ClearingWatcher.seen_this_sit`: until then it comes again each time she sits; its saved record
+## `fig_camp_watcher_seen`, from any earlier sitting or build, does not count).
 func _sit_complete() -> bool:
 	if props == null:
 		return false
@@ -220,7 +221,8 @@ func _sit_complete() -> bool:
 		FigClearingProps.VISIT_A:
 			return _line_said
 		FigClearingProps.VISIT_B:
-			return ClearingWatcher.is_seen()
+			var watcher: ClearingWatcher = props.get_node_or_null("ClearingWatcher") as ClearingWatcher
+			return watcher != null and watcher.seen_this_sit
 	return false
 
 

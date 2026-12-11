@@ -2,23 +2,29 @@ extends Node3D
 class_name SilhouetteFigure
 
 ## Someone standing, as a black silhouette: the project's rigged basic model (`basic_model_rigged.tscn`) posed upright with the arms at its sides and drawn in one flat black that no light touches, nothing of the mesh to be read but its outline.
-## It is used twice by the signal tower's photographs: standing in the lit window of the far house (`DistantHouse`, clipped to the window so that the body stops at the sill), and, much closer, as the head and shoulders that
+## It is used twice by the signal tower's photographs: standing in the lit room of the far house (`DistantHouse`: the wall under the window hides it from the hips down), and, much closer, as the head and shoulders that
 ## are suddenly there in the viewfinder (`TowerCameraSequence`; a faint cold rim along its edges and nothing else, so that the shape is found against the dark and the low-poly body is never seen).
 ## Built facing +Z, its origin at the middle of the pelvis (the model's feet are 0.975 under it, the top of the head 0.855 over it).
 
 const MODEL: String = "res://assets/models/characters/basic_model/basic_model_rigged.tscn"
 const PREFIX: String = "mixamorig_"
-## How high the top of the head is over the origin (the model's own, at scale 1) and how high the middle of the head is.
+## How high the top of the head is over the origin (the model's own, at scale 1) and how high the middle of the head is; and how far under it the feet are.
 const HEAD_TOP: float = 0.855
 const HEAD_MIDDLE: float = 0.74
+const FEET_BELOW: float = 0.975
 ## The raised hand (`pose` = `&"palm"`): bone angles in degrees over the standing pose.
 static var RAISED_PALM: Dictionary = {"RightArm": Vector3(0.0, 0.0, 55.0), "RightForeArm": Vector3(0.0, 0.0, -165.0), "RightHand": Vector3(90.0, 0.0, 0.0)}
+## Someone standing still and watching (`pose` = `&"watching"`): bone turns in degrees added to the standing pose: the chest turned a little, the head bowed a little and fallen to one side, that
+## shoulder lower than the other. Read from the outline alone, far off (`DistantHouse`): not a statue's symmetry.
+static var WATCHING: Dictionary = {"Spine2": Vector3(2.0, -6.0, 0.0), "Neck": Vector3(8.0, 0.0, 4.0), "Head": Vector3(9.0, -6.0, 9.0), "LeftShoulder": Vector3(0.0, 0.0, -9.0), "RightShoulder": Vector3(0.0, 0.0, 2.0)}
 
 const SHADER_CODE: String = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, unshaded, fog_disabled, shadows_disabled;
 
 uniform float alpha = 1.0;
+// Its own colour, under the rim (the default: black).
+uniform vec3 base_colour = vec3(0.0);
 uniform vec3 rim_colour = vec3(0.3, 0.36, 0.42);
 uniform float rim_strength = 0.0;
 uniform float rim_power = 2.2;
@@ -48,7 +54,7 @@ void fragment() {
 		}
 	}
 	float edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), rim_power);
-	ALBEDO = rim_colour * edge * rim_strength * smoothstep(rim_low_y, rim_high_y, world_y) * (1.0 - smoothstep(rim_top_y - 0.08, rim_top_y, world_y));
+	ALBEDO = base_colour + rim_colour * edge * rim_strength * smoothstep(rim_low_y, rim_high_y, world_y) * (1.0 - smoothstep(rim_top_y - 0.08, rim_top_y, world_y));
 	ALPHA = alpha;
 }
 """
@@ -58,7 +64,7 @@ var draw_over_world: bool = false
 ## True: the level's fog (depth and volumetric) is drawn over it as over the forest round it, so that it stands IN the night rather than cut out of it (`ClearingWatcher`). Off by default (the others stay
 ## the flat black they were made with). Set before it enters the tree.
 var fogged: bool = false
-## The pose it is built in (`&"standing"`, or `&"hanging"`: the arms down, the head fallen forward, the feet pointing down), set before it enters the tree.
+## The pose it is built in (`&"standing"`; `&"watching"`, standing with the head bowed and to one side, `WATCHING`; `&"palm"`, a hand raised; or `&"hanging"`: the arms down, the head fallen forward, the feet pointing down), set before it enters the tree.
 var pose: StringName = &"standing"
 var skeleton: Skeleton3D = null
 var body: MeshInstance3D = null
@@ -97,6 +103,9 @@ func build() -> void:
 	elif pose == &"palm":
 		_pose_standing()
 		_raise_palm()
+	elif pose == &"watching":
+		_pose_standing()
+		_turn_bones(WATCHING)
 	else:
 		_pose_standing()
 
@@ -174,10 +183,27 @@ func _raise_palm() -> void:
 		skeleton.set_bone_pose_rotation(bone, Basis.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), deg_to_rad(degrees.z))).get_rotation_quaternion())
 
 
+## Turns bones further from where they are (degrees, by bone name without the prefix): on top of a pose, not in place of it.
+func _turn_bones(angles: Dictionary) -> void:
+	for bone_name: String in angles:
+		var bone: int = skeleton.find_bone(PREFIX + bone_name)
+		if bone < 0:
+			continue
+		var degrees: Vector3 = angles[bone_name] as Vector3
+		var turn: Quaternion = Basis.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), deg_to_rad(degrees.z))).get_rotation_quaternion()
+		skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone) * turn)
+
+
 ## How opaque it is (0 to 1).
 func set_alpha(value: float) -> void:
 	if material != null:
 		material.set_shader_parameter(&"alpha", clampf(value, 0.0, 1.0))
+
+
+## Its own colour, flat, under the rim (black by default: a far figure a little lighter than black is a little less stark against a lit window, `DistantHouse`).
+func set_base_colour(colour: Color) -> void:
+	if material != null:
+		material.set_shader_parameter(&"base_colour", Vector3(colour.r, colour.g, colour.b))
 
 
 ## The faint cold light along its edge (0: pure black).

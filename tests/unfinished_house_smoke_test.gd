@@ -267,13 +267,21 @@ func _check_pantry() -> void:
 	await _until(func() -> bool: return house.is_pantry_door_shut(), "the player shutting the pantry door", 10.0)
 	await _until(func() -> bool: return house.argument_voices.playing, "muffled arguing starts behind the shut door", 3.0)
 	_expect(house.argument_voices.volume_db < house.voices_db - 1.0, "fading in (%.0f dB)" % house.argument_voices.volume_db)
-	_expect(house.argument_voices.stream is AudioStreamWAV and (house.argument_voices.stream as AudioStreamWAV).loop_mode != AudioStreamWAV.LOOP_DISABLED, "as a loop")
+	var recording: AudioStream = load(UnfinishedHouseSequence.CONVERSATION_PATH) as AudioStream
+	var voices_stream: AudioStreamMP3 = house.argument_voices.stream as AudioStreamMP3
+	_expect(voices_stream != null and voices_stream.loop and recording != null and is_equal_approx(voices_stream.get_length(), recording.get_length()), "it is the recorded conversation (%s), looped" % UnfinishedHouseSequence.CONVERSATION_PATH)
+	_expect(recording != null and not bool(recording.get("loop")), "from a copy: the imported asset itself is left as it is")
+	var bus: int = AudioServer.get_bus_index(house.argument_voices.bus)
+	var muffle: AudioEffectLowPassFilter = AudioServer.get_bus_effect(bus, 0) as AudioEffectLowPassFilter if bus >= 0 and AudioServer.get_bus_effect_count(bus) > 0 else null
+	_expect(house.argument_voices.bus == UnfinishedHouseSequence.THROUGH_DOOR_BUS and muffle != null and muffle.cutoff_hz <= 1000.0 and AudioServer.get_bus_send(bus) == &"Master", "heard through the door: its own bus, a low-pass at %.0f Hz, sent to the master" % (muffle.cutoff_hz if muffle != null else -1.0))
+	_expect(house.argument_voices.attenuation_model != AudioStreamPlayer3D.ATTENUATION_DISABLED and house.argument_voices.panning_strength > 0.0, "a 3-D voice that fades with distance, not one at her ears")
 	var source: Vector3 = house.to_local(house.argument_voices.global_position)
 	_expect(source.z > 6.2 and source.z < 8.525 and source.x < 9.3, "from the hallway")
 	await _wait(2.5)
 	_expect(is_equal_approx(house.argument_voices.volume_db, house.voices_db), "at full level by now")
 
-	# Opening the door cuts it at once; shutting it again brings it back.
+	# Opening the door cuts it at once; shutting it again brings it back, from where it was cut.
+	var heard_until: float = house.argument_voices.get_playback_position()
 	pantry_door.interact(player)
 	await _wait(0.2)
 	_expect(not house.argument_voices.playing, "opening the door cuts the arguing at once")
@@ -283,6 +291,7 @@ func _check_pantry() -> void:
 	pantry_door.interact(player)
 	await _until(func() -> bool: return house.is_pantry_door_shut(), "the door shut again", 10.0)
 	await _until(func() -> bool: return house.argument_voices.playing, "the arguing resumes", 3.0)
+	_expect(house.argument_voices.get_playback_position() >= heard_until and house.argument_voices.get_playback_position() < heard_until + 1.5, "the conversation goes on from where it was cut (%.1f s, cut after %.1f s)" % [house.argument_voices.get_playback_position(), heard_until])
 
 	# Out of the pantry (the door shut): quiet.
 	player.global_position = Vector3(8.0, 1.05, 7.4)
@@ -1239,6 +1248,7 @@ func _check_copy() -> void:
 	var catalogue: Translation = load("res://localization/pt_BR.po") as Translation
 	_expect(catalogue != null and catalogue.get_message("CAPTION_HOUSE_BED_03") == "Sua mãe já tinha morrido?" and catalogue.get_message("CAPTION_HOUSE_BED_17") == "Não. Deixa onde estava.", "the Portuguese lines are there")
 	_expect(catalogue != null and catalogue.get_message("READABLE_POSTCARD") == "Mãe,\n\nCheguei bem. Aqui é tranquilo.\nNão precisa se preocupar comigo.\n\nLucas" and catalogue.get_message("ITEM_POSTCARD_NAME") == "Cartão-postal", "and the postcard, word for word")
+	_expect(catalogue != null and catalogue.get_message("ITEM_POSTCARD_DESCRIPTION") == "Um cartão-postal da cidade, escrito por Lucas. Sem endereço ou selo.", "the postcard's description names the town, never its nickname")
 	_expect(catalogue != null and catalogue.get_message("BUS_TICKET_PASSENGER_SOPHIA") == "Passageira:", "with Sophia's ticket in the feminine")
 
 

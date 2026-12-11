@@ -7,14 +7,41 @@ class_name DistantHouse
 ## Built at runtime from a few boxes and cones, lightweight and static (the forest round it is a few multimeshes, see `_forest`): every surface is unshaded and ignores the night's fog (the fog closes in at eleven metres, the house is far past that), so that its look is
 ## decided here and not by the weather. Its front (the windows and the door) faces +Z, which is where the tower is when the house is put at the tower's local -Z (`SignalTowerBuilder`). Nothing in it can be entered.
 ##
-## `windows` are the lit windows (index 0 the lower one at the left, 1 the focal one, upstairs a little right of the middle): `set_window_level` and `flicker_window` change how bright they are, and `set_figure` puts a
-## black silhouette of someone in the focal window (only the photograph that shows it is made with this on; the world never shows it).
+## **Seen from the cabin only.** Unshaded, fogless and with no draw distance (`_release_ranges`), it is drawn as it is wherever a far plane reaches it, so all of it (the house, its windows and their glow, the figure, the hill, the
+## ridge, the swells, the forest belts, the haze and the mists: this node and everything under it) is shown only while the player's eyes are in the tower's upper cabin, and hidden everywhere else (`_show_from_cabin`). The
+## Overlook lengthens the far plane to 1500 m for its town, 104 m from the house and looking the same way: until 2026-12-09 the house and its forest stood over the town in the payphone's view. With no player in the scene
+## at all (the photographs' bake, `tools/bake_last_photographs.gd`) it is shown.
+##
+## `windows` are the lit windows (index 0 the lower one at the left, 1 the focal one, upstairs a little right of the middle): `set_window_level` and `flicker_window` change how bright they are, and `set_figure` puts
+## someone in the focal window's room (`FIGURE_*`: standing on its floor, back from the glass and to one side), for the second photograph: shown while it is aimed, and in its print.
 
 const WALL_WIDTH: float = 10.0
-## How much larger the focal window is than the rest (its figure and its clip with it).
+## How much larger the focal window is than the rest.
 const FOCAL_SCALE: float = 1.22
 const WALL_DEPTH: float = 7.0
 const STOREY: float = 3.0
+## Where the focal window is on the front (upstairs, a little right of the middle).
+const FOCAL_AT: Vector2 = Vector2(1.7, STOREY + 1.7)
+## The room behind the focal window, in which the figure stands: the front wall `ROOM_WALL` thick, the room `ROOM_DEPTH` deep behind it and `ROOM_WIDTH` wide, from the upper floor to under the roof (`_body`).
+## Its back wall is the window's light (the pane that `set_window_level` lights); the rest is the house's dark wall. From the tower (about 3 degrees off its front) only the lit back wall shows through the window.
+const ROOM_WALL: float = 0.2
+const ROOM_DEPTH: float = 1.6
+const ROOM_WIDTH: float = 2.4
+## The room's floor (house plan, the upper storey's).
+const ROOM_FLOOR: float = STOREY + 0.05
+## The figure in it: someone standing in the room, on its floor (`ROOM_FLOOR`), about life size in the house's plan (`FIGURE_SCALE`, 1.74 m: the whole house is drawn larger, `SignalTowerBuilder.HOUSE_SCALE`),
+## `FIGURE_DEPTH` behind the glass, `FIGURE_SIDE` toward the window's left and turned `FIGURE_TURN` degrees toward the tower, still, the head a little bowed and to one side (`SilhouetteFigure` pose
+## `watching`). The wall under the sill hides it from the hips down, as it would hide anyone standing in that room: nothing is cut off in the open window. Not black but `FIGURE_TONE` of the window's
+## light: a shape against the lit wall rather than a hole in it. It is drawn after the window's glow (`FIGURE_SORTING`, its place in the depth sort moved that far toward the eye: the glow stands in front of
+## the window), so that the glow does not wash it out. With nobody there the window is as it was (the first photograph is not baked again).
+## (2026-12-10: it was a head and shoulders cut off halfway down the window with a hand raised beside the head, high and in the middle: a bust floating in the light. Before 2026-12-09 it was 1.6 times life
+## size and pressed to the glass.)
+const FIGURE_SCALE: float = 0.95
+const FIGURE_DEPTH: float = 1.1
+const FIGURE_SIDE: float = -0.36
+const FIGURE_TURN: float = 14.0
+const FIGURE_TONE: float = 0.08
+const FIGURE_SORTING: float = 2.5
 const ROOF_RISE: float = 2.8
 ## The rise the house stands on (an ellipsoid hill, dark, its top the house's ground): how high it is above the ground round it and how wide (x and z radii). A house on a rise is seen over the trees of the nearer forest and has something to stand on.
 const MOUND_HEIGHT: float = 45.0
@@ -62,10 +89,16 @@ var _built: bool = false
 var _zone_clock: float = 0.0
 var _view_camera: Camera3D = null
 var _saved_far: float = 0.0
+## The player, their movement controller and their eyes (the head's camera), kept once found (`_find_eyes`).
+var _player: Node = null
+var _movement: Object = null
+var _eyes: Camera3D = null
 
-## The tower's upper cabin (tower-local box): while the player's eyes are in it the camera's render distance is lengthened so that the house, far past the night's short one, is drawn (nowhere else is it).
+## The tower's upper cabin (tower-local box): while the player's eyes are in it the camera's render distance is lengthened so that the house, far past the night's short one, is drawn (nowhere else is it), and the house is shown.
 const CABIN_MIN: Vector3 = Vector3(-2.4, 2.8, -2.4)
 const CABIN_MAX: Vector3 = Vector3(2.4, 6.5, 2.4)
+## The house is shown as her eyes come into the cabin's box and hidden only once they are this far outside it (metres, every side): her head's sway in the doorway does not flicker it.
+const CABIN_LEAVE_MARGIN: float = 0.3
 ## How far the camera sees while in the cabin with the viewfinder's lens: the house is 150 m off and its forest goes 150 m beyond it (the cabin only: nowhere else is the night's draw distance changed). With the normal lens the cabin sees `cabin_far_wide`: the far plane is what makes the terrain draw its far plants, so it is only as far as the lens that needs it.
 @export var cabin_far_wide: float = 220.0
 @export var cabin_far: float = 320.0
@@ -73,17 +106,25 @@ const CABIN_MAX: Vector3 = Vector3(2.4, 6.5, 2.4)
 
 func _ready() -> void:
 	build()
+	_show_from_cabin()
 	_release_ranges.call_deferred()
 
 
+func _enter_tree() -> void:
+	# Decided again as each frame is about to be drawn, after everything that can move her in that frame (scripts, deferred calls, timers, tweens): no frame is drawn with the house shown outside the cabin.
+	if not RenderingServer.frame_pre_draw.is_connected(_show_from_cabin):
+		RenderingServer.frame_pre_draw.connect(_show_from_cabin)
+
+
 func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_show_from_cabin):
+		RenderingServer.frame_pre_draw.disconnect(_show_from_cabin)
 	_give_back_distance()
 
 
 func _process(delta: float) -> void:
+	_show_from_cabin()
 	_set_far_by_lens()
-	if figure != null and figure.visible:
-		figure.refresh_clip()
 	_zone_clock += delta
 	if _zone_clock < 0.2:
 		return
@@ -97,9 +138,7 @@ func _set_far_by_lens() -> void:
 	if _view_camera == null or not is_instance_valid(_view_camera):
 		return
 
-	var player: Node = get_tree().get_first_node_in_group("player")
-	var movement: Object = player.get("movement_controller") as Object if player != null else null
-	var lens: float = float(movement.get("scripted_fov")) if movement != null else 0.0
+	var lens: float = float(_movement.get("scripted_fov")) if _movement != null and is_instance_valid(_movement) else 0.0
 	if lens <= 0.0:
 		lens = 75.0
 	_view_camera.far = lerpf(cabin_far_wide, cabin_far, smoothstep(62.0, 40.0, lens))
@@ -115,16 +154,12 @@ func _release_ranges() -> void:
 
 
 func _watch_player() -> void:
-	var player: Node = get_tree().get_first_node_in_group("player")
-	var movement: Object = player.get("movement_controller") as Object if player != null else null
-	var camera: Camera3D = movement.get("camera") as Camera3D if movement != null else null
+	var camera: Camera3D = _find_eyes()
 	var frame: Node3D = get_parent() as Node3D
 	if camera == null or frame == null:
 		return
 
-	var local: Vector3 = frame.to_local(camera.global_position)
-	var inside: bool = local.x > CABIN_MIN.x and local.x < CABIN_MAX.x and local.y > CABIN_MIN.y and local.y < CABIN_MAX.y and local.z > CABIN_MIN.z and local.z < CABIN_MAX.z
-	if inside:
+	if _in_cabin(camera):
 		if _view_camera != camera:
 			_give_back_distance()
 			_view_camera = camera
@@ -142,6 +177,41 @@ func _give_back_distance() -> void:
 	_view_camera = null
 
 
+## Shows the house (this node and everything under it) while the player's eyes are in the cabin and hides it everywhere else (`CABIN_LEAVE_MARGIN`); with no player in the scene it stays shown. On `_ready`, every frame,
+## and as each frame is about to be drawn: a box test on a kept camera, the node's visibility set only when it changes.
+func _show_from_cabin() -> void:
+	var eyes: Camera3D = _find_eyes()
+	var shown: bool = true
+	if _player != null:
+		shown = eyes != null and _in_cabin(eyes, CABIN_LEAVE_MARGIN if visible else 0.0)
+	if shown != visible:
+		visible = shown
+
+
+## The player's eyes (the head's camera), kept once found: the "player" group is looked in again only while there is no player (or once it is gone).
+func _find_eyes() -> Camera3D:
+	if _player != null and not is_instance_valid(_player):
+		_player = null
+		_movement = null
+		_eyes = null
+	if _player == null and is_inside_tree():
+		_player = get_tree().get_first_node_in_group(&"player")
+	if _player != null and (_eyes == null or not is_instance_valid(_eyes)):
+		_movement = _player.get("movement_controller") as Object
+		_eyes = _movement.get("camera") as Camera3D if _movement != null else null
+	return _eyes
+
+
+## Whether a camera is in the tower's upper cabin (`CABIN_MIN`..`CABIN_MAX`, in the tower's own space: the house's parent), the box grown by `margin` on every side.
+func _in_cabin(camera: Camera3D, margin: float = 0.0) -> bool:
+	var frame: Node3D = get_parent() as Node3D
+	if camera == null or frame == null or not camera.is_inside_tree():
+		return false
+
+	var local: Vector3 = frame.to_local(camera.global_position)
+	return local.x > CABIN_MIN.x - margin and local.x < CABIN_MAX.x + margin and local.y > CABIN_MIN.y - margin and local.y < CABIN_MAX.y + margin and local.z > CABIN_MIN.z - margin and local.z < CABIN_MAX.z + margin
+
+
 ## Makes the house (once).
 func build() -> void:
 	if _built:
@@ -157,7 +227,7 @@ func build() -> void:
 	var half_w: float = WALL_WIDTH * 0.5
 	_mound()
 
-	_box(Vector3(WALL_WIDTH, STOREY * 2.0, WALL_DEPTH), Vector3(0.0, STOREY, 0.0), wall)
+	_body(wall)
 	# The hipped roof: a four-sided pyramid-ish prism (a squashed pyramid with a ridge), an overhang of half a metre.
 	var roof_mesh: MeshInstance3D = MeshInstance3D.new()
 	roof_mesh.name = "Roof"
@@ -175,7 +245,7 @@ func build() -> void:
 
 	# The windows on the front: four dark ones and the two lit (index 0 downstairs at the left, 1 upstairs a little right of the middle).
 	var front: float = WALL_DEPTH * 0.5 + 0.04
-	var lit: Array = [[-3.2, 1.7], [1.7, STOREY + 1.7]]
+	var lit: Array = [[-3.2, 1.7], [FOCAL_AT.x, FOCAL_AT.y]]
 	for row: int in 2:
 		var y: float = 1.7 + float(row) * STOREY
 		for x: float in [-3.2, -1.7 + 0.0, 1.7, 3.2]:
@@ -194,8 +264,11 @@ func build() -> void:
 	for entry: Array in lit:
 		var x: float = float(entry[0])
 		var y: float = float(entry[1])
-		# The focal window (upstairs) is a little larger than the others (the eye goes to it, and the figure in it is readable at a long distance).
-		_window(x, y, front, _pane_material, trim, FOCAL_SCALE if is_equal_approx(y, STOREY + 1.7) else 1.0)
+		# The focal window (upstairs) is a little larger than the others (the eye goes to it, and the figure in it is readable at a long distance), and open onto its room.
+		if is_equal_approx(y, FOCAL_AT.y):
+			_room_window(x, y, front, trim, FOCAL_SCALE)
+		else:
+			_window(x, y, front, _pane_material, trim)
 		window_points.append(Vector3(x, y, front))
 		var glow: MeshInstance3D = _glow(Vector3(x, y, front + 0.2))
 		glows.append(glow)
@@ -203,17 +276,21 @@ func build() -> void:
 	_forest()
 	_haze()
 
-	# The figure that stands in the focal window (shown only for the second photograph): the project's rigged model as a black silhouette, upright, facing the tower, and cut off by the window's frame so that it stops at the sill.
+	# The figure that stands in the focal window's room (shown only for the second photograph): the project's rigged model as a dark silhouette, standing on the room's floor back from the glass, to one side
+	# of the window and turned a little toward the tower (`FIGURE_*`); the wall under the sill hides its legs.
 	figure = SilhouetteFigure.new()
 	figure.name = "Figure"
-	# Its right hand raised flat against the glass, the gesture of the album's photographs (`SilhouetteFigure` pose `palm`).
-	figure.pose = &"palm"
+	figure.pose = &"watching"
 	figure.visible = false
 	add_child(figure)
+	figure.build()
 	var window: Vector3 = window_points[1]
-	figure.scale = Vector3.ONE * 1.25 * FOCAL_SCALE
-	figure.position = Vector3(window.x, window.y + 0.55 * FOCAL_SCALE - SilhouetteFigure.HEAD_TOP * 1.25 * FOCAL_SCALE, window.z + 0.12)
-	figure.set_clip(self, Vector3(window.x - 0.5 * FOCAL_SCALE, window.y - 0.7 * FOCAL_SCALE, -1.0), Vector3(window.x + 0.5 * FOCAL_SCALE, window.y + 0.7 * FOCAL_SCALE, 1.0))
+	figure.scale = Vector3.ONE * FIGURE_SCALE
+	figure.position = Vector3(window.x + FIGURE_SIDE, ROOM_FLOOR + SilhouetteFigure.FEET_BELOW * FIGURE_SCALE, window.z - FIGURE_DEPTH)
+	figure.rotation_degrees.y = FIGURE_TURN
+	var tint: Color = window_tints[1] if window_tints.size() > 1 else light_colour
+	figure.set_base_colour(tint * window_energy * FIGURE_TONE)
+	figure.body.sorting_offset = FIGURE_SORTING
 	# Dark when first seen: the house is found by its shape alone, and its windows come on when it is looked at.
 	set_window_level(0, 0.0)
 	set_window_level(1, 0.0)
@@ -254,11 +331,10 @@ func flicker_window(index: int) -> void:
 				return
 
 
-## Someone stands in the focal window, motionless, looking out at the tower.
+## Someone stands in the focal window's room, motionless, looking out at the tower.
 func set_figure(shown: bool) -> void:
 	if figure != null:
 		figure.visible = shown
-		figure.refresh_clip()
 
 
 ## The windows come on (both of them) or go out, over `seconds` (0: at once).
@@ -328,6 +404,52 @@ func _window(x: float, y: float, front: float, pane_material: Material, trim: Ma
 		# (Each lit pane has a material of its own so that the two can differ.)
 		pane.material_override = _unlit(light_colour)
 		panes.append(pane)
+
+
+## The house's walls: one block but for the room behind the focal window (`ROOM_*`): the block behind the room, the blocks beside, under and over it, and the room's front wall round the window's opening. All one
+## flat colour, so that none of the parts is seen as a part.
+func _body(wall: Material) -> void:
+	var half_w: float = WALL_WIDTH * 0.5
+	var face: float = WALL_DEPTH * 0.5
+	var top: float = STOREY * 2.0
+	var hole: Vector2 = Vector2(1.0, 1.4) * FOCAL_SCALE
+	var room_x: Vector2 = Vector2(FOCAL_AT.x - ROOM_WIDTH * 0.5, FOCAL_AT.x + ROOM_WIDTH * 0.5)
+	var room_y: Vector2 = Vector2(ROOM_FLOOR, top - 0.25)
+	var room_z: Vector2 = Vector2(face - ROOM_WALL - ROOM_DEPTH, face - ROOM_WALL)
+	var hole_x: Vector2 = Vector2(FOCAL_AT.x - hole.x * 0.5, FOCAL_AT.x + hole.x * 0.5)
+	var hole_y: Vector2 = Vector2(FOCAL_AT.y - hole.y * 0.5, FOCAL_AT.y + hole.y * 0.5)
+	_block(Vector3(-half_w, 0.0, -face), Vector3(half_w, top, room_z.x), wall)
+	_block(Vector3(-half_w, 0.0, room_z.x), Vector3(room_x.x, top, face), wall)
+	_block(Vector3(room_x.y, 0.0, room_z.x), Vector3(half_w, top, face), wall)
+	_block(Vector3(room_x.x, 0.0, room_z.x), Vector3(room_x.y, room_y.x, face), wall)
+	_block(Vector3(room_x.x, room_y.y, room_z.x), Vector3(room_x.y, top, face), wall)
+	_block(Vector3(room_x.x, room_y.x, room_z.y), Vector3(hole_x.x, room_y.y, face), wall)
+	_block(Vector3(hole_x.y, room_y.x, room_z.y), Vector3(room_x.y, room_y.y, face), wall)
+	_block(Vector3(hole_x.x, room_y.x, room_z.y), Vector3(hole_x.y, hole_y.x, face), wall)
+	_block(Vector3(hole_x.x, hole_y.y, room_z.y), Vector3(hole_x.y, room_y.y, face), wall)
+
+
+## A box from its lowest corner to its highest.
+func _block(low: Vector3, high: Vector3, material: Material) -> MeshInstance3D:
+	return _box(high - low, (low + high) * 0.5, material)
+
+
+## The focal window: the same frame as the others' with the middle open onto the room behind it (`_body`), and the room's back wall lit as the window's pane (it is in `panes`).
+func _room_window(x: float, y: float, front: float, trim: Material, size: float) -> void:
+	var hole: Vector2 = Vector2(1.0, 1.4) * size
+	var outer: Vector2 = Vector2(1.25, 1.65) * size
+	var side: float = (outer.x - hole.x) * 0.5
+	var rail: float = (outer.y - hole.y) * 0.5
+	_box(Vector3(side, outer.y, 0.06), Vector3(x - (hole.x + side) * 0.5, y, front - 0.01), trim)
+	_box(Vector3(side, outer.y, 0.06), Vector3(x + (hole.x + side) * 0.5, y, front - 0.01), trim)
+	_box(Vector3(hole.x, rail, 0.06), Vector3(x, y - (hole.y + rail) * 0.5, front - 0.01), trim)
+	_box(Vector3(hole.x, rail, 0.06), Vector3(x, y + (hole.y + rail) * 0.5, front - 0.01), trim)
+	var face: float = WALL_DEPTH * 0.5
+	var floor_y: float = ROOM_FLOOR
+	var ceiling_y: float = STOREY * 2.0 - 0.25
+	var back: MeshInstance3D = _box(Vector3(ROOM_WIDTH, ceiling_y - floor_y, 0.02), Vector3(x, (floor_y + ceiling_y) * 0.5, face - ROOM_WALL - ROOM_DEPTH + 0.011), _unlit(light_colour))
+	back.name = "RoomLight"
+	panes.append(back)
 
 
 ## The paler band of sky behind the house: one large, soft, depth-tested quad well behind it and as high as its roof, so that the roofline, the chimney and the trees round it stand against something a little less black than the

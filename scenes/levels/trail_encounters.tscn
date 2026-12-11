@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/trail_follow_steps.gd" id="1_follow"]
+[ext_resource type="Script" path="res://scripts/levels/trail_far_shutter.gd" id="2_shutter"]
+[ext_resource type="Script" path="res://scripts/levels/trail_tree_groan.gd" id="3_groan"]
+[ext_resource type="Script" path="res://scripts/levels/forest_director.gd" id="4_director"]
+
+[node name="TrailEncounters" type="Node3D"]
+
+[node name="FollowSteps" type="Node3D" parent="."]
+script = ExtResource("1_follow")
+directed = true
+
+[node name="FarShutter" type="Node3D" parent="."]
+script = ExtResource("2_shutter")
+directed = true
+
+[node name="TreeGroan" type="Node3D" parent="."]
+script = ExtResource("3_groan")
+
+[node name="ForestDirector" type="Node" parent="." node_paths=PackedStringArray("follow_steps", "far_shutter", "tree_groan")]
+script = ExtResource("4_director")
+follow_steps = NodePath("../FollowSteps")
+far_shutter = NodePath("../FarShutter")
+tree_groan = NodePath("../TreeGroan")

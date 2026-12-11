@@ -81,6 +81,7 @@ func _build() -> void:
 	_add("shed_skip", "shed_skip", "Resolves every stage of the waiting shed's investigation at once (the cinematic is over, the leaves are aside, the letter is read). The token is not touched: it lies in its recess behind the shelter, to be found.", _shed_skip)
 	_add("shed_unstick", "shed_unstick", "Ends the waiting shed's recording scene at once (the player is given back and the camcorder's viewfinder shows the blood trail; the tape becomes reviewable). The rest of the investigation is NOT done by it: see shed_skip.", _shed_unstick)
 	_add("campsite", "campsite <a|b> [altered] | campsite both [original] | campsite forest | campsite view <a|b> | campsite reset", "Previews the North Trail's two camp sites without saving anything: puts the one camp at site A or B (altered: Sophia's things gone, the page, the weak fire) with the other site as forest, or shows both as forest; both: the camp at A as it is AND a look-only copy of it at B, altered (original: not altered), and stands you at A's way in, for a playtest of the walk from one to the other; view stands you at a site's way in, looking at it; reset gives back the story's layout.", _campsite)
+	_add("forest", "forest | forest seed <n> | forest reset", "Prints the forest director's plan for this game (its seed, which trail segment has which moment, what became of each); seed starts the plan again from that seed, reset from a new random one (both clear what it has recorded for this game).", _forest)
 	_add("scene", "scene <res://path.tscn>", "Changes to a scene.", _scene)
 	_add("reload", "reload", "Reloads the current scene.", func(_a: PackedStringArray) -> String:
 		_console.call("close")
@@ -475,6 +476,20 @@ func _campsite(args: PackedStringArray) -> String:
 				movement.set("look_yaw", rad_to_deg(atan2(forward.x, -forward.z)))
 				movement.set("look_pitch", 0.0)
 	return "Camp sites: camp at %s%s, preview %s (nothing saved). Story: %s." % [String(sites.camp_site) if sites.camp_site != &"" else "none", " and a look-only copy at B" if sites.replica != null else "", "on" if sites.preview_active else "off", sites.story_summary()]
+
+
+func _forest(args: PackedStringArray) -> String:
+	var director: ForestDirector = _console.get_tree().get_first_node_in_group(ForestDirector.GROUP) as ForestDirector
+	if director == null:
+		return "[color=%s]There is no forest director in this scene.[/color]" % _bad_colour()
+
+	if args.size() >= 2 and args[0].to_lower() == "seed" and args[1].is_valid_int():
+		director.restart(absi(int(args[1])))
+	elif not args.is_empty() and args[0].to_lower() == "reset":
+		director.restart(-1)
+	elif not args.is_empty():
+		return "Usage: forest | forest seed <n> | forest reset"
+	return director.describe()
 
 
 func _player() -> Node3D:

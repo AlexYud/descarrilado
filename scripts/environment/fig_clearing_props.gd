@@ -796,7 +796,12 @@ func _build_fire_ring() -> void:
 	HouseProps.add_cylinder(kettle, "Spout", 0.015, 0.13, Vector3(0.1, 0.19, 0.0), enamel, Vector3(0.0, 0.0, -48.0))
 	HouseProps.add_ring(kettle, "Handle", 0.082, 0.09, Vector3(0.0, 0.2, 0.0), HouseProps.material(Color(0.08, 0.08, 0.09), 0.5, 0.5))
 	HouseProps.add_solid(kettle, "Solid", Vector3(0.34, 0.1, 0.3), Vector3(0.0, 0.05, 0.0))
-	_merge_by_material(ring, [])
+	# Each log keeps its own branch stub (not folded into the ring's merged mesh): the altered camp hides two of the logs (`AlteredClearing._take_the_logs`), and a stub
+	# merged into the ring stayed behind, floating where its log had been.
+	var logs: Array[StringName] = []
+	for seat: Node3D in seats:
+		logs.append(seat.name)
+	_merge_by_material(ring, logs)
 
 
 ## The length and radius of log `index` of the fire ring, and where along it (its own x) the branch stub sticks up.
@@ -1219,7 +1224,7 @@ func _add_camp_life() -> void:
 	var altered: AlteredClearing = AlteredClearing.new()
 	altered.name = "AlteredClearing"
 	add_child(altered)
-	# Someone among the trees while she sits there (only the altered camp at B, until she has seen it; see `ClearingWatcher`).
+	# Someone behind the tent while she sits there (only the altered camp at B, once each time she sits until she finds it in the beam; see `ClearingWatcher`).
 	var watcher: ClearingWatcher = ClearingWatcher.new()
 	watcher.name = "ClearingWatcher"
 	add_child(watcher)

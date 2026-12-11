@@ -81,6 +81,7 @@
 [ext_resource type="Script" path="res://scripts/audio/outdoor_ambience.gd" id="90_outdoor_ambience"]
 [ext_resource type="AudioStream" uid="uid://bsd6qmpou8g00" path="res://assets/audios/placeholder_windy_forest.mp3" id="91_windy_forest"]
 [ext_resource type="AudioStream" uid="uid://c0qq5ycv2nnwa" path="res://assets/audios/placeholder_night_forest.mp3" id="92_night_forest"]
+[ext_resource type="PackedScene" path="res://scenes/levels/trail_encounters.tscn" id="te_trail"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yilg7"]
 
@@ -1123,6 +1124,8 @@ lamp_energy = 6.0
 glow_strength = 0.3
 
 [node name="HouseForestColliders" parent="Scenery" instance=ExtResource("uh_colliders")]
+
+[node name="TrailEncounters" parent="Scenery" instance=ExtResource("te_trail")]
 
 [node name="UltraWeatherLayer" type="Node3D" parent="." unique_id=900780098]
 script = ExtResource("28_ultra_weather")

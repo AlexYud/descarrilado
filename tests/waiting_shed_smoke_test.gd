@@ -179,7 +179,7 @@ func _check_new_papers() -> void:
 	var visual: Node3D = notice.get_node("Visual") as Node3D
 	_expect(notice.get_script() == load("res://scripts/interactions/inspectable_interactable.gd") and not notice.get("item_id"), "the Helena Clarke notice is an ordinary world readable: no item, no inventory, no trigger")
 	_expect(str(visual.get_meta("inspect_id")) == "helena_clarke_notice" and str(visual.get_meta("inspect_mode")) == "read" and str(visual.get_meta("readable_text")) == "READABLE_HELENA_NOTICE", "with its inspect id, in read mode")
-	_expect(_translated("ITEM_HELENA_NOTICE_NAME", "en") == "Recent News — Helena Clarke" and _translated("ITEM_HELENA_NOTICE_NAME", "pt_BR") == "Notícia recente — Helena Clarke", "its name (both languages)")
+	_expect(_translated("ITEM_HELENA_NOTICE_NAME", "en") == "Recent Clipping — Helena Clarke" and _translated("ITEM_HELENA_NOTICE_NAME", "pt_BR") == "Recorte recente — Helena Clarke", "its name (both languages)")
 	for locale: String in ["en", "pt_BR"]:
 		var lowered: String = (_translated("READABLE_HELENA_NOTICE", locale) + " " + _translated("ITEM_HELENA_NOTICE_DESCRIPTION", locale)).to_lower()
 		for banned: String in ["emily", "miller", "dead", "morta", "morto", "34", "neighbo", "vizinh", "killer", "assassin", "homicid"]:
@@ -205,7 +205,7 @@ func _check_text() -> void:
 	var journal: Inspectable = shed.get_node("%SophiaJournal")
 	_expect(tr(journal.get_inspect_data()["name"]) == "Sophia Bennett's Notebook", "the notebook is Sophia Bennett's Notebook")
 	var old_words: Array[String] = ["light the track", "punch the ticket", "blow the signal", "junction box", "wrench", "secret code", "lever"]
-	for key: String in ["READABLE_JOURNAL", "JOURNAL_LEFT", "JOURNAL_RIGHT", "JOURNAL_EXTRACT", "JOURNAL_MARGIN"]:
+	for key: String in ["READABLE_JOURNAL", "JOURNAL_LEFT", "JOURNAL_RIGHT", "JOURNAL_EXTRACT"]:
 		for locale: String in ["en", "pt_BR"]:
 			var text: String = _translated(key, locale).to_lower()
 			_expect(not text.is_empty() and text != key.to_lower(), "%s has %s text" % [key, locale])
@@ -236,7 +236,7 @@ func _check_text() -> void:
 	_expect(_translated("READABLE_VHS_LABEL", "pt_BR").contains("ABRIGO / CÓPIA") and not _translated("READABLE_VHS_LABEL", "pt_BR").to_lower().contains("marina"), "the label on the cassette names no victim")
 	_expect(vhs.get_node("Visual").get_meta("inspect_id") == "sophia_vhs", "its inspect id is sophia_vhs")
 	_expect(not ((vhs as Node) is Collectible), "the tape is examined, never collected")
-	_expect(tr("ITEM_SOPHIA_FICHA_NAME") == "Sophia's Telephone Token" and _translated("ITEM_SOPHIA_FICHA_NAME", "pt_BR") == "Ficha de Sophia", "the token's name")
+	_expect(tr("ITEM_SOPHIA_FICHA_NAME") == "Sophia's Ficha" and _translated("ITEM_SOPHIA_FICHA_NAME", "pt_BR") == "Ficha de Sophia", "the token's name")
 	_expect(ficha.item_id == "sophia_ficha" and ficha.scene_file_path == "res://scenes/objects/waiting_shed/sophia_ficha.tscn", "the token keeps its id and its scene")
 
 	# The captions: Portuguese and English, one speaker's line each, full speaker names, nothing for the silent recording, nothing of the old scene.
@@ -1800,7 +1800,7 @@ func _area_bounds(item: Node) -> AABB:
 
 
 ## Every approved evidence text, exactly as written, in both languages (tests/shed_expected_texts.gd), and what the brief asks of them as a whole: Emily is missing (no body, no death, no weapon, no
-## cause), the smell is a witness's, the leaflet is a fictional English-founded village's, Daniel Nogueira is named, and the sister's note is unsigned.
+## cause), the smell is a witness's, the notebook holds neither a history of the village nor a school reminder, Daniel Nogueira is named, and the sister's note is unsigned.
 func _check_pinned_texts() -> void:
 	for key: String in ShedExpectedTexts.EVIDENCE:
 		var pair: Array = ShedExpectedTexts.EVIDENCE[key]
@@ -1812,9 +1812,27 @@ func _check_pinned_texts() -> void:
 	var journal_en: String = _translated("READABLE_JOURNAL", "en")
 	var journal_pt: String = _translated("READABLE_JOURNAL", "pt_BR")
 	_expect(journal_en.contains("smell of iron and soaked wood") and journal_pt.contains("cheiro de ferro e madeira encharcada"), "the smell is a witness's, in the maintenance record's margin note")
-	_expect(journal_en.contains("founded by the English") and journal_pt.contains("fundada por ingleses"), "the leaflet gives the village an English founding")
+	# The notebook carries no history of the village and no reminder of school (neither in the reading text, nor in the art of its pages, nor in its description).
+	for key: String in ["READABLE_JOURNAL", "JOURNAL_LEFT", "JOURNAL_RIGHT", "JOURNAL_EXTRACT", "ITEM_SOPHIA_JOURNAL_DESCRIPTION"]:
+		for locale: String in ["en", "pt_BR"]:
+			var lowered: String = _translated(key, locale).to_lower()
+			for banned: String in ["founded by", "fundada por", "ingleses", "english", "leaflet", "folheto", "surname", "sobrenome", "transcript", "histórico escolar", "school", "village", "vila"]:
+				_expect(not lowered.contains(banned), "%s (%s) has nothing of the village's history or of school ('%s')" % [key, locale, banned])
+	_expect(not journal_en.contains("· · ·\n\n[i]Request") and journal_en.ends_with("— Sophia Bennett[/i]") and journal_pt.ends_with("— Sophia Bennett[/i]"), "the reading text ends with the maintenance record: no separator or empty insert after it")
+	_expect(journal_en.count("[center]· · ·[/center]") == 1 and journal_pt.count("[center]· · ·[/center]") == 1, "and has the one separator, between the notes and the record")
+	_expect(journal_pt.contains("Confirmar o local com Daniel Nogueira.") and journal_pt.contains("Pedir as edições seguintes às dos outros recortes."), "the Portuguese notes read as corrected")
 	_expect(journal_en.contains("Daniel Nogueira") and journal_pt.contains("Daniel Nogueira"), "Daniel Nogueira is named")
-	_expect(_translated("READABLE_HELENA_NOTICE", "en").contains("born and raised in the Rift") and _translated("READABLE_HELENA_NOTICE", "pt_BR").contains("nascida e criada na Fenda"), "Helena was born and raised in the Fenda")
+	for locale: String in ["en", "pt_BR"]:
+		var helena: String = (_translated("READABLE_HELENA_NOTICE", locale) + " " + _translated("ITEM_HELENA_NOTICE_DESCRIPTION", locale)).to_lower()
+		for banned: String in ["fenda", "rift", "born and raised", "nascida", "posto", "station"]:
+			_expect(not helena.contains(banned), "the Helena notice names no nickname, no birthplace and no ambiguous office ('%s', %s)" % [banned, locale])
+	_expect(_translated("READABLE_HELENA_NOTICE", "en").contains("According to the search team") and _translated("READABLE_HELENA_NOTICE", "pt_BR").contains("Segundo a equipe de busca"), "but keeps what matters: missing since last week, seen near the railway line, the search team")
+	var clipping_en: String = _translated("READABLE_CLIPPING", "en")
+	var clipping_pt: String = _translated("READABLE_CLIPPING", "pt_BR")
+	_expect(clipping_en.begins_with("[b]BLOOD FOUND AT BRANCH-LINE SHELTER; LOCAL WOMAN MISSING[/b]") and clipping_pt.begins_with("[b]SANGUE ENCONTRADO NO ABRIGO DO RAMAL; MORADORA ESTÁ DESAPARECIDA[/b]"), "the clipping's headline says the woman is missing, not that she continues to be")
+	_expect(clipping_en.contains("Further traces were recorded at the base of one pillar") and clipping_pt.contains("Outros vestígios foram registrados na base de um dos pilares") and clipping_en.contains("A plank was broken") and clipping_pt.contains("Uma tábua estava partida"), "and keeps the formal account of the pillar and the plank")
+	_expect(_translated("READABLE_FAMILY_LETTER", "pt_BR").contains("Ela disse que era pra você.") and _translated("READABLE_FAMILY_LETTER", "en").contains("She said it was meant for you."), "the family's reply keeps its 'she' unnamed")
+	_expect(_translated("CAPTION_SHED_MEM_01", "en").contains("Emily's sister") and _translated("CAPTION_SHED_MEM_01", "pt_BR").contains("irmã da Emily"), "Sophia still believes it was Emily's sister who lent the copy")
 	_expect(not _translated("READABLE_MARINA_SISTER_NOTE", "en").to_lower().contains("sister") and not _translated("ITEM_MARINA_SISTER_NOTE_NAME", "en").to_lower().contains("sister"), "the note that came with the tape does not call its writer a sister (the family's reply says Emily has none)")
 	_expect(_translated("READABLE_CLIPPING", "en").contains("remains missing") and _translated("READABLE_CLIPPING", "pt_BR").contains("não foi localizada"), "the clipping says Emily is missing")
 	_expect(_translated("READABLE_FAMILY_LETTER", "en").contains("Emily doesn't have a sister") and _translated("READABLE_FAMILY_LETTER", "pt_BR").contains("A Emily não tem irmã") and _translated("READABLE_FAMILY_LETTER", "en").contains("especially the ending"), "the family's reply says she has no sister")

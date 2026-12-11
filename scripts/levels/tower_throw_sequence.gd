@@ -11,7 +11,8 @@ class_name TowerThrowSequence
 ##      camera in the foreground, lit only by the cabin's own light (no light is added for this shot); the flashlight is out. She cries out;
 ##   4. Sophia comes back, off-screen (`CaptionTracks.TOWER_RETURN`, captions only): "Juli?!" from the balcony as she reaches the door, her head turns to the door and the picture is cut to black on the ending riser's climax, 6 s after the
 ##      hanging figure appeared, before anyone is in it (a gap in her memory); "Sophia?!" is heard over the black. All of it is timed on the riser's playback (`TowerCameraSequence.final_clock`), not on timers of its own;
-##   5. the picture returns after a full black of a few seconds (`gap_seconds`: she has lost the time between), and she is on her knees by the broken camera (`_repair`): the conversation runs by itself from that moment, and the player may
+##   5. the black lasts a long while (`gap_seconds`, 11 s: she has lost the time between); near its end her first words, "I can fix it...", are heard over it (`first_line_lead_seconds` before anything is seen), and the
+##      picture comes back slowly under them (`return_fade_seconds`): she is on her knees by the broken camera (`_repair`). The conversation runs by itself from her first words, and from the picture the player may
 ##      try to put the camera together (E: the cracked lens housing twisted on crooked, the flash panel pressed home till it clicks, the casing she cannot close, last) or not: the scene is the same. When the last line has been
 ##      said the scene ends, whatever she is doing (at "Come here." she stops and the view settles); nothing has to be done to end it;
 ##   6. the last fade to black raises `completed` and saves the progress (only then: the gap in the memory is not the end).
@@ -71,6 +72,9 @@ const RING_HELD: Vector3 = Vector3(0.035, -0.075, -0.3)
 const LOOK_LIMIT: Vector2 = Vector2(14.0, 9.0)
 ## How far (degrees) the view rolls when she lets her head fall on Sophia's shoulder at the end (toward the door's side).
 const LEAN_ROLL_DEGREES: float = 13.0
+## Where in the fall (seconds) the floor view's plainer picture comes in (`DreamFilterController.hold_clear_view`): the drop to the floor, so that the change is under the movement and done as
+## the view comes to rest. Held through the black and the broken camera, let go in the black at the end (`_finish`), or at once if the scene goes.
+const CLEAR_VIEW_AT: float = 1.15
 const SPEAKER_SOPHIA: String = "CAPTION_SPEAKER_SOPHIA"
 const SPEAKER_JULIANA: String = "CAPTION_SPEAKER_JULIANA"
 
@@ -95,8 +99,14 @@ const SPEAKER_JULIANA: String = "CAPTION_SPEAKER_JULIANA"
 @export var fade_out_seconds: float = 1.2
 @export var black_hold_seconds: float = 0.5
 @export var fade_in_seconds: float = 0.9
-## The gap in her memory: how long the picture stays black (full black, nothing on it) before she is kneeling by the camera, with the conversation already beginning.
-@export var gap_seconds: float = 3.0
+## The gap in her memory: how long the picture stays black (full black, nothing on it but the words said in it) from the cut until it starts to come back on her kneeling by the camera. Long enough to be lost
+## time, not a cut between shots (2026-12-10: it was 3 s).
+@export var gap_seconds: float = 11.0
+## Her first words ("I can fix it...") begin this long before the picture starts to come back: heard in the black, the picture returning under them. Keep it under the line's own length (1.3 s), so that the
+## picture is back before Sophia answers.
+@export var first_line_lead_seconds: float = 1.0
+## How long the picture takes to come back after the gap: from nothing, slowly (it was 0.25 s).
+@export var return_fade_seconds: float = 1.2
 ## The quiet after the last line (the scene ends when it has passed, whatever the player is doing).
 @export var final_pause_seconds: float = 0.9
 ## How long the lens ring is held in place on the camera before it gives way.
@@ -124,6 +134,8 @@ var _look: Vector2 = Vector2.ZERO
 var _roll: float = 0.0
 var _noise: FastNoiseLite = null
 var _look_locked: bool = false
+## True while this scene holds the dream filter's plainer picture.
+var _clear_view_held: bool = false
 var _breath_amp: float = 0.0
 var _breath_rate: float = 2.4
 var _clock: float = 0.0
@@ -166,6 +178,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_release_clear_view(true)
 	if running:
 		# (However the scene goes, the forest is not left silent.)
 		var loop: SceneTree = Engine.get_main_loop() as SceneTree
@@ -373,8 +386,8 @@ func _turn_to_door(seconds: float) -> void:
 # THE BROKEN CAMERA (a scene to be in, not a task)
 # ============================================================
 
-## The picture returns, after the black: she is on her knees by the broken camera, its loose pieces on the boards round it, and the two of them are talking. The conversation (`_dialogue`) runs by itself from the moment the
-## picture is back, on its own clock, and nothing the player does has any part in it. At the same time the player may try to put the camera together, hurriedly, with E, or not: they take the loose pieces one by one (the one
+## The picture returns, after the black: she is on her knees by the broken camera, its loose pieces on the boards round it, and the two of them are talking. The conversation (`_dialogue`) begins in the black, with her
+## first words, and runs by itself on its own clock; nothing the player does has any part in it. From the moment the picture is back the player may try to put the camera together, hurriedly, with E, or not: they take the loose pieces one by one (the one
 ## nearest the middle of the view, any order but the casing last) and each is put back in a way of its own, and none of them mends it:
 ##   - the lens housing (the cracked ring): twisted onto the lens in a hurry, it goes on crooked and the glass is as cracked as it was;
 ##   - the flash panel: pressed home, twice, quickly; it clicks in, and the body round it is still bent;
@@ -383,8 +396,26 @@ func _turn_to_door(seconds: float) -> void:
 ## At "Come here." she stops (no new piece is begun; whatever she was in the middle of finishes), the view settles and her hands go still.
 func _repair() -> void:
 	_make_prompt()
-	# The black: a gap in her memory (the picture was cut off at the first sound of Sophia and is not given back for a good while).
-	await _wait(gap_seconds)
+	# The black: a gap in her memory (the picture was cut off at the first sound of Sophia and is not given back for a long while). Near its end her first words are heard in it.
+	var lead: float = clampf(first_line_lead_seconds, 0.0, gap_seconds)
+	await _wait(gap_seconds - lead)
+	if not running:
+		return
+
+	# The conversation begins in the black, and the picture comes back under her first words (neither is waited for by the other).
+	_picture_back_after(lead)
+	await _dialogue()
+	_end_interaction()
+	if not running:
+		return
+
+	await _fade_to(1.0, fade_out_seconds)
+
+
+## `delay` seconds into her first words the picture starts to come back, slowly: she is on her knees by the broken camera, and the player's side of the scene begins (the fade is waited for by neither).
+func _picture_back_after(delay: float) -> void:
+	if delay > 0.0:
+		await _wait(delay)
 	if not running:
 		return
 
@@ -396,20 +427,13 @@ func _repair() -> void:
 	_hand_shake = 1.0
 	_ix_stop = false
 	_press_flag = false
-	# The picture comes back and, in the same moment, the conversation begins and the player's side of it (neither is waited for by the other, and the fade is waited for by neither).
-	_fade_to(0.0, 0.25)
+	_fade_to(0.0, return_fade_seconds)
 	_interaction()
-	await _dialogue()
-	_end_interaction()
-	if not running:
-		return
-
-	await _fade_to(1.0, fade_out_seconds)
 
 
-## The conversation, by its own clock: Juliana at first desperate to mend it, Sophia taking the words away from the camera and toward the two of them; her hands shake less as it goes. At "Come here." she stops.
+## The conversation, by its own clock, from her first words in the black (`_repair`): Juliana at first desperate to mend it, Sophia taking the words away from the camera and toward the two of them; her hands shake
+## less as it goes. At "Come here." she stops.
 func _dialogue() -> void:
-	await _wait(0.6)
 	await _say("CAPTION_TOWER_RET_03", SPEAKER_JULIANA, 1.3)
 	await _say("CAPTION_TOWER_RET_04", SPEAKER_SOPHIA, 1.0)
 	_ease_hands(0.7)
@@ -957,6 +981,8 @@ func _fall_later(eyes: Camera3D, movement: Object, torch: Node) -> void:
 		func(t: float) -> void:
 			if cinema == null or not is_instance_valid(cinema):
 				return
+			if t >= CLEAR_VIEW_AT:
+				_hold_clear_view()
 			var a: Vector3 = across.sample(t)
 			var h: Vector3 = head.sample(t)
 			var flat: Vector3 = from.origin.lerp(low, clampf(a.x, 0.0, 1.0))
@@ -973,6 +999,27 @@ func _fall_later(eyes: Camera3D, movement: Object, torch: Node) -> void:
 	cinema.global_transform = to
 	_cinema_base = to
 	_view_on = true
+	_hold_clear_view()
+
+
+## The floor view's plainer picture (`CLEAR_VIEW_AT`): the dream filter's vignette, fixed to the screen, out of the way of the small pool of light on the boards while the view is turned.
+func _hold_clear_view() -> void:
+	if _clear_view_held or not running:
+		return
+	var filter: Node = get_node_or_null(^"/root/DreamFilter")
+	if filter != null and filter.has_method(&"hold_clear_view"):
+		filter.call(&"hold_clear_view", self, false)
+		_clear_view_held = true
+
+
+## The usual picture back: at the end, in the black (`instant`), or at once if the scene goes.
+func _release_clear_view(instant: bool) -> void:
+	if not _clear_view_held:
+		return
+	_clear_view_held = false
+	var filter: Node = get_node_or_null(^"/root/DreamFilter")
+	if filter != null and filter.has_method(&"release_clear_view"):
+		filter.call(&"release_clear_view", self, instant)
 
 
 # ============================================================
@@ -980,6 +1027,8 @@ func _fall_later(eyes: Camera3D, movement: Object, torch: Node) -> void:
 # ============================================================
 
 func _finish() -> void:
+	# (In the black: the dream filter's usual picture comes back unseen.)
+	_release_clear_view(true)
 	done = true
 	SaveManager.set_state_value(STATE_SECTION, KEY_DONE, true)
 	_sequence.cinematic_done = true
@@ -995,6 +1044,7 @@ func restore_player() -> void:
 		return
 
 	_free_cinema()
+	_release_clear_view(true)
 	_polaroid.set_cinema_light(false)
 	_view_on = false
 	_piece_held = false

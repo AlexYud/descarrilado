@@ -78,11 +78,22 @@ func _run() -> void:
 	var house: DistantHouse = tower.house
 	_expect(house != null and house.glows.size() == 2 and not house.is_lit() and house.figure != null and not house.figure.visible, "the mysterious house stands far off, dark, with nobody in its window")
 	_expect(house != null and absf(house.position.z) > 60.0, "a long way off (%.0f m)" % absf(house.position.z))
+	# Drawn from the cabin only (`DistantHouse._show_from_cabin`): she starts on the ground outside the tower, where it is hidden; from here on every frame drawn while the sequence plays (the walk, the photographs,
+	# the drop at the window) is checked for it.
+	_expect(house != null and not house.visible, "from the ground outside the tower the house is not shown (it is drawn from the cabin only)")
+	var house_watch: Dictionary = {"frames": 0, "hidden": 0}
+	var watch_house: Callable = func() -> void:
+		if sequence.running:
+			house_watch["frames"] += 1
+			if not house.visible:
+				house_watch["hidden"] += 1
+	RenderingServer.frame_post_draw.connect(watch_house)
 	player.global_position = tower.to_global(Vector3(-0.72, 3.1, -1.15))
 	for i: int in 4:
 		await get_tree().physics_frame
 	await get_tree().create_timer(0.8).timeout
 	_expect(player.movement_controller.camera.far >= 200.0, "in the cabin the camera sees far enough for the house (%.0f m)" % player.movement_controller.camera.far)
+	_expect(house.visible, "and the house is shown there")
 
 	# The camera answers at once, whether or not the fig clearing's departure memory has been played (nothing here sets it): the whole of it, played like a player.
 	_expect(not bool(SaveManager.get_state_value(&"puzzles", &"fig_departure_done", false)), "(the departure memory has not been played)")
@@ -107,9 +118,19 @@ func _run() -> void:
 	# The horror hit: every player of it that appears, and whether it is there on the very frame the vision is made visible.
 	var hits: Array = []
 	var hit_with_vision: Array = []
+	# The frame the hit began on, and the first frame that starts with the rope's catch already drawn (the drop sets `caught` in its own `_process`, on the frame the catch is drawn): the
+	# hit must begin on exactly that frame, one after the catch, never with it or before it.
+	var hit_frame: Array[int] = [-1]
+	var catch_seen_frame: Array[int] = [-1]
+	var watch_catch: Callable = func() -> void:
+		var drop: WindowDrop = sequence._apparition
+		if catch_seen_frame[0] < 0 and drop != null and is_instance_valid(drop) and drop.dropping and drop.caught:
+			catch_seen_frame[0] = Engine.get_process_frames()
+	get_tree().process_frame.connect(watch_catch)
 	sequence.child_entered_tree.connect(func(node: Node) -> void:
 		if node.name.begins_with("HorrorHit"):
-			hits.append(node))
+			hits.append(node)
+			hit_frame[0] = Engine.get_process_frames())
 	sequence.audio_event.connect(func(event: StringName) -> void:
 		beats.append(event)
 		if event == &"vision_appears":
@@ -376,8 +397,10 @@ func _run() -> void:
 	_expect(vision_distance > 1.4 and vision_distance < 1.9 and vision_in_frame and absf(vision_at.x - 0.5) < 0.12, "caught close outside the glass, nearly in the middle of the viewfinder (its chest %.2f m from her eye, at %s of the screen)" % [vision_distance, str(vision_at)])
 	_expect(vision_gone and sequence.vision == null, "and it is gone before the camera is thrown")
 	_expect(beats.count(&"camera_shutter") == 3 and beats.count(&"vision_appears") == 1 and not beats.has(&"auto_shutter"), "three shutters, all the player's, and the vision once (%d)" % beats.count(&"camera_shutter"))
-	_expect(hits.size() == 1 and hit_with_vision == [true] and (hits[0] as AudioStreamPlayer).stream == HorrorHitSound.stream(), "the horror hit sounds once, begun so that it lands as the rope catches (not on the shutters): %d played" % hits.size())
-	_expect(HorrorHitSound.impact_delay() > 0.0 and HorrorHitSound.impact_delay() < 0.1 and HorrorHitSound.VOLUME_DB < -3.0, "and its impact lands within %.2f s of the picture, under the recording's own level (%.1f dB)" % [HorrorHitSound.impact_delay(), HorrorHitSound.VOLUME_DB])
+	_expect(hits.size() == 1 and hit_with_vision == [true] and (hits[0] as AudioStreamPlayer).stream == HorrorHitSound.stream(), "the horror hit sounds once, on the rope's catch (not on the shutters): %d played" % hits.size())
+	_expect(HorrorHitSound.impact_delay() > 0.0 and HorrorHitSound.impact_delay() < 0.1 and HorrorHitSound.VOLUME_DB < -3.0, "loud from its first sample, its strongest stretch %.2f s in, under the recording's own level (%.1f dB)" % [HorrorHitSound.impact_delay(), HorrorHitSound.VOLUME_DB])
+	get_tree().process_frame.disconnect(watch_catch)
+	_expect(hit_frame[0] > 0 and hit_frame[0] == catch_seen_frame[0], "the hit begins on the first frame after the catch is drawn, never with it or before it (hit on frame %d, first frame after the catch %d)" % [hit_frame[0], catch_seen_frame[0]])
 	_expect(peak_at > 10.0 and hold_error[0] >= 0.0 and hold_error[0] < 0.02, "the camera is lowered into her hand when she throws it (%.3f m from the hold; %.0f s in all)" % [hold_error[0], peak_at])
 	var said: String = " | ".join(seen)
 	_expect(said.contains("The lights...") and said.contains("Sophia...?"), "Juliana reacts to the two photographs (%s)" % said)
@@ -457,6 +480,8 @@ func _run() -> void:
 		TowerPhotoDriver.step(sequence, player, ctx, dt3)
 	_expect(closed_early and aimed_second, "the early-close run reached the second photograph")
 	_expect(over[0] and not player.view_locked and sequence.print_card == null and sequence._flash_layer == null and sequence.overlay == null and not player.inspect_controller.is_open() and not house.is_lit(), "stopped half way it gives everything back and leaves nothing behind")
+	RenderingServer.frame_post_draw.disconnect(watch_house)
+	_expect(int(house_watch["frames"]) > 0 and int(house_watch["hidden"]) == 0, "the house is shown on every frame drawn while the sequence plays, from the cabin (%d frames, %d without it)" % [int(house_watch["frames"]), int(house_watch["hidden"])])
 
 
 

@@ -3,6 +3,8 @@ extends RefCounted
 
 ## The riser of the signal tower's last photograph: it begins with the hanging figure (`TowerCameraSequence._final_vision`, with the horror hit), builds under the throw, the fall and Sophia's call, and its climax is the cut to black. Its playback is
 ## the scene's clock (`TowerCameraSequence.final_clock`): every beat after the reveal waits on it, not on timers of its own.
+## The wagon's last scare (`FinaleDoorScene`) plays it the same way, from its hit: its playback is that scene's clock too (`FinaleDoorScene.scare_clock`, less the output's latency), the
+## black is on its loud plateau (5.5 s) and the UNRAILED title on its cut (`CUT_AT`).
 ##
 ## The recording (`placeholder_ending_riser.mp3`, 8.42 s) rises steadily from silence (under -50 dB for its first 0.4 s, -36 dB at 1 s, -22 dB at 3 s, -16 dB at 4.5 s) to a loud plateau from 6.0 s (-10 to -6 dB, 10 ms RMS) that ends in a hard cut at
 ## 6.48 s (-7 dB to -30 dB within 30 ms); after it a dull tail at -20 to -30 dB dies away by 8.4 s. Measured on 10 ms and 100 ms RMS windows. It is played from `START` (only the inaudible first 0.48 s skipped), so that its cut lands

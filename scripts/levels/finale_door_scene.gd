@@ -7,7 +7,10 @@ class_name FinaleDoorScene
 ## something takes her foot, and in the dark she has to press the interact key again and again against what drags her back (and cannot
 ## win); then two hands close on her face. The host (`DreamFinale`) gets `captured` when they have, and does the black and the title.
 ##
-## The only sounds are the player's own footsteps and the sting of the head. Nothing here is a debug aid.
+## The sounds are the player's own footsteps and, the frame after the head's face is clear in the doorway, the horror hit and the ending riser (the
+## signal tower's, `HorrorHitSound` and `EndingRiserSound`) with a breath of a whisper. From the hit on, the scene keeps to the riser's own playback
+## (`scare_clock`), not to timers of its own: the struggle begins at `STRUGGLE_AT`, the hands close and the picture is black at `CAUGHT_AT`, and the title
+## comes on the riser's hard cut, `TITLE_AT`; pressing the key does not move any of it. Nothing here is a debug aid.
 ##
 ## How the fall and the crawl are built (the body is never seen, so only the view moves, but it moves like the head of a body that
 ## does these things):
@@ -32,14 +35,28 @@ const TRIGGER_Z: float = DOOR_Z - TRIGGER_DISTANCE
 ## How fast the player walks to the door (a fraction of the usual pace) and how far back they may go.
 const WALK_SCALE: float = 0.55
 const BACK_LIMIT: float = 0.6
-## The sting of the head comes this long after its movement has started: in the middle of its swing.
-const STING_AFTER_START_SECONDS: float = 0.5
+## If the head is somehow never drawn clear in the doorway (`FinaleCreature.face_clear`, about 0.42 s into its swing), the hit comes this long after it started all the same.
+const CLEAR_TIMEOUT_SECONDS: float = 0.6
 ## Her eyes' height above the floor on all fours.
 const EYE_CRAWLING: float = 0.6
 ## The pulls of the crawl, each quicker than the last (panic), how far each takes her, and the closing time of the hands.
 const CRAWL_SECONDS: Array[float] = [0.55, 0.45]
 const CRAWL_LENGTH: float = 0.4
 const GRAB_SECONDS: float = 0.26
+## The timeline from the hit, in seconds on the riser's clock (`scare_clock`; 0 is the hit, the frame after the face is clear): the struggle begins (the fall and the crawl
+## before it end a little sooner), the picture is black as the hands close, and the title comes on the riser's hard cut (`EndingRiserSound.CUT_AT`: the file's 6.48 s, played
+## from its 0.48 s). Back from the black: the hands hold a beat on her face, close in `GRAB_SECONDS`, and come a moment into the haul that follows the bar running out,
+## so the bar runs out at `FAIL_AT`, whatever the hands did (about 2.5 s of struggle).
+const STRUGGLE_AT: float = 2.5
+const CAUGHT_AT: float = 5.5
+const TITLE_AT: float = EndingRiserSound.CUT_AT
+const GRAB_HOLD_SECONDS: float = 0.05
+const HAUL_LEAD_SECONDS: float = 0.16
+const GRAB_AT: float = CAUGHT_AT - GRAB_HOLD_SECONDS - GRAB_SECONDS
+const FAIL_AT: float = GRAB_AT - HAUL_LEAD_SECONDS
+## A picture is seen about a frame after the frame that makes it (at 60 frames a second), while the clock is what is being heard: every picture of the timeline is made this much
+## before its time, so that it is seen on it.
+const DISPLAY_LEAD_SECONDS: float = 1.0 / 60.0
 ## How far the thing drags her towards the door when the bar is empty.
 const DRAG_DISTANCE: float = 1.9
 ## How fast she crawls while she fights it (strokes a second): slowly when she is only being hauled back, quickly while she is pressing.
@@ -68,6 +85,14 @@ var _struggling: bool = false
 var _grabbing: bool = false
 var _fall_z: float = 0.0
 var _step_side: float = 1.0
+# The hit and the riser (`_start_the_end`), and the clock's game-time stand-in: seconds since the hit (-1 before it), and whether the game has run at
+# another speed since (then the stand-in is the clock: audio is not time-scaled).
+var _hit: AudioStreamPlayer = null
+var _riser: AudioStreamPlayer = null
+var _scare_game: float = -1.0
+var _clock_scaled: bool = false
+# The output's latency, read once at the hit (reading it is not cheap).
+var _output_latency: float = 0.0
 
 # The hand-animated view (see `_scare_and_crawl`): the pose that the keys set, the stroke of the last hand, the strain and the shake.
 var _rig_on: bool = false
@@ -100,10 +125,41 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if _scare_game >= 0.0:
+		_scare_game += delta
+		if not is_equal_approx(Engine.time_scale, 1.0):
+			_clock_scaled = true
+
+	# The struggle's bar runs out on the clock (before the struggle's own frame: it is a child).
+	if struggle != null and struggle.active and _scare_game >= 0.0:
+		struggle.time_left = maxf(FAIL_AT - DISPLAY_LEAD_SECONDS - scare_clock(), 0.0)
+
 	_drag(delta)
 	_rig_tick(delta)
 	if _grabbing:
 		creature.follow_camera(_camera_in_wagon())
+
+
+## Seconds since the hit, on the ending riser's own playback as it is heard (its position less the output's latency: the position alone runs 14 to 27 ms ahead of
+## the sound, 2026-12-09); in game time if the riser is not playing (no recording) or the game has run at another speed since the hit (a test). -1 before the hit.
+func scare_clock() -> float:
+	if not _clock_scaled and is_equal_approx(Engine.time_scale, 1.0) and _riser != null and is_instance_valid(_riser):
+		var heard: float = EndingRiserSound.clock(_riser)
+		if heard >= 0.0:
+			return maxf(heard - _output_latency, 0.0)
+
+	return _scare_game
+
+
+## Waits until `scare_clock` is at `t` (see `DISPLAY_LEAD_SECONDS`), or the scene is stopped. For the host: the title, at `TITLE_AT`.
+func until(t: float) -> void:
+	await _at(_run, t)
+
+
+## The struggle lets go of the key (the title is up).
+func end_struggle() -> void:
+	if struggle != null:
+		struggle.end()
 
 
 ## Gives the scene the wagon and the player, and builds what it needs (the head and hands in the wagon, the prompt).
@@ -144,6 +200,8 @@ func begin() -> void:
 	if generation != _run:
 		return
 
+	# The picture goes black: the struggle's prompt goes with it (its key is still taken, until the title).
+	struggle.hide_prompt()
 	captured.emit()
 
 
@@ -164,6 +222,8 @@ func stop() -> void:
 
 	if struggle != null:
 		struggle.end()
+
+	_quiet_the_end()
 
 
 ## Gives the player back everything the scene changed in their view (for when the finale ends without leaving the scene).
@@ -234,7 +294,7 @@ func _approach(generation: int) -> bool:
 # The head, the fall and the crawl
 # ============================================================
 
-## The head swings down out of the dark behind the door, the sting lands half a second into its swing, and she jumps: the head is
+## The head swings down out of the dark behind the door, the hit lands the frame after its face is clear in the doorway, and she jumps: the head is
 ## thrown up and back, and at once her legs go and she falls twisting away from it, round onto all fours in one violent movement (the
 ## flashlight flying out of her hand), and crawls away along the floor towards the light of the flashlight, faster and faster; and on
 ## the way something takes her foot.
@@ -247,14 +307,18 @@ func _scare_and_crawl(generation: int) -> bool:
 	if generation != _run:
 		return false
 
-	# The head swings in without a sound; half a second after it has started, in the middle of its swing, comes the sting, and her fright
-	# with it.
-	await get_tree().create_timer(STING_AFTER_START_SECONDS).timeout
-	if generation != _run:
-		return false
+	# The head swings in without a sound; the frame after the one that shows its face clear in the doorway come the horror hit and the riser,
+	# and her fright with them.
+	var swung: float = 0.0
+	while not creature.face_clear and swung < CLEAR_TIMEOUT_SECONDS:
+		await get_tree().process_frame
+		if generation != _run:
+			return false
 
-	_play_sting(PlaceholderAudio.make_grab_impact(), -1.0)
-	_play_sting(PlaceholderAudio.make_whisper(), -7.0)
+		swung += get_process_delta_time()
+
+	_start_the_end()
+	_play_sting(PlaceholderAudio.make_whisper(), -7.0, &"Whisper")
 	_movement.set("scripted_fov", 86.0)
 	_fov_tween = create_tween()
 	_fov_tween.tween_property(_movement, "scripted_fov", 70.0, 0.5).set_trans(Tween.TRANS_SINE)
@@ -558,8 +622,12 @@ func _spawn_prop(from: Vector3) -> void:
 # The struggle and the hands
 # ============================================================
 
-## The struggle: the thing drags her towards the door as the bar drains. It cannot be won; it ends when the bar is empty.
+## The struggle: the thing drags her towards the door as the bar drains. It cannot be won; it ends when the bar is empty, at `FAIL_AT` on the riser's clock
+## (the struggle's own time, `FinaleStruggle.time_left`, is kept from it in `_process`). It begins at `STRUGGLE_AT`, not whenever the crawl before it ends.
 func _run_struggle(generation: int) -> bool:
+	if not await _at(generation, STRUGGLE_AT):
+		return false
+
 	_struggling = true
 	_strain_time = 0.0
 	_crawling = true
@@ -568,6 +636,7 @@ func _run_struggle(generation: int) -> bool:
 	if not struggle.pressed.is_connected(_on_struggle_pressed):
 		struggle.pressed.connect(_on_struggle_pressed)
 
+	struggle.time_left = maxf(FAIL_AT - DISPLAY_LEAD_SECONDS - scare_clock(), 0.0)
 	struggle.begin()
 	await struggle.failed
 	_struggling = false
@@ -577,6 +646,10 @@ func _run_struggle(generation: int) -> bool:
 ## Every press makes her crawl harder, and that is all: her crawl (see `_rig_tick`) speeds up smoothly, and between presses it slows
 ## again as the thing hauls her back: slow pull, quick lunge, like a tug of war, without the view ever being kicked.
 func _on_struggle_pressed(_progress: float) -> void:
+	# Once the bar has run out she is taken: presses after it (the key is still the struggle's until the title) change nothing.
+	if not _struggling:
+		return
+
 	_effort = minf(_effort + 0.45, 1.5)
 	_strain_time = 0.0
 
@@ -593,7 +666,8 @@ func _drag(delta: float) -> void:
 
 
 ## The bar is empty: she is pulled BACK, towards the door, by the legs (the body goes back and the view is thrown back and up), and the
-## hands are on her face before she has gone far; all in well under a second, so as not to break the rhythm of the scene.
+## hands are on her face before she has gone far; all in well under a second, so as not to break the rhythm of the scene. The hands come at `GRAB_AT`
+## and the black at `CAUGHT_AT` on the riser's clock, whether or not the hands have quite shut by then (a frame that came late never holds it back).
 func _ending(generation: int) -> void:
 	_trauma = 0.5
 	var local: Vector3 = wagon.to_local(_player.global_position)
@@ -603,8 +677,7 @@ func _ending(generation: int) -> void:
 	haul.tween_property(self, "_pose_roll", -12.0, 0.4)
 	haul.tween_property(self, "_pose_z", 0.5, 0.4)
 	haul.tween_property(self, "_stroke_gain", 0.3, 0.4)
-	await get_tree().create_timer(0.16).timeout
-	if generation != _run:
+	if not await _at(generation, GRAB_AT):
 		return
 
 	# Two hands slap onto her face from the sides of the view (a quarter of a second).
@@ -612,13 +685,9 @@ func _ending(generation: int) -> void:
 	_set_blur(true)
 	_torch.set("scripted_aim_on", false)
 	creature.play_grab(_camera_in_wagon(), GRAB_SECONDS)
-	await creature.grab_done
-	if generation != _run:
-		_grabbing = false
-		return
-
 	# Hardly a beat on her face: the host turns it black.
-	await get_tree().create_timer(0.05).timeout
+	if not await _at(generation, CAUGHT_AT):
+		_grabbing = false
 
 
 ## Things this close to the eyes are out of focus: the camera's near blur is switched on while the hands are on her face.
@@ -637,9 +706,48 @@ func _set_blur(on: bool) -> void:
 		attributes.dof_blur_amount = 0.25
 
 
-## The sting of the head: the one sound of the scene (besides the player's own footsteps).
-func _play_sting(stream: AudioStream, volume_db: float) -> void:
+## The horror hit and the ending riser, flat (in her, not in the wagon), at once: from here the riser's playback is the scene's clock (`scare_clock`). Its tail goes on under
+## the title and fades out by itself.
+func _start_the_end() -> void:
+	_quiet_the_end()
+	_output_latency = AudioServer.get_output_latency()
+	_hit = HorrorHitSound.play_flat(self)
+	_riser = EndingRiserSound.play_flat(self)
+	_scare_game = 0.0
+	_clock_scaled = not is_equal_approx(Engine.time_scale, 1.0)
+
+
+## The scene was stopped before its end: the hit and the riser are taken down over a moment (never cut), and the clock is gone.
+func _quiet_the_end() -> void:
+	if _hit != null and is_instance_valid(_hit) and _hit.playing:
+		var quiet_hit: Tween = _hit.create_tween()
+		quiet_hit.tween_property(_hit, "volume_db", -60.0, 0.4)
+		quiet_hit.tween_callback(_hit.queue_free)
+
+	if _riser != null and is_instance_valid(_riser) and _riser.playing:
+		var quiet_riser: Tween = _riser.create_tween()
+		quiet_riser.tween_property(_riser, "volume_db", -60.0, 0.4)
+		quiet_riser.tween_callback(_riser.queue_free)
+
+	_hit = null
+	_riser = null
+	_scare_game = -1.0
+	_clock_scaled = false
+
+
+## Waits until the riser's clock is at `t`, less `DISPLAY_LEAD_SECONDS` (a picture made then is seen at `t`), frame by frame: a late frame makes it late by no more than
+## itself, and a time already past is not waited for at all. False if the scene was stopped.
+func _at(generation: int, t: float) -> bool:
+	while generation == _run and scare_clock() < t - DISPLAY_LEAD_SECONDS:
+		await get_tree().process_frame
+
+	return generation == _run
+
+
+## A one-shot sound, flat (the whisper with the hit), named `sound_name`.
+func _play_sting(stream: AudioStream, volume_db: float, sound_name: StringName) -> void:
 	var sound: AudioStreamPlayer = AudioStreamPlayer.new()
+	sound.name = sound_name
 	sound.stream = stream
 	sound.volume_db = volume_db
 	add_child(sound)

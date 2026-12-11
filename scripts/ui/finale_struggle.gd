@@ -12,6 +12,8 @@ class_name FinaleStruggle
 ## the fifth second of it the drain is far beyond what any hands can answer, however fast. The bar can never be filled
 ## (`max_progress`), so the player is always captured: `failed` is the only way it ends.
 ## The scene reads `progress` (0 to 1) to show the struggle (the thing that drags the player slides back as the bar drains).
+## A host that keeps the time itself (the finale, on its riser) sets `time_left` every frame: then the bar runs out on that moment and on no other, whatever the hands do,
+## and the prompt stays, empty, taking the key, until the host takes it off the screen (`hide_prompt`) and lets the key go (`end`).
 
 signal failed
 signal pressed(progress: float)
@@ -33,9 +35,16 @@ const KEY_TEXT_SIZE: int = 46
 ## of that is the fade): the key throbs and the bar holds, so that there is time to see what is asked and to start. Pressing the key
 ## starts the drain at once.
 @export var reaction_seconds: float = 2.25
+## With `time_left`: through its last `squeeze_seconds` the bar's ceiling comes down to nothing (it is emptied whatever the presses), and before them it is held
+## off empty (`hold_floor`), so that it runs out exactly at the end.
+@export var squeeze_seconds: float = 1.0
+@export_range(0.0, 0.3, 0.01) var hold_floor: float = 0.06
 
 var progress: float = 0.0
 var active: bool = false
+## Seconds left until the bar must be empty, kept by the host every frame (see the class notes); negative when the bar alone decides (the default).
+var time_left: float = -1.0
+var _failed: bool = false
 
 var _elapsed: float = 0.0
 ## True from the first press (or when the reaction time is over): the bar drains from then on.
@@ -60,10 +69,11 @@ func _ready() -> void:
 ## Starts the struggle: the prompt appears and the bar starts to be read.
 func begin() -> void:
 	_build_ui()
-	progress = start_progress
+	progress = _limited(start_progress)
 	_elapsed = 0.0
 	_started = false
 	_since_start = 0.0
+	_failed = false
 	active = true
 	_root.visible = true
 	_root.modulate.a = 0.0
@@ -73,9 +83,16 @@ func begin() -> void:
 	_refresh()
 
 
+## Takes the prompt off the screen at once (the picture has gone black); the key is still taken until `end`.
+func hide_prompt() -> void:
+	if _root != null:
+		_root.visible = false
+
+
 ## Ends it and takes the prompt away.
 func end() -> void:
 	active = false
+	time_left = -1.0
 	set_process(false)
 	set_process_input(false)
 	if _root != null:
@@ -89,7 +106,7 @@ func _input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed(action) and not event.is_echo():
-		progress = minf(progress + 1.0 / float(maxi(presses_needed, 1)), max_progress)
+		progress = _limited(minf(progress + 1.0 / float(maxi(presses_needed, 1)), max_progress))
 		_started = true
 		pressed.emit(progress)
 		_kick_key()
@@ -112,6 +129,15 @@ func _process(delta: float) -> void:
 		# Waiting for the first press: the key cap throbs.
 		_key_panel.scale = Vector2.ONE * (1.0 + 0.07 * sin(_elapsed * 9.0))
 
+	if time_left >= 0.0:
+		# The host's time: the bar is empty when it is up, and only then.
+		progress = _limited(progress)
+		_refresh()
+		if time_left <= 0.0 and not _failed:
+			_failed = true
+			failed.emit()
+		return
+
 	_refresh()
 	if progress <= 0.0 and _started:
 		_finish()
@@ -120,6 +146,15 @@ func _process(delta: float) -> void:
 ## How fast the bar is draining now (per second): it grows with every second since the drain began.
 func current_decay() -> float:
 	return decay_per_second * exp(decay_growth_rate * _since_start)
+
+
+## The bar within what the host's time allows (`time_left`): held off empty until the last `squeeze_seconds`, and through them squeezed to nothing.
+func _limited(value: float) -> float:
+	if time_left < 0.0:
+		return value
+
+	var ceiling: float = max_progress * smoothstep(0.0, squeeze_seconds, time_left)
+	return clampf(value, minf(hold_floor, ceiling), ceiling)
 
 
 func _finish() -> void:

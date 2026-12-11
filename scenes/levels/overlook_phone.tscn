@@ -23,7 +23,9 @@ lamp = NodePath("Dressing")
 [node name="Orelhao" type="Node3D" parent="."]
 transform = Transform3D(0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866025, 0, 0, 0)
 script = ExtResource("2_interactable")
-mark_offset = Vector3(0, -0.27, 0.58)
+mark_offset = Vector3(-0.075, -0.04, -0.355)
+mark_notice_distance = 3.1
+mark_open_front = true
 
 [node name="Model" type="Node3D" parent="Orelhao"]
 script = ExtResource("3_model")

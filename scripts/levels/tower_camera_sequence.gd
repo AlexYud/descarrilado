@@ -975,8 +975,9 @@ func _wait_press(seconds: float) -> void:
 
 ## The third shutter: the flash, and at its peak (`vision_drop_after`) a body drops past the window from above it, close outside the glass (`WindowDrop`: the rigged silhouette, black, limp, the head fallen, on a
 ## rope), and the rope catches it in front of her with a jerk (`vision_drop_seconds` after it began to fall); a little residual motion, held for `vision_hold_seconds`, the cold light out past it fading
-## from the flash; then the light goes out, it is hidden in the dark, she lowers the camera (the same movement as always) and the throw begins. The horror hit is begun so that its impact lands on the frame the rope
-## catches (`HorrorHitSound.impact_delay`), the riser with it; `vision_drop` marks the fall's start and `vision_appears` the catch.
+## from the flash; then the light goes out, it is hidden in the dark, she lowers the camera (the same movement as always) and the throw begins. The riser starts `HorrorHitSound.impact_delay` before the catch is
+## due (as it always has: everything after is timed on it); the horror hit begins on the frame after the rope catches (the catch seen first, by one frame, as light comes before sound); `vision_drop` marks the
+## fall's start and `vision_appears` the hit on the catch.
 func _final_vision() -> void:
 	stage = Stage.VISION
 	if _apparition == null or not is_instance_valid(_apparition):
@@ -995,10 +996,8 @@ func _final_vision() -> void:
 	if not running or _apparition == null:
 		return
 
-	# The horror hit, its impact on the catch (once: `_hit_player` is kept so that an interruption can take it down), never on the press; the riser with it (`EndingRiserSound`: its playback is the clock of
-	# everything after, `final_clock`, up to the cut to black on its climax).
-	if _hit_player == null or not is_instance_valid(_hit_player):
-		_hit_player = HorrorHitSound.play_flat(self)
+	# The riser (`EndingRiserSound`: its playback is the clock of everything after, `final_clock`, up to the cut to black on its climax). It starts where it always has, a moment before the
+	# catch (its first second is inaudible), so that nothing timed on it moves.
 	if _riser_player == null or not is_instance_valid(_riser_player):
 		_riser_player = EndingRiserSound.play_flat(self)
 		_reveal_game = 0.0
@@ -1008,6 +1007,11 @@ func _final_vision() -> void:
 	if not running or _apparition == null:
 		return
 
+	# The horror hit, on the catch itself, not on a timer (once: `_hit_player` is kept so that an interruption can take it down). `caught` is set in the drop's own `_process` on the frame the
+	# rope catches (that frame is drawn with the catch), and this loop wakes at the start of the next frame: the hit begins one frame after the catch is on screen. Its recording is loud from
+	# its first played sample (`HorrorHitSound.START`), so there is no lead-in to allow for: the picture leads the sound by that one frame, as light does, never the other way.
+	if _hit_player == null or not is_instance_valid(_hit_player):
+		_hit_player = HorrorHitSound.play_flat(self)
 	audio_event.emit(&"vision_appears")
 	await _wait(vision_hold_seconds)
 	if not running or _apparition == null:

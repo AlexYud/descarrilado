@@ -117,8 +117,26 @@ func _play(throw: TowerThrowSequence, seq: TowerCameraSequence, camera: TowerPol
 	throw.completed.connect(func() -> void: completed[0] = true)
 	throw.restored.connect(func() -> void: restored[0] = true)
 	var seen: Array[String] = []
-	var stats: Dictionary = {"in_solid": 0, "max_alpha": 0.0, "impact": Vector3.ZERO, "left_hands": false, "lands_hand_hidden": false, "cinema_at_enter": null, "early_complete": false, "black_ok": true, "positions": [], "turn_start": null, "turn_end": null, "lands_at": -1.0, "done_at": -1.0, "cuts": 0, "prompts": [], "presses": 0, "gap_cinema": null, "ring_after_first": null, "ring_in_hand": null, "ring_end": null, "black_seconds": -1.0, "black_started": -1.0, "prompt_black": false, "first_line_at": -1.0, "back_at": -1.0, "dialogue_started_before_press": true, "interrupted_mid": false, "pieces": camera.pieces.size(), "at_fall_end": null, "pieces_ok": true, "view_locked": true}
+	var stats: Dictionary = {"in_solid": 0, "max_alpha": 0.0, "impact": Vector3.ZERO, "left_hands": false, "lands_hand_hidden": false, "cinema_at_enter": null, "early_complete": false, "black_ok": true, "positions": [], "turn_start": null, "turn_end": null, "lands_at": -1.0, "done_at": -1.0, "cuts": 0, "prompts": [], "presses": 0, "gap_cinema": null, "ring_after_first": null, "ring_in_hand": null, "ring_end": null, "black_seconds": -1.0, "black_started": -1.0, "prompt_black": false, "first_line_at": -1.0, "first_line_black": false, "clear_at": -1.0, "back_at": -1.0, "dialogue_started_before_press": true, "interrupted_mid": false, "pieces": camera.pieces.size(), "at_fall_end": null, "pieces_ok": true, "view_locked": true}
 	var space: PhysicsDirectSpaceState3D = tower.get_world_3d().direct_space_state
+	# The house far off is drawn from the cabin only (`DistantHouse._show_from_cabin`): every frame drawn while either half plays (the photographs, the drop, the throw, her fall to the floor, the floor
+	# camera, the black) is checked for it.
+	var house_watch: Dictionary = {"frames": 0, "hidden": 0, "floor_frames": 0}
+	# The floor view's plainer dream picture (`DreamFilterController.hold_clear_view`): held on every frame the view on the floor is shown, and given back at the end.
+	var dream: Node = get_node_or_null(^"/root/DreamFilter")
+	var clear_watch: Dictionary = {"shown": 0, "held": 0, "vignette_max": 0.0}
+	var watch_house: Callable = func() -> void:
+		if seq.running or throw.running:
+			house_watch["frames"] += 1
+			if not tower.house.visible:
+				house_watch["hidden"] += 1
+			if throw.cinema != null and is_instance_valid(throw.cinema) and get_viewport().get_camera_3d() == throw.cinema:
+				house_watch["floor_frames"] += 1
+			if dream != null and throw._view_on and throw._fade_rect != null and is_instance_valid(throw._fade_rect) and throw._fade_rect.modulate.a < 1.0:
+				clear_watch["shown"] += 1
+				if bool(dream.call(&"is_clear_view_held")):
+					clear_watch["held"] += 1
+	RenderingServer.frame_post_draw.connect(watch_house)
 	camera.interact(player)
 
 	var waited: float = 0.0
@@ -147,7 +165,7 @@ func _play(throw: TowerThrowSequence, seq: TowerCameraSequence, camera: TowerPol
 			pending = 0.0
 			if throw._wanted != "" and (stats["prompts"] as Array).is_empty():
 				(stats["prompts"] as Array).append(throw._wanted)
-		# The black: the picture is cut off and stays black (nothing on it) for the gap; the dialogue has not begun.
+		# The black: the picture is cut off and stays black (nothing on it but words) for the gap; near its end her first words are said in it, and the picture comes back slowly under them.
 		if events.has(&"memory_gap") and float(stats["black_started"]) < 0.0:
 			stats["black_started"] = waited
 		if float(stats["black_started"]) >= 0.0 and float(stats["black_seconds"]) < 0.0:
@@ -156,8 +174,13 @@ func _play(throw: TowerThrowSequence, seq: TowerCameraSequence, camera: TowerPol
 				stats["back_at"] = waited
 			elif throw._wanted != "" or (false):
 				stats["prompt_black"] = true
+		if float(stats["back_at"]) >= 0.0 and float(stats["clear_at"]) < 0.0 and throw._fade_rect.modulate.a <= 0.0:
+			stats["clear_at"] = waited
 		if CaptionManager.panel.visible and not seen.has(CaptionManager.label.text):
 			seen.append(CaptionManager.label.text)
+		if CaptionManager.panel.visible and CaptionManager.label.text.ends_with("I can fix it...") and float(stats["first_line_at"]) < 0.0:
+			stats["first_line_at"] = waited
+			stats["first_line_black"] = throw._fade_rect.modulate.a == 1.0 and float(stats["black_started"]) >= 0.0
 		if throw._fade_rect != null and is_instance_valid(throw._fade_rect):
 			stats["max_alpha"] = maxf(float(stats["max_alpha"]), throw._fade_rect.modulate.a)
 		var held: Node3D = seq.held_camera
@@ -202,10 +225,21 @@ func _play(throw: TowerThrowSequence, seq: TowerCameraSequence, camera: TowerPol
 			if not (stats["positions"] as Array).has(spot):
 				(stats["positions"] as Array).append(spot)
 	stats["done_at"] = waited
+	if dream != null:
+		var rect: ColorRect = dream.get_node(^"DreamRect") as ColorRect
+		var vignette: float = float((rect.material as ShaderMaterial).get_shader_parameter(&"vignette_strength"))
+		var usual: float = float((dream.get(&"_base") as Dictionary).get(&"vignette_strength", -1.0))
+		_expect(int(clear_watch["shown"]) > 10 and int(clear_watch["held"]) == int(clear_watch["shown"]), tag + "the floor view holds the dream filter's plainer picture on every frame it is shown (%d of %d)" % [int(clear_watch["held"]), int(clear_watch["shown"])])
+		_expect(not bool(dream.call(&"is_clear_view_held")) and float(dream.get(&"clear_view_amount")) == 0.0 and usual > 0.0 and absf(vignette - usual) < 0.001, tag + "and gives the usual picture back in the black at the end (vignette %.3f, usual %.3f)" % [vignette, usual])
 	if not fallback:
 		var beats: String = str(at_clock)
 		_expect(risers[0] == 1, tag + "the ending riser is begun once, with the hanging figure (%d)" % risers[0])
-		_expect(float(at_clock.get(&"camera_thrown", 99.0)) < 2.0 and float(at_clock.get(&"juliana_falls", 99.0)) > 1.2 and float(at_clock.get(&"juliana_falls", 99.0)) < 2.2, tag + "on the riser's clock: the throw within 2 s of the figure, the fall after the impact (%s)" % beats)
+		# The fall is measured from the impact it follows (`fall_delay_seconds` after it), not from a fixed time: at the test's speed one frame is 0.1 s, so the throw lands on either of two frames and a fixed bound
+		# sat exactly on the fall. A missing beat reads 99 and fails.
+		var thrown_at: float = float(at_clock.get(&"camera_thrown", 99.0))
+		var impact_at: float = float(at_clock.get(&"camera_impact", 99.0))
+		var falls_at: float = float(at_clock.get(&"juliana_falls", 99.0))
+		_expect(thrown_at < 2.0 and thrown_at < impact_at and falls_at >= impact_at + 0.05 and falls_at < 2.2, tag + "on the riser's clock: the throw within 2 s of the figure, the impact after the throw, the fall after the impact (%s)" % beats)
 		_expect(float(at_clock.get(&"sophia_returns", 99.0)) > 4.5 and float(at_clock.get(&"sophia_returns", 99.0)) < 6.0, tag + "Sophia's voice from the door between 4.5 and 6 s (%.2f)" % float(at_clock.get(&"sophia_returns", 99.0)))
 		_expect(absf(float(at_clock.get(&"memory_gap", 99.0)) - TowerThrowSequence.BLACK_AT) < 0.15 and is_equal_approx(TowerThrowSequence.BLACK_AT, EndingRiserSound.CUT_AT), tag + "and the cut to black on the riser's climax, 6 s after the figure (%.2f)" % float(at_clock.get(&"memory_gap", 99.0)))
 	_expect(peak[0] and completed[0], tag + "C2's last photographs run straight on into C3 and C3 reaches its end (%.1f s)" % waited)
@@ -245,7 +279,12 @@ func _play(throw: TowerThrowSequence, seq: TowerCameraSequence, camera: TowerPol
 	var turned: float = (stats["turn_start"] as Basis).get_rotation_quaternion().angle_to((stats["turn_end"] as Basis).get_rotation_quaternion())
 	_expect(turned > deg_to_rad(40.0), tag + "her head turns visibly toward the balcony door before the first black (%.0f degrees)" % rad_to_deg(turned))
 	_expect(float(stats["done_at"]) - float(stats["lands_at"]) > 18.0 and float(stats["done_at"]) - float(stats["lands_at"]) < 45.0, tag + "the scene takes its own time after the camera lands, whatever the player does (%.1f s)" % (float(stats["done_at"]) - float(stats["lands_at"])))
-	_expect(float(stats["black_seconds"]) >= 2.5 and float(stats["black_seconds"]) <= 3.4 and not bool(stats["prompt_black"]), tag + "the cut to black holds for about 2.5 to 3 s with nothing on it (%.2f s)" % float(stats["black_seconds"]))
+	_expect(float(stats["black_seconds"]) >= 10.0 and float(stats["black_seconds"]) <= 12.2 and absf(float(stats["black_seconds"]) - throw.gap_seconds) < 0.35 and not bool(stats["prompt_black"]), tag + "the cut to black holds for 10 to 12 s with nothing asked of the player in it (%.2f s)" % float(stats["black_seconds"]))
+	var line_in_black: float = float(stats["first_line_at"]) - float(stats["black_started"])
+	var line_lead: float = float(stats["back_at"]) - float(stats["first_line_at"])
+	_expect(bool(stats["first_line_black"]) and line_in_black > 8.0 and absf(line_lead - throw.first_line_lead_seconds) < 0.25, tag + "\"I can fix it...\" begins in the black, %.1f s into it and %.2f s before the picture starts to come back" % [line_in_black, line_lead])
+	var fade_back: float = float(stats["clear_at"]) - float(stats["back_at"])
+	_expect(absf(fade_back - throw.return_fade_seconds) < 0.25, tag + "and the picture comes back slowly, not cut in (%.2f s)" % fade_back)
 	var prompts: Array = stats["prompts"] as Array
 	var takes: Array = ["PROMPT_TOWER_LENS_TAKE", "PROMPT_TOWER_PANEL_TAKE", "PROMPT_TOWER_CASING_TAKE"]
 	_expect(prompts.is_empty() or takes.has(prompts[0]), tag + "the first thing asked is to take a piece (%s)" % str(prompts))
@@ -298,6 +337,8 @@ func _play(throw: TowerThrowSequence, seq: TowerCameraSequence, camera: TowerPol
 	camera.interact(player)
 	await get_tree().create_timer(0.3).timeout
 	_expect(not seq.running and not throw.running, tag + "the Polaroid sequence is not restarted")
+	RenderingServer.frame_post_draw.disconnect(watch_house)
+	_expect(int(house_watch["frames"]) > 0 and int(house_watch["floor_frames"]) > 0 and int(house_watch["hidden"]) == 0, tag + "the house is shown on every frame drawn while it plays, the floor camera's too (%d frames, %d of them the floor's, %d without it)" % [int(house_watch["frames"]), int(house_watch["floor_frames"]), int(house_watch["hidden"])])
 
 
 ## Whether anything shaped like a person (a figure, the hand's model) is visible anywhere in the tower.

@@ -13,6 +13,10 @@ const GROUP: StringName = &"interactables"
 ## takes the usual short reach. `mark_while_held` keeps the mark shown while a scene holds the player's view (a cinematic).
 @export var mark_notice_distance: float = 0.0
 @export var mark_while_held: bool = false
+## For a mark that sits inside the thing's own collision (the payphone's handset, under the box that stands for its hood): seen from in front of the thing (its +Z, within
+## `mark_open_front_degrees` of it, from the mark), its own bodies do not hide the mark; from anywhere else they do. Anything else solid always does. Off: its own bodies are like any other.
+@export var mark_open_front: bool = false
+@export var mark_open_front_degrees: float = 40.0
 ## The icon the interaction mark shows when the thing is aimed at: `&"eye"` to look at, read or inspect without doing anything with the hands, `&"hand"` to touch, take, place, sit or tend, `&"phone"` for a handset. Empty: the reticle's own
 ## rule for the kind of thing it is (an `Inspectable` is an eye, anything else a hand). It is only a setting of the one icon set (`InteractionReticle`).
 @export var icon_kind: StringName = &""

@@ -46,6 +46,10 @@ const JUMPSCARE_SWING_SECONDS: float = 1.0
 const JUMPSCARE_LEAD_SECONDS: float = 0.2
 ## Where the head comes into the doorway (see `face_angle`).
 const FACE_ENTRY_ANGLE: float = -0.75
+## The head is clearly seen once it has swung this near to hanging straight down (radians, either side): by then it has come far enough through the
+## black of the doorway for the whole face, the eyes and the mouth, to be in front of it (from the aisle 3.4 m off, 2026-12-09: nothing of it at 0.6, a
+## sliver at 0.55, the whole face at 0.5, its hair after it by 0.35). About 0.42 s after the head starts; `face_clear` from the frame that shows it.
+const FACE_CLEAR_ANGLE: float = 0.5
 ## The drop to the floor (`play_face_drop`): how long the fall takes, how high the head hangs when it has landed (its centre above the
 ## floor: upside-down, it rests on its hair), and how far it then crawls out of the doorway towards the player, and how slowly.
 const FACE_DROP_SECONDS: float = 0.5
@@ -75,6 +79,8 @@ var grab_amount: float = 0.0
 var grab_skin: Color = Color(0.16, 0.14, 0.14)
 var grab_glow: float = 0.05
 var grab_mode: bool = false
+## True from the first frame that draws the head clearly in the doorway (`FACE_CLEAR_ANGLE`) until it is put away (`reset`): the host's hit comes the frame after.
+var face_clear: bool = false
 
 var _doorway: Node3D = null
 var _arms_root: Node3D = null
@@ -144,6 +150,7 @@ func reset() -> void:
 	face_angle = FACE_HIDDEN
 	face_fall = 0.0
 	face_crawl = 0.0
+	face_clear = false
 	grab_amount = 0.0
 	grab_mode = false
 	_arms_root.visible = false
@@ -550,6 +557,8 @@ func _pose_face(_delta: float) -> void:
 	# The hair falls straight down whatever the head does.
 	_face_hair.global_basis = global_basis
 	_pose_stretched_neck(pivot)
+	if absf(face_angle) <= FACE_CLEAR_ANGLE:
+		face_clear = true
 
 
 ## While the head hangs, its own short neck goes up behind the lintel; once it has dropped, a longer one joins it to the body above the door:

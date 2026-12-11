@@ -1069,9 +1069,6 @@ msgstr ""
 msgid "JOURNAL_EXTRACT"
 msgstr ""
 
-msgid "JOURNAL_MARGIN"
-msgstr ""
-
 msgid "ITEM_VHS_NAME"
 msgstr ""
 

@@ -325,9 +325,10 @@ func _watch_the_memory(flashlight: Node) -> void:
 	var key_pressed: bool = false
 	# The flashlight's own strength: the sequence has already taken the light by now, so it is read from the controller's saved base.
 	var base_energy: float = float(flashlight.get("_base_energy"))
-	var held_samples: int = 0
-	var held_last: float = -1.0
-	var went_down_slowly: bool = false
+	# The forest's ambience: a stand-in in its group records the hush the sequence asks for (and when, on this loop's clock).
+	var ambience: FinaleAmbienceStub = FinaleAmbienceStub.new()
+	ambience.add_to_group(OutdoorAmbience.GROUP)
+	add_child(ambience)
 	var clinks: int = 0
 	var counted: Dictionary = {}
 	var paused_checked: bool = false
@@ -343,6 +344,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 	while clearing.stage != FigClearingSequence.Stage.DONE and elapsed < 150.0:
 		await get_tree().process_frame
 		elapsed += get_process_delta_time()
+		ambience.now = elapsed
 		var key: String = CaptionManager._shown_key
 		if not key.is_empty() and (shown.is_empty() or shown[shown.size() - 1] != key):
 			shown.append(key)
@@ -367,10 +369,11 @@ func _watch_the_memory(flashlight: Node) -> void:
 			seen["cinema_fov_last"] = cinema.fov
 			seen["cinema_pos_last"] = cinema.global_position
 
-		# The lantern: dips in the last seconds of the tape only, in more than one direction.
-		if clearing.stage == FigClearingSequence.Stage.RECORDING and t.has("recording") and elapsed - float(t["recording"]) < _track_length_for_test() - clearing.lamp_failure_seconds - 0.3:
-			lantern_min_before_rec = minf(lantern_min_before_rec, dressing.lantern_level)
+		# The lantern: steady all through the tape, its last words too (nothing fails while she speaks).
 		if clearing.stage == FigClearingSequence.Stage.RECORDING:
+			lantern_min_before_rec = minf(lantern_min_before_rec, dressing.lantern_level)
+		# At the tape's end: the light's fall, which may catch once (no more than one flicker: two turns of direction).
+		if clearing.stage == FigClearingSequence.Stage.EMPTY_SEAT and not dressing.lights_out:
 			var level: float = dressing.lantern_level
 			var direction: int = 1 if level > lantern_last + 0.005 else (-1 if level < lantern_last - 0.005 else 0)
 			if direction != 0 and lantern_dir != 0 and direction != lantern_dir:
@@ -378,6 +381,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 			if direction != 0:
 				lantern_dir = direction
 			lantern_last = level
+		if clearing.stage == FigClearingSequence.Stage.RECORDING:
 			if not t.has("recording"):
 				t["recording"] = elapsed
 				seen["recorder_shot"] = cinema != null and cinema.global_position.distance_to(clearing.recorder.global_position) < 0.7 and cinema.global_position.y - clearing.recorder.global_position.y > 0.2 and cinema.global_position.y - clearing.recorder.global_position.y < 0.5 and _looks_at(cinema, clearing.recorder.global_position, 30.0)
@@ -402,26 +406,36 @@ func _watch_the_memory(flashlight: Node) -> void:
 		if key.begins_with("CAPTION_TAPE_C_10") and not t.has("REC_15_start"):
 			t["REC_15_start"] = elapsed
 
-		# After the tape the lamp keeps its level for a moment and then goes out at once (it never goes down by degrees).
-		if t.has("REC_15_start") and not t.has("dark") and clearing._lamp_dips != null and not clearing._lamp_dips.is_valid() and dressing.lantern_level < 0.37:
-			if dressing.lantern_level > 0.005:
-				held_samples += 1
-				went_down_slowly = went_down_slowly or (held_last >= 0.0 and dressing.lantern_level < held_last - 0.01)
-				held_last = dressing.lantern_level
+		# The tape's end: it stops dead (no clunk from the recorder, the hiss gone at once), the warm light holds through a short silence on the recorder shot, then falls to nothing
+		# on that shot, quickly but smoothly; at the bottom the picture is already hers.
+		if clearing.stage == FigClearingSequence.Stage.EMPTY_SEAT and not t.has("tape_end"):
+			t["tape_end"] = elapsed
+		if t.has("tape_end") and clearing.stage <= FigClearingSequence.Stage.SHADOW and not t.has("shadow") and clearing.recorder.effect_player.playing:
+			seen["clunk_at_end"] = true
+		if t.has("tape_end") and not t.has("fall_start") and dressing.lantern_level < 0.999:
+			t["fall_start"] = elapsed
+			seen["hiss_gone_before_fall"] = not clearing.rain_player.playing and not clearing.recorder.is_turning()
+			seen["fire_lit_through_silence"] = clearing.fire.is_lit
+		if t.has("tape_end") and not t.has("fall_start") and camera_now != clearing._cinema:
+			seen["left_shot_in_silence"] = true
+		if t.has("fall_start") and not dressing.lights_out:
+			seen["fall_frames"] = int(seen.get("fall_frames", 0)) + 1
+			if camera_now != clearing._cinema or clearing._cinema == null:
+				seen["fall_off_shot"] = true
+			if clearing.fire.is_lit and clearing.fire.dim > 0.01:
+				seen["fire_dims_with_lamp"] = true
 		if not t.has("dark") and dressing.lights_out:
 			t["dark"] = elapsed
 			seen["fire_out_with_dark"] = not clearing.fire.is_lit
 			seen["lamp_out"] = dressing.lantern_level == 0.0 and not dressing.lantern_light.visible
 			seen["reels_stopped_at_dark"] = not clearing.recorder.is_turning() and not clearing.rain_player.playing
 			seen["flashlight_off_at_dark"] = not flashlight.visible
-			seen["still_on_recorder_shot"] = clearing._cinema != null and get_viewport().get_camera_3d() == clearing._cinema
+			seen["cut_at_dark"] = clearing._cinema == null and get_viewport().get_camera_3d() == head_camera
 			seen["no_black_screen"] = clearing.find_child("SequenceBlack", true, false) == null
 
 		# In the dark, after the tape, nothing is said: no caption at all until her light is on.
 		if t.has("dark") and not t.has("torch_on") and not key.is_empty():
 			seen["said_in_dark"] = key
-		if t.has("dark") and not t.has("turn_start") and camera_now == clearing._cinema:
-			seen["dark_on_recorder_shot"] = true
 		if t.has("dark") and not t.has("turn_start") and camera_now == head_camera and clearing._cinema == null:
 			t["turn_start"] = elapsed
 			seen["target_yaw"] = clearing._look_angles(player, player.movement_controller, clearing._reveal_point()).x
@@ -535,21 +549,33 @@ func _watch_the_memory(flashlight: Node) -> void:
 		if not str(cue["key"]).is_empty():
 			expected.append("%s|%s" % [cue["key"], cue["speaker"]])
 	_expect(lines == expected and lines.size() == 10, "the tape's ten lines, each once, as the recording's speakers, and nothing said after them (%s)" % str(lines))
-	_expect(lantern_min_before_rec >= 0.99, "the lantern burns steadily until the end of the tape")
-	_expect(lantern_reversals >= 3, "and then it dips irregularly (%d reversals)" % lantern_reversals)
-	_expect(held_samples >= 1 and not went_down_slowly, "after the last line the lamp keeps its level, it does not fade (%d frames)" % held_samples)
-	_expect(bool(seen.get("lamp_out", false)) and bool(seen.get("fire_out_with_dark", false)), "and then it is out at once, the fire cold with it")
+	_expect(lantern_min_before_rec >= 0.99, "the lantern burns steadily all through the tape, its last words too")
+	# The tape's end (measured in frames of a game sped up 6 times: a frame is about 0.1 s of it).
+	_expect(not seen.has("clunk_at_end"), "the tape stops with no clunk from the recorder")
+	_expect(bool(seen.get("hiss_gone_before_fall", false)), "its hiss is gone and its reels still before the light begins to fall")
+	_expect(bool(seen.get("fire_lit_through_silence", false)) and not seen.has("left_shot_in_silence"), "for a moment the camp stays lit, the picture on the recorder, in that silence")
+	_expect(t.has("tape_end") and t.has("fall_start") and float(t["fall_start"]) - float(t["tape_end"]) > 0.25 and float(t["fall_start"]) - float(t["tape_end"]) < 0.8, "then the light falls (%.2f s after the tape's end)" % (float(t.get("fall_start", 0.0)) - float(t.get("tape_end", 0.0))))
+	_expect(t.has("fall_start") and t.has("dark") and float(t["dark"]) - float(t["fall_start"]) > 0.25 and float(t["dark"]) - float(t["fall_start"]) < 0.75 and int(seen.get("fall_frames", 0)) >= 2, "quickly but not at once: to nothing in %.2f s (%d frames)" % [float(t.get("dark", 0.0)) - float(t.get("fall_start", 0.0)), int(seen.get("fall_frames", 0))])
+	_expect(lantern_reversals <= 2, "with no more than one flicker on the way (%d turns)" % lantern_reversals)
+	_expect(_flickers_in_fall() == 1, "the fall's curve catches exactly once (%d)" % _flickers_in_fall())
+	_expect(bool(seen.get("fire_dims_with_lamp", false)), "the campfire's light goes down with it")
+	_expect(not seen.has("fall_off_shot"), "all of the fall is seen on the recorder shot")
+	_expect(bool(seen.get("lamp_out", false)) and bool(seen.get("fire_out_with_dark", false)), "at the bottom the lantern is out, the fire cold with it")
 	_expect(bool(seen.get("no_black_screen", false)), "with no black screen: the forest is as dark as it is")
 	_expect(bool(seen.get("reels_stopped_at_dark", false)), "the reels and the rain had stopped before it")
-	_expect(t.has("dark") and t.has("REC_15_start") and float(t["dark"]) - float(t["REC_15_start"]) > 4.3 and float(t["dark"]) - float(t["REC_15_start"]) < 5.9, "the lights go out about a second after the tape ends (its last line, then a moment of tape with nothing on it (%.1f s after it began)" % (float(t.get("dark", 0.0)) - float(t.get("REC_15_start", 0.0))))
+	_expect(t.has("dark") and t.has("REC_15_start") and float(t["dark"]) - float(t["REC_15_start"]) > 4.3 and float(t["dark"]) - float(t["REC_15_start"]) < 5.6, "the lights are out about a second after the tape ends (its last line, then a moment of tape with nothing on it (%.1f s after it began)" % (float(t.get("dark", 0.0)) - float(t.get("REC_15_start", 0.0))))
 	_expect(bool(seen.get("flashlight_off_at_dark", false)), "her flashlight is off")
+	var hushes: Array = ambience.calls_for(FigClearingSequence.HUSH_SOURCE)
+	_expect(hushes.size() == 2 and is_equal_approx(float(hushes[0][0]), clearing.end_hush) and is_equal_approx(float(hushes[0][1]), clearing.hush_fall_seconds) and is_equal_approx(float(hushes[1][0]), 0.0) and is_equal_approx(float(hushes[1][1]), clearing.hush_return_seconds), "the forest is hushed at the tape's end, quickly, and let back slowly once she is free (%s)" % str(hushes))
+	_expect(hushes.size() == 2 and absf(float(hushes[0][2]) - float(t.get("tape_end", -9.0))) < 0.25 and absf(float(hushes[1][2]) - float(t.get("shadow", -9.0))) < 0.25, "(asked at the tape's end, %.2f s, and at the handoff, %.2f s)" % [float(hushes[0][2]) if hushes.size() > 0 else -1.0, float(hushes[1][2]) if hushes.size() > 1 else -1.0])
 
-	# Juliana's own camera.
-	_expect(bool(seen.get("still_on_recorder_shot", false)) and bool(seen.get("dark_on_recorder_shot", false)), "the lights go out and the picture stays on the dark recorder shot: the camera does not cut")
+	# Juliana's own camera: the cut is at the bottom of the fall, in the same frame, and there is no hold in the dark.
+	_expect(bool(seen.get("cut_at_dark", false)), "the picture is hers in the very frame the light is out: the dark hides the cut")
 	_expect(not seen.has("said_in_dark"), "and nothing is said in the dark: no line after the tape (%s)" % str(seen.get("said_in_dark", "")))
-	_expect(bool(seen.get("pov_before_torch", false)) and bool(seen.get("pov_listener", false)) and bool(seen.get("pov_look_on_table_a", false)), "then it cuts to her own camera, her look on Table A, before the flashlight is on")
-	_expect(t.has("pov") and t.has("torch_on") and float(t["torch_on"]) - float(t["pov"]) > 0.05 and float(t["torch_on"]) - float(t["pov"]) < 0.6, "the cut comes about 0.2 s before the flashlight (%.2f s measured in frames of a sped up game)" % (float(t.get("torch_on", 0.0)) - float(t.get("pov", 0.0))))
-	_expect(t.has("pov") and t.has("dark") and float(t["pov"]) - float(t["dark"]) > 2.8 and float(t["pov"]) - float(t["dark"]) < 4.4, "after the silence in the dark on the recorder shot (%.2f s after the lights went out)" % (float(t.get("pov", 0.0)) - float(t.get("dark", 0.0))))
+	_expect(bool(seen.get("pov_before_torch", false)) and bool(seen.get("pov_listener", false)) and bool(seen.get("pov_look_on_table_a", false)), "it is her own camera, her look on Table A, before the flashlight is on")
+	_expect(t.has("pov") and t.has("dark") and float(t["pov"]) - float(t["dark"]) < 0.05, "with no wait in the dark (%.2f s)" % (float(t.get("pov", 0.0)) - float(t.get("dark", 0.0))))
+	_expect(t.has("pov") and t.has("torch_on") and float(t["torch_on"]) - float(t["pov"]) > 0.05 and float(t["torch_on"]) - float(t["pov"]) < 0.35, "her flashlight comes on a moment after the cut (%.2f s measured in frames of a sped up game)" % (float(t.get("torch_on", 0.0)) - float(t.get("pov", 0.0))))
+	_expect(t.has("fall_start") and t.has("shadow") and float(t["shadow"]) - float(t["fall_start"]) < 0.85, "from the light's fall to her control: %.2f s" % (float(t.get("shadow", 0.0)) - float(t.get("fall_start", 0.0))))
 
 	# The light, Table A, the turn, the figure.
 	_expect(t.has("torch_on") and t.has("turn_start") and float(t["torch_on"]) - float(t["turn_start"]) > 0.05 and float(t["torch_on"]) - float(t["turn_start"]) < 0.6, "her flashlight comes on just after the cut to her own view (%.2f s)" % (float(t.get("torch_on", 0.0)) - float(t.get("turn_start", 0.0))))
@@ -598,6 +624,7 @@ func _watch_the_memory(flashlight: Node) -> void:
 	_expect(clearing._cinema == null and clearing._figure == null, "no camera or figure is left behind")
 	var seat_voice: AudioStreamPlayer3D = clearing.seat_voice_player
 	_expect(seat_voice != null and seat_voice.stream == null and not seat_voice.playing, "no voice clips exist yet: the lines are captions only")
+	ambience.queue_free()
 
 
 ## The recorded part's length, in seconds.
@@ -1429,3 +1456,38 @@ func _play_to_the_end(sequence: FigClearingSequence, limit: float) -> void:
 			var yaw_now: float = float(player.movement_controller.get("look_yaw"))
 			player.movement_controller.set("look_yaw", yaw_now + wrapf(aim.x - yaw_now, -180.0, 180.0))
 			player.movement_controller.set("look_pitch", aim.y)
+
+
+## How many times the light's fall catches (dips and comes back) on its way down: the lantern's level over the whole fall, finely sampled.
+func _flickers_in_fall() -> int:
+	var catches: int = 0
+	var rising: bool = false
+	var last: float = 1.0
+	for i: int in 1001:
+		var t: float = float(i) / 1000.0
+		var level: float = pow(1.0 - t, 2.2) * clearing._lantern_catch(t)
+		if level > last + 1e-6 and not rising:
+			rising = true
+			catches += 1
+		elif level < last - 1e-6:
+			rising = false
+		last = level
+	return catches
+
+
+## A stand-in for the forest's ambience: it records the hush the finale asks for, with when (the watching loop's clock, `now`).
+class FinaleAmbienceStub extends Node:
+	var now: float = 0.0
+	var calls: Array = []
+
+
+	func set_hush(source: StringName, amount: float, seconds: float = -1.0) -> void:
+		calls.append([source, amount, seconds, now])
+
+
+	func calls_for(source: StringName) -> Array:
+		var out: Array = []
+		for call: Array in calls:
+			if call[0] == source:
+				out.append([call[1], call[2], call[3]])
+		return out

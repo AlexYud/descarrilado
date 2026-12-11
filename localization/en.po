@@ -623,7 +623,7 @@ msgid "ITEM_SOPHIA_JOURNAL_NAME"
 msgstr "Sophia Bennett's Notebook"
 
 msgid "ITEM_SOPHIA_JOURNAL_DESCRIPTION"
-msgstr "Notes about Emily Miller, the tape's provenance, and Helena Clarke's recent disappearance. Sophia has kept a maintenance record and an excerpt about the village's history between the pages."
+msgstr "Notes about Emily Miller, the tape's provenance, and Helena Clarke's recent disappearance. Sophia has kept a maintenance record between the pages."
 
 msgid "ITEM_RAILWAY_LANTERN_NAME"
 msgstr "Rusted Railway Lantern"
@@ -632,7 +632,7 @@ msgid "ITEM_WOODEN_WHISTLE_NAME"
 msgstr "Carved Wooden Whistle"
 
 msgid "ITEM_SOPHIA_FICHA_NAME"
-msgstr "Sophia's Telephone Token"
+msgstr "Sophia's Ficha"
 
 msgid "ITEM_SOPHIA_FICHA_DESCRIPTION"
 msgstr "A brass telephone token found in a recess behind the shelter."
@@ -909,7 +909,7 @@ msgid "READABLE_FICHA_NOTE"
 msgstr "I knew you'd find it, Juli. You're the only one who actually pays attention.\n\nTake the token to the top of the hill — let's make that call."
 
 msgid "READABLE_JOURNAL"
-msgstr "Emily Miller — branch-line shelter\n\nThe copy has no sound. She greets someone outside the frame. She seems to recognize the person, but that doesn't tell us who it was.\n\nThe cuts don't show how much time passed between scenes. On the final walk, the camera moves differently. We can't see what the person was carrying, if anything.\n\nCheck where the copy came from. Who chose this excerpt?\n\nHelena Clarke — disappeared last week. Seen near the tracks. Check the location with Daniel Nogueira.\n\nRequest the newspaper issues that followed the other clippings. Compare what was published with what the families remember.\n\n— Sophia Bennett\n\n[center]· · ·[/center]\n\n[i][b]BRANCH-LINE SHELTER — WORK COMPLETED[/b]\n\nFloor washed.\nOne bench plank replaced.\nNo damage to pillars.\n\nCleared for use.\nRailway Maintenance\n\nDated the morning after the first searches. The employee mentioned a smell of iron and soaked wood. He said it was still there after the floor was washed.\n\n— Sophia Bennett[/i]\n\n[center]· · ·[/center]\n\n[i]Excerpt from a railway leaflet:\n\n“The village was founded by the English in the nineteenth century, during the construction of the railway. Among the families who stayed, many surnames of the earliest residents have survived.”[/i]\n\n[center]· · ·[/center]\n\n[i]Request another copy of my school transcript.[/i]"
+msgstr "Emily Miller — branch-line shelter\n\nThe copy has no sound. She greets someone outside the frame. She seems to recognize the person, but that doesn't tell us who it was.\n\nThe cuts don't show how much time passed between scenes. On the final walk, the camera moves differently. We can't see what the person was carrying, if anything.\n\nCheck where the copy came from. Who chose this excerpt?\n\nHelena Clarke — disappeared last week. Seen near the tracks. Check the location with Daniel Nogueira.\n\nRequest the newspaper issues that followed the other clippings. Compare what was published with what the families remember.\n\n— Sophia Bennett\n\n[center]· · ·[/center]\n\n[i][b]BRANCH-LINE SHELTER — WORK COMPLETED[/b]\n\nFloor washed.\nOne bench plank replaced.\nNo damage to pillars.\n\nCleared for use.\nRailway Maintenance\n\nDated the morning after the first searches. The employee mentioned a smell of iron and soaked wood. He said it was still there after the floor was washed.\n\n— Sophia Bennett[/i]"
 
 msgid "READABLE_HOUSE_AD"
 msgstr "[b]HOUSE FOR SALE[/b]\n\nLiving room, kitchen, two bedrooms, and pantry.\n\nFinishing work required.\n\n[b][i]OURS?\nLucas[/i][/b]\n\n[i]The blue windows are beautiful.\nSophia[/i]"
@@ -1263,9 +1263,6 @@ msgstr "Help me!"
 msgid "JOURNAL_EXTRACT"
 msgstr "BRANCH-LINE SHELTER — WORK COMPLETED\n\nFloor washed.\nOne bench plank replaced.\nNo damage to pillars.\n\nCleared for use.\nRailway Maintenance"
 
-msgid "JOURNAL_MARGIN"
-msgstr "Request another copy of my school transcript."
-
 msgid "ITEM_VHS_NAME"
 msgstr "Videotape — Emily Miller"
 
@@ -1285,7 +1282,7 @@ msgid "ITEM_CLIPPING_DESCRIPTION"
 msgstr "A photograph is attached to the clipping. There is blood on the seat, between the planks, and across the floor. Stains run down the base of a pillar. One bench plank is broken. No one is in the picture."
 
 msgid "READABLE_CLIPPING"
-msgstr "[b]BLOOD FOUND AT BRANCH-LINE SHELTER; LOCAL WOMAN STILL MISSING[/b]\n\nEmily Miller, 34, remains missing after a railway employee found blood at the branch-line shelter yesterday morning. She had not returned home.\n\nThere were stains on the seat, between the bench planks, and across the surrounding floor. Further traces were recorded at the base of one pillar. A plank was broken, with one piece lying beneath the bench.\n\nSearches of the surrounding area did not locate Emily. At the time of publication, there was no information about her whereabouts or what had happened at the shelter.\n\nThe shelter was reopened after cleaning and repairs to the bench."
+msgstr "[b]BLOOD FOUND AT BRANCH-LINE SHELTER; LOCAL WOMAN MISSING[/b]\n\nEmily Miller, 34, remains missing after a railway employee found blood at the branch-line shelter yesterday morning. She had not returned home.\n\nThere were stains on the seat, between the bench planks, and across the surrounding floor. Further traces were recorded at the base of one pillar. A plank was broken, with one piece lying beneath the bench.\n\nSearches of the surrounding area did not locate Emily. At the time of publication, there was no information about her whereabouts or what had happened at the shelter.\n\nThe shelter was reopened after cleaning and repairs to the bench."
 
 msgid "PHOTO_CAPTION_SHELTER"
 msgstr "Traces found at the branch-line shelter."
@@ -1300,13 +1297,13 @@ msgid "READABLE_MARINA_SISTER_NOTE"
 msgstr "Sophia,\n\nThis is the copy I was given. I don't know whether anything is missing.\n\nPlease don't show this to my mother.\n\nCall me when you can."
 
 msgid "ITEM_HELENA_NOTICE_NAME"
-msgstr "Recent News — Helena Clarke"
+msgstr "Recent Clipping — Helena Clarke"
 
 msgid "ITEM_HELENA_NOTICE_DESCRIPTION"
-msgstr "A recent clipping about the disappearance of Helena Clarke, who was born and raised in the Rift."
+msgstr "A recent clipping about the disappearance of Helena Clarke."
 
 msgid "READABLE_HELENA_NOTICE"
-msgstr "[b]SEARCH FOR HELENA CLARKE CONTINUES[/b]\n\nHelena Clarke, who was born and raised in the Rift, has been missing since last week. According to information received by the search team, she was last seen near the railway line.\n\nHer family asks that any information about her whereabouts be reported to the local station."
+msgstr "[b]SEARCH FOR HELENA CLARKE CONTINUES[/b]\n\nHelena Clarke has been missing since last week. According to the search team, she was last seen near the railway line.\n\nHer family asks anyone with information to contact the search team."
 
 msgid "PROMPT_VIEWFINDER"
 msgstr "Look through viewfinder"
@@ -1321,7 +1318,7 @@ msgid "ITEM_FAMILY_LETTER_DESCRIPTION"
 msgstr "A short reply to Sophia's questions. The edges of the paper are damp."
 
 msgid "READABLE_FAMILY_LETTER"
-msgstr "Sophia,\n\nEmily doesn't have a sister. I don't know who gave you that tape, but if I were you I wouldn't watch it again, especially the ending. She said it was meant for you."
+msgstr "Sophia,\n\nEmily doesn't have a sister. I don't know who gave you that tape, but if I were you, I wouldn't watch it again, especially the ending. She said it was meant for you."
 
 msgid "CAPTION_SHED_REPLAY_07"
 msgstr "She seems to know whoever arrived."
@@ -1387,7 +1384,7 @@ msgid "CAPTION_SHED_TALK_03"
 msgstr "Leave it alone."
 
 msgid "CAPTION_SHED_TALK_04"
-msgstr "The guards must be investigating."
+msgstr "The police must be looking into it."
 
 msgid "CAPTION_SHED_TALK_05"
 msgstr "I asked Daniel."
@@ -1426,7 +1423,7 @@ msgid "CAPTION_SHED_TALK_15"
 msgstr "Want to watch Dead Poets Society?"
 
 msgid "CAPTION_SHED_TALK_16"
-msgstr "Sure. Only if we make brigadeiro first?"
+msgstr "Sure. But only if we make some brigadeiro first."
 
 msgid "CAPTION_SHED_REPLAY_01"
 msgstr "Here. Behind her."

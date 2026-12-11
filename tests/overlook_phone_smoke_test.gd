@@ -43,6 +43,7 @@ func _ready() -> void:
 	Engine.time_scale = TIME_SCALE
 
 	await _check_layout()
+	await _check_mark()
 	await _check_unit_ray()
 	await _check_lamp_steady()
 	await _check_without_fichas()
@@ -539,3 +540,59 @@ func _check_unit_ray() -> void:
 	await get_tree().physics_frame
 	var model: OrelhaoModel = phone.model
 	_expect(_interactable_hit(model.close_up_camera.global_position, model.plate.global_position) == phone.interactable, "looking at the unit still offers the booth")
+
+
+## The booth's interaction mark is on the handset, which is inside the box that stands for the hood (`Interactable.mark_open_front`): the hood's own box does not hide it from in front of the
+## booth, out to about 3.1 m (`mark_notice_distance`); from too far, far round the side or behind, it is not shown (the shell hides the handset there), and never through anything else solid.
+func _check_mark() -> void:
+	var reticle: Node = player.interaction_controller.reticle
+	var booth: Interactable = phone.interactable
+	var handset: AABB = AABB()
+	var found: bool = false
+	for node: Node in phone.model.receiver.find_children("*", "MeshInstance3D", true, false):
+		var mesh: MeshInstance3D = node as MeshInstance3D
+		var box: AABB = mesh.global_transform * mesh.get_aabb()
+		handset = box.merge(handset) if found else box
+		found = true
+	var mark: Vector3 = reticle.call(&"_point_of", booth)
+	_expect(found and handset.grow(0.05).has_point(mark), "the booth's mark is on the handset (%.2f m from its middle), not in the air in front of the shell" % mark.distance_to(handset.get_center()))
+	var start: Vector3 = player.global_position
+	var facing: Vector3 = Vector3(booth.global_basis.z.x, 0.0, booth.global_basis.z.z).normalized()
+	var seen: Dictionary = {}
+	for view: Array in [["in front", 0.0, 2.6], ["30 degrees round", 30.0, 2.4], ["too far", 0.0, 3.6], ["60 degrees round", 60.0, 2.0], ["behind", 180.0, 2.0]]:
+		seen[view[0]] = await _mark_seen_from(reticle, booth, mark, facing.rotated(Vector3.UP, deg_to_rad(float(view[1]))), float(view[2]))
+	_expect(seen["in front"] and seen["30 degrees round"], "it is shown from in front of the booth, the hood's own box letting it through (%s)" % str(seen))
+	_expect(not seen["too far"] and not seen["60 degrees round"] and not seen["behind"], "and not from too far, far round the side or behind the booth, where the shell hides the handset")
+	var wall: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var slab: BoxShape3D = BoxShape3D.new()
+	slab.size = Vector3(3.0, 3.0, 0.1)
+	shape.shape = slab
+	wall.add_child(shape)
+	level.add_child(wall)
+	wall.global_position = Vector3(mark.x, 1.5, mark.z) + facing * 1.3
+	wall.look_at(wall.global_position + facing, Vector3.UP)
+	var through_wall: bool = await _mark_seen_from(reticle, booth, mark, facing, 2.6)
+	_expect(not through_wall, "nor through a wall standing in front of it")
+	wall.queue_free()
+	player.global_position = start
+	player.movement_controller.look_yaw = 0.0
+	player.movement_controller.look_pitch = 0.0
+	for i: int in 3:
+		await get_tree().physics_frame
+
+
+## Whether the reticle shows the booth's mark with her standing `distance` metres from it along `direction` (flat), looking at it.
+func _mark_seen_from(reticle: Node, booth: Interactable, mark: Vector3, direction: Vector3, distance: float) -> bool:
+	var at: Vector3 = mark + direction * distance
+	player.global_position = Vector3(at.x, player.global_position.y, at.z)
+	player.velocity = Vector3.ZERO
+	for i: int in 4:
+		await get_tree().physics_frame
+	var eye: Vector3 = player.movement_controller.camera.global_position
+	var d: Vector3 = mark - eye
+	player.movement_controller.look_yaw = -rad_to_deg(atan2(-d.x, -d.z) - player.global_rotation.y)
+	player.movement_controller.look_pitch = rad_to_deg(atan2(-d.y, Vector2(d.x, d.z).length()))
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	return (reticle.call(&"_scan", false) as Array).has(booth)

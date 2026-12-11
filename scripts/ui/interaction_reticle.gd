@@ -31,6 +31,8 @@ var _active: bool = true
 var _seen: Array[Interactable] = []
 var _marks: Dictionary = {}
 var _shapes: Dictionary = {}
+## The bodies of the things whose marks sit inside them (`Interactable.mark_open_front`), found once.
+var _own_bodies: Dictionary = {}
 var _dot_alpha: float = 0.0
 var _scan_timer: float = 0.0
 ## The doors near (their leaves hide what is behind them, swinging or not).
@@ -180,7 +182,21 @@ func _line_clear(item: Interactable, eye: Vector3, at: Vector3) -> bool:
 	for door: DoorController in _doors:
 		if is_instance_valid(door) and not door.heavy_gate and door.door_root != null and _crosses_leaf(door.door_root, eye, at):
 			return false
-	return _in_the_open(eye, at)
+	return _in_the_open(eye, at, _own_bodies_open_to(item, eye, at))
+
+
+## The thing's own bodies, when its mark sits inside them and the eyes are in front of it (`Interactable.mark_open_front`): they do not hide its mark then. Empty otherwise.
+func _own_bodies_open_to(item: Interactable, eye: Vector3, at: Vector3) -> Array[RID]:
+	var open: Array[RID] = []
+	if not item.mark_open_front or item.global_basis.z.angle_to(eye - at) > deg_to_rad(item.mark_open_front_degrees):
+		return open
+	var bodies: Array = _own_bodies.get(item, [])
+	if bodies.is_empty() or not bodies.all(func(body: Variant) -> bool: return is_instance_valid(body)):
+		bodies = item.find_children("*", "CollisionObject3D", true, false)
+		_own_bodies[item] = bodies
+	for body: Variant in bodies:
+		open.append((body as CollisionObject3D).get_rid())
+	return open
 
 
 ## True when the straight line from `eye` to `at` passes through the door leaf (about 0.9 by 2 metres, centred on `leaf`).
@@ -194,13 +210,15 @@ func _crosses_leaf(leaf: Node3D, eye: Vector3, at: Vector3) -> bool:
 	return absf(crossing.x) < 0.5 and absf(crossing.y) < 1.05
 
 
-## True when nothing solid stands between the eyes and `at` (only the thing's own surface, a hand's breadth before it, is allowed).
-func _in_the_open(eye: Vector3, at: Vector3) -> bool:
+## True when nothing solid stands between the eyes and `at` (only the thing's own surface, a hand's breadth before it, is allowed, and the bodies in `open`).
+func _in_the_open(eye: Vector3, at: Vector3, open: Array[RID] = []) -> bool:
 	var space: PhysicsDirectSpaceState3D = _camera.get_world_3d().direct_space_state
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, at)
 	query.collide_with_areas = false
 	query.collide_with_bodies = true
-	query.exclude = [_player.get_rid()]
+	var exclude: Array[RID] = [_player.get_rid()]
+	exclude.append_array(open)
+	query.exclude = exclude
 	var hit: Dictionary = space.intersect_ray(query)
 	return hit.is_empty() or (hit["position"] as Vector3).distance_to(at) < 0.12
 

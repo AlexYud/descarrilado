@@ -1,8 +1,8 @@
 extends Node
 
 ## The horror filter's glare (bloom and the push toward white) fades out while an item is held up in the inspect view,
-## so that the item's details can be seen, and comes back when it is put away. Run it as a scene; it quits by itself
-## with a non-zero exit code on failure.
+## so that the item's details can be seen, and comes back when it is put away. The dream look's plainer picture for a scene's own view (`hold_clear_view`): the vignette
+## out and nothing else, let go only by its holder, never outliving it. Run it as a scene; it quits by itself with a non-zero exit code on failure.
 
 var test_failed: bool = false
 
@@ -69,6 +69,7 @@ func _run(player: CharacterBody3D) -> void:
 		var read_at: Vector2 = p * (1.0 + bulge * p.length_squared()) / (1.0 + 2.0 * bulge)
 		dream_ok = dream_ok and read_at.distance_to(point / screen * 2.0 - Vector2.ONE) < 0.0005
 	_expect(dream_ok, "the dream look has a gentle fisheye (%.2f), and what is laid over the picture follows it" % bulge)
+	await _check_clear_view(dream, dream_material)
 
 	var whistle: Inspectable = (load("res://scenes/objects/waiting_shed/carved_whistle.tscn") as PackedScene).instantiate()
 	add_child(whistle)
@@ -84,6 +85,35 @@ func _run(player: CharacterBody3D) -> void:
 	await get_tree().create_timer(0.8).timeout
 	_expect(absf(float(material.get_shader_parameter("bloom_strength")) - bloom) < 0.01 and absf(float(material.get_shader_parameter("highlight_gain")) - gain) < 0.01, "put away, the glare comes back as it was")
 	whistle.queue_free()
+
+
+## The dream look's plainer picture (`hold_clear_view`, the signal tower's floor view): the vignette goes and nothing else changes; only its holder lets it go; and it never outlives its
+## holder (freed in the middle of it, as an interrupted scene or a load frees it, the usual picture comes back by itself).
+func _check_clear_view(dream: CanvasLayer, material: ShaderMaterial) -> void:
+	var base: Dictionary = dream.get(&"_base")
+	var vignette: float = float(base.get(&"vignette_strength", 0.0))
+	var others: Dictionary = {}
+	for parameter: StringName in [&"soft_focus", &"orton_opacity", &"glow_strength", &"halation_strength", &"fringe_pixels"]:
+		others[parameter] = float(material.get_shader_parameter(parameter))
+	var holder: Node = Node.new()
+	add_child(holder)
+	dream.call(&"hold_clear_view", holder, true)
+	_expect(bool(dream.call(&"is_clear_view_held")) and float(material.get_shader_parameter(&"vignette_strength")) < 0.001 and vignette > 0.1, "held, the plainer picture has no vignette (it was %.2f)" % vignette)
+	var same: bool = true
+	for parameter: StringName in others:
+		same = same and absf(float(material.get_shader_parameter(parameter)) - float(others[parameter])) < 0.0001
+	_expect(same, "and the softness and glow are as they were")
+	var stranger: Node = Node.new()
+	add_child(stranger)
+	dream.call(&"release_clear_view", stranger, true)
+	_expect(bool(dream.call(&"is_clear_view_held")), "only the node that holds it can let it go")
+	holder.queue_free()
+	await get_tree().create_timer(0.5).timeout
+	_expect(not bool(dream.call(&"is_clear_view_held")) and absf(float(material.get_shader_parameter(&"vignette_strength")) - vignette) < 0.0001, "its holder freed mid-hold: the usual picture comes back by itself (vignette %.2f)" % float(material.get_shader_parameter(&"vignette_strength")))
+	dream.call(&"hold_clear_view", stranger, true)
+	dream.call(&"release_clear_view", stranger, true)
+	_expect(absf(float(material.get_shader_parameter(&"vignette_strength")) - vignette) < 0.0001 and float(dream.get(&"clear_view_amount")) < 0.001, "let go at once (behind a black), it is back at once")
+	stranger.queue_free()
 
 
 ## What is laid over the picture from a 3D position follows the lens: the middle stays, the inner part of the picture is pushed outward and the corners are drawn in

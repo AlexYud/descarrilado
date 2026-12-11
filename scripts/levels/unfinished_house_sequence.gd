@@ -11,9 +11,9 @@ class_name UnfinishedHouseSequence
 ##     its bare bulb comes on (and stays on for good). Reading it again plays nothing.
 ##  2. Pantry: once the player is all the way in, the door swings gently shut behind them (once, before the note is
 ##     read). The folded note and the bedroom key (`master_key`) are on the shelves; the key can be taken at any time.
-##     From the moment the note is read, muffled arguing comes from the hallway whenever the player is in the pantry
-##     with its door shut; opening the door cuts it at once, shutting it again brings it back. The bulb stays on and the
-##     flashlight is never touched.
+##     From the moment the note is read, a muffled conversation (a recording, `CONVERSATION_PATH`) comes from the hallway, through the
+##     door, whenever the player is in the pantry with its door shut; opening the door cuts it at once, shutting it again brings it back
+##     (from where it was cut). The bulb stays on and the flashlight is never touched.
 ##  3. Bedroom: the key opens the door. Lucas's notebook lies on the bed (optional: nothing happens). Lucas's unsent postcard is in the nightstand's
 ##     drawer (`Postcard.drawer`): the player opens the drawer, and reading the postcard plays one continuous directed scene, once,
 ##     with the controls taken away from beginning to end, almost still (no shaking anywhere):
@@ -74,6 +74,18 @@ const KITCHEN_AREA: AABB = AABB(Vector3(0.3, -1.0, 0.3), Vector3(4.1, 4.0, 5.7))
 const PANTRY_AREA: AABB = AABB(Vector3(9.39, -1.0, 6.29), Vector3(2.235, 4.0, 2.92))
 ## The corridor the watcher is seen from (house local): from the kitchen's arch to the pantry door.
 const WATCHER_AREA: AABB = AABB(Vector3(1.6, -1.0, 6.3), Vector3(7.7, 4.0, 2.2))
+## The conversation heard through the shut pantry door (`argument_voices`, in the hallway behind the door): a recording of 60.8 s, played looped
+## (a copy of the stream: the imported asset is left as it is). It is quiet (about -44 dBFS RMS, peaks at -21.7) and plain, so it goes through a bus
+## of its own (`THROUGH_DOOR_BUS`, made once, on demand, sending to the master): a low-pass, as a shut door takes the highs off a voice (the words
+## blur, the voices, their turns and their rise and fall stay), and the level the recording needs (a 3-D player's own volume and distance can add
+## no more than its `max_db`). No reverb: it stays a voice in the next room, not a hall. Measured in the game (2026-12-08, the dream intro's night,
+## 100 ms RMS medians on the master): -30 dBFS by the door, -33 in the middle of the pantry (-35 while the note is read there), -39 in the far
+## corner, against about -54 to -63 for the room's own quiet; peaks under -12 dBFS; a tenth of its energy left above 1 kHz (the recording's own: 18 %).
+## (The generated stand-in it replaces was -19 dBFS in the middle: a shout in the room.)
+const CONVERSATION_PATH: String = "res://assets/audios/placeholder_conversation.mp3"
+const THROUGH_DOOR_BUS: StringName = &"HouseThroughDoor"
+const THROUGH_DOOR_CUTOFF_HZ: float = 800.0
+const THROUGH_DOOR_GAIN_DB: float = 16.0
 
 @export_category("Clues")
 ## `inspect_id` metadata of the Visual of each clue.
@@ -124,9 +136,10 @@ const WATCHER_AREA: AABB = AABB(Vector3(1.6, -1.0, 6.3), Vector3(7.7, 4.0, 2.2))
 @export var pantry_close_clearance: float = 1.34
 ## Speed of that swing (lower is gentler; see `DoorController.slam_shut`).
 @export var pantry_close_speed: float = 1.4
-## Muffled arguing from the hallway (it plays only while the note has been read, the door is shut and the player is in).
+## The muffled conversation from the hallway (it plays only while the note has been read, the door is shut and the player is in): the
+## recording (`CONVERSATION_PATH`) through the door's bus (`THROUGH_DOOR_BUS`), from where this player stands behind the door.
 @export var argument_voices: AudioStreamPlayer3D
-@export var voices_db: float = -9.0
+@export var voices_db: float = -6.0
 @export var voices_fade_in_seconds: float = 1.5
 @export var voices_cut_seconds: float = 0.08
 ## The door counts as shut (for the arguing) within this many degrees of closed.
@@ -408,6 +421,8 @@ const TENSION_PATH: String = "res://assets/audios/placeholder_string_tension.mp3
 var _recipe_done: bool = false
 var _pantry_closed: bool = false
 var _argument_active: bool = false
+## Where in the recording the conversation was cut (an opened door): shut again, it goes on from there.
+var _voices_resume_at: float = 0.0
 var _memory_done: bool = false
 var _ficha_taken: bool = false
 
@@ -541,7 +556,8 @@ func _ready() -> void:
 		_escape_door_home_y = escape_door.position.y
 
 	if argument_voices != null:
-		argument_voices.stream = PlaceholderAudio.make_muffled_argument()
+		argument_voices.stream = conversation_stream()
+		argument_voices.bus = ensure_through_door_bus()
 		argument_voices.stop()
 
 	if postcard != null:
@@ -889,7 +905,8 @@ func _door_offset_degrees(door: DoorController) -> float:
 	return absf(angle_difference(deg_to_rad(door.hinge.rotation_degrees.y), deg_to_rad(door.closed_rotation_degrees.y))) * 180.0 / PI
 
 
-## Fades the arguing in, or cuts it (an opening door cuts it at once).
+## Fades the conversation in, or cuts it (an opening door cuts it at once). Shut again, it goes on from where it was cut, so that the
+## same opening words are not heard each time.
 func _set_voices(on: bool) -> void:
 	_voices_on = on
 	if argument_voices == null:
@@ -901,11 +918,41 @@ func _set_voices(on: bool) -> void:
 	_voices_tween = create_tween()
 	if on:
 		argument_voices.volume_db = -60.0
-		argument_voices.play()
+		argument_voices.play(_voices_resume_at)
 		_voices_tween.tween_property(argument_voices, "volume_db", voices_db, voices_fade_in_seconds)
 	else:
+		if argument_voices.playing:
+			_voices_resume_at = argument_voices.get_playback_position()
 		_voices_tween.tween_property(argument_voices, "volume_db", -60.0, voices_cut_seconds)
 		_voices_tween.tween_callback(argument_voices.stop)
+
+
+## The recording, looped: a copy of the imported stream (the asset itself is left as it is). Null (a warning) if it is missing.
+static func conversation_stream() -> AudioStream:
+	var source: AudioStreamMP3 = load(CONVERSATION_PATH) as AudioStreamMP3
+	if source == null:
+		push_warning("UnfinishedHouseSequence: %s is missing." % CONVERSATION_PATH)
+		return null
+
+	var looped: AudioStreamMP3 = source.duplicate() as AudioStreamMP3
+	looped.loop = true
+	return looped
+
+
+## The bus of what is heard through the shut pantry door (see `THROUGH_DOOR_BUS`), made once and kept, as the tower's floor buses are
+## (`TowerGroundAudio.ensure_buses`). Returns its name.
+static func ensure_through_door_bus() -> StringName:
+	if AudioServer.get_bus_index(THROUGH_DOOR_BUS) < 0:
+		AudioServer.add_bus()
+		var index: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, THROUGH_DOOR_BUS)
+		AudioServer.set_bus_send(index, &"Master")
+		AudioServer.set_bus_volume_db(index, THROUGH_DOOR_GAIN_DB)
+		var filter: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+		filter.cutoff_hz = THROUGH_DOOR_CUTOFF_HZ
+		filter.resonance = 0.5
+		AudioServer.add_bus_effect(index, filter)
+	return THROUGH_DOOR_BUS
 
 
 # ============================================================

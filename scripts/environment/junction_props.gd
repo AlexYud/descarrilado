@@ -229,7 +229,7 @@ static func _build_journal(root: Node3D) -> void:
 		Vector3(0.013, 0.077, 0.0042), 19, 0.00025, HouseProps.INK_BLUE, 440.0
 	)
 
-	# The maintenance record Sophia copied out, on a scrap pasted low on the right page, and a note in the margin.
+	# The maintenance record Sophia copied out, on a scrap pasted low on the right page.
 	var extract: MeshInstance3D = HouseProps._add_paper(
 		root, "ExtractPaper", Vector2(0.108, 0.078), Vector3(0.0645, -0.046, 0.0043),
 		Color(0.9, 0.88, 0.8), Vector3(0.0, 0.0, -1.5)
@@ -237,10 +237,6 @@ static func _build_journal(root: Node3D) -> void:
 	HouseProps.add_paragraphs(
 		extract, "ExtractText", "JOURNAL_EXTRACT",
 		Vector3(-0.049, 0.034, 0.0009), 14, 0.00025, HouseProps.INK_BLUE, 392.0, 0.002
-	)
-	HouseProps.add_paragraphs(
-		root, "MarginText", "JOURNAL_MARGIN",
-		Vector3(-0.118, -0.073, 0.0042), 14, 0.00025, HouseProps.INK_BLUE, 400.0
 	)
 
 

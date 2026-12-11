@@ -359,5 +359,5 @@ class AmbienceStub extends Node:
 	var calls: Array = []
 
 
-	func set_hush(source: StringName, amount: float) -> void:
+	func set_hush(source: StringName, amount: float, _seconds: float = -1.0) -> void:
 		calls.append([source, amount])

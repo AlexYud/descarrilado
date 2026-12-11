@@ -1,81 +1,85 @@
 extends Node
 class_name ClearingWatcher
 
-## Someone watching from the trees of the altered camp at site B, while Juliana sits on the log (built by `FigClearingProps`, beside `CampWaiting`).
+## Someone watching from behind the tent of the altered camp at site B, while Juliana sits on the log (built by `FigClearingProps`, beside `CampWaiting`).
 ##
-## **What it is.** A black human silhouette (`SilhouetteFigure`: the project's rigged basic model, unlit, fog drawn over it) standing behind the camp's own big fig (`FIG_AT`, the same tree both camps
-## are built round), on the far side of it from the log: about 8.5 m from her eyes and about 20 degrees left of the fire as she sits, so IN the view at rest. Nearly all of it is behind the trunk; only
-## the head and one shoulder lean out past the trunk's left edge, the body tipped a little from the feet and the back bent further that way (a stiff lean, slightly wrong). Behind it is the open night past
-## the camp, so it is a black head and shoulder against the dark grey of the fog beside the fire-lit trunk; unlit it is black on that dark. It holds still until the beam finds it (then it withdraws: see
-## **Seen**), makes no sound but its one step, and nothing in the game ever points to it: no camera turn, no line, no prompt.
-## (History: 2026-12-03 it stood 60 degrees right, too close and too plain; 2026-12-04 and 2026-12-06 it stood behind a tree added for it left of the camp, which crowded the tent and broke the two camps'
-## shared layout: that tree is gone (2026-12-06) and nothing is added to the camp or the terrain now.)
+## **What it is.** A black human silhouette (`SilhouetteFigure`: the project's rigged basic model, unlit, fog drawn over it) behind Juliana's tent (the camp's own `Scenery/Tent`, which the altered camp
+## keeps: `TENT_AT`), on the far side of it from the log, at its right edge as she sees it from there (the fire's side): about 9.7 m from her eyes and about 50 degrees left of the fire as she sits,
+## inside the seated look (75 degrees either way; at rest it is at the left edge of a 16:9 frame). Hidden, it stands upright behind the tent and the cloth covers all of it; it shows by leaning out past
+## the tent's edge: the head and one shoulder only (about 250 pixels of a 1280x720 frame), the body tipped a little from the feet and the back bent further that way (a stiff lean, slightly wrong).
+## Behind it is the dark of the trees past the camp (on Low, the fog's black: past 13 m it is all fog), so black on that dark it could not be told from it: in the flashlight's beam its edge catches the light
+## (`_update_rim`: the silhouette's own cold rim, `rim_strength_lit`, as strong as the beam is on it, flickering with the torch), and the head and shoulder are drawn out of the dark by their outline;
+## out of the beam it is black again. The tent is never touched (not moved, not animated, nothing added to it), and nothing is added to the camp or the terrain.
+## (History: until 2026-12-08 it stood behind the camp's fig and could only appear once every part of it had been out of her view for a while: watching the fire or the fig, it never came. Before
+## that it stood 60 degrees right (2026-12-03) and behind a tree added for it (2026-12-04 to 06; that tree is gone).)
 ##
-## **Out of the view to appear.** As it stands in the view at rest, it can only appear while she looks well away from the fire (to the right, about 45 degrees or more: see **When**); turned back,
-## she finds it at the fig.
+## **When.** Only at the altered camp (`AlteredClearing.is_applied`, the camp at site B), once for each time she sits on the log there: `delay_seconds` after she is fully down (`CampWaiting.seated_seconds`),
+## WHEREVER SHE IS LOOKING, it is behind the tent: made visible where the cloth hides all of it (nothing pops into view), it takes its one step (`_step`), and `reveal_delay_seconds` later it leans out
+## past the edge over `reveal_seconds` (one eased motion, slow at both ends: the body first, the head following it out); then it holds still until the beam finds it. Looking at the tent, she hears the
+## step and sees it lean out; looking anywhere else it happens unseen, and it is there when she turns. Nothing waits on her view, nothing turns it, nothing is said. Not again while one is there.
+## **Its step.** One footstep on the forest floor where it stands (`_step`): one of her own forest steps (`STEP_SOUND`, from `PlayerAudioController.FOREST_STEPS`), in 3D at its feet behind the tent, its
+## loudness falling off with the distance as a step's would (inverse distance), a little louder than her own steps where she sits and a little low (a heavier foot): heard over the night ambience and
+## the fire, from the left (measured: see `step_volume_db`). No distance low-pass (`attenuation_filter_db` 0): Godot's default one took the crunch out of it, and the crunch is
+## what carries over the ambience and tells where it is. Once for each time it comes: not again while it is there, leans out, withdraws, fades or is taken away.
+## **Seen.** The flashlight's beam held on what shows of it (`is_illuminated`: in the middle part of her view, `seen_inset_degrees` inside the frame's edges; within `beam_reach_degrees` of the beam's
+## own axis, its well-lit middle, not its rim; nothing solid between it and the light or her eyes but the tent it leans past) for `recognize_seconds` WITHOUT A BREAK (the clock starts again whenever the
+## beam leaves it or goes off: a beam swept across it finds nothing), once it has leaned all the way out, is her having seen it: for this sitting (`seen_this_sit`, which is what makes the altered camp's
+## wait on the log had: `CampWaiting._sit_complete`) and as a record (`puzzles/fig_camp_watcher_seen`). Nothing reads that record to keep it away: a game saved with it (an earlier build's) gets it all
+## the same. Not seen, it comes again the next time she sits.
+## **Withdrawing.** At that moment it withdraws behind the tent, as the pantry's head goes back behind its wall (`PantryWatcher.retreat`: one eased motion, slow at both ends), over `retreat_seconds`:
+## the head straightens first, then the body follows it, upright, in behind the tent (to where it stood hidden: `retreat_back` farther away and `HIDE_ACROSS` in toward the tent's middle), and once all of
+## it is behind the cloth it is taken away (over the last part it also thins out, which shows only if she is on her feet and sees over the tent). The tent does not move; no sound.
 ##
-## **When.** Only at the altered camp (`AlteredClearing.is_applied`, the camp at site B), only while she sits, and until she has SEEN it: `delay_seconds` after she has sat down (`CampWaiting.sat_down`),
-## at the first moment every part of it has been out of her view, past the edges of the frame by `view_margin_degrees` (the frame's real width, read from the camera and the window: ultrawide too), for
-## `hidden_for_seconds` while the view was still. While she keeps looking its way it waits, as long as it takes. Nothing turns her view.
-## **Its step.** As it appears, one footstep on the forest floor where it stands (`_step`): one of her own forest steps (`STEP_SOUND`, from `PlayerAudioController.FOREST_STEPS`), in 3D at its feet, its
-## loudness falling off with the distance as a step's would, about 6 dB under her own steps where she sits: heard over the night and the fire, from the left, not a sting. (It used to be inaudible: 22 dB
-## under her steps, under the ambience, from the distance and Godot's distance low-pass, which took its crunch: that filter is off for it.) Once for each time it appears: not again while it stands there, withdraws, fades or is taken away.
-## **Seen.** The flashlight's beam held on it, its head and shoulder (`is_illuminated`: in the middle part of her view, `seen_inset_degrees` inside the frame's edges; within `beam_reach_degrees` of the
-## beam's own axis, its well-lit middle, not its rim; nothing solid between them and the light or her eyes) for `recognize_seconds` WITHOUT A BREAK (the clock starts again whenever the beam leaves it
-## or goes off: a beam swept across it finds nothing) is taken as her having seen it: saved (`puzzles/fig_camp_watcher_seen`), and it never comes again. Not seen, it comes again the next time she sits.
-## (An earlier build saved `puzzles/fig_camp_watcher_done` as soon as it appeared, seen or not; that key is not read, so a game that has it gets the encounter.)
-## **Withdrawing.** At that moment it withdraws behind the fig, as the pantry's head goes back behind its wall (`PantryWatcher.retreat`: one eased motion, slow at both ends), over `retreat_seconds`:
-## the head straightens first, then the body follows it, upright, in behind the trunk (`RETREAT_ACROSS` from its middle as she sees it) and `retreat_back` farther away; the head and shoulder go in behind the trunk's edge
-## (the trunk hides the whole body all the way), and once all of it is behind the trunk it is taken away. The fig does not move; no sound.
-##
-## **Gone.** When she starts to stand up (`CampWaiting.audio_event` `stands_up`) it is taken away at the first frame it is out of her view or unlit. If she is still looking at it, lit, when she is on her
-## feet (`stood_up`), it fades into the dark over `fade_seconds` (and goes at once if the view or the light leaves it meanwhile); the beam held on it meanwhile still finds it (seen, it withdraws).
-## One that is withdrawing finishes (standing up changes nothing then). It is taken away at once if anything else takes the view (another camera),
-## if the camp is no longer the altered one at B, or with the scene. No sound (its one step is as it appears), no effect.
+## **Gone.** When she starts to stand up (`CampWaiting.audio_event` `stands_up`) it stays as it is and is taken away at the first frame it is out of her view or unlit. If she is still looking at it, lit,
+## when she is on her feet (`stood_up`), it fades into the dark over `fade_seconds` (and goes at once if the view or the light leaves it meanwhile); the beam held on it meanwhile still finds it (seen,
+## it withdraws). One that is withdrawing finishes (standing up changes nothing then). It is taken away at once if anything else takes the view (another camera), if the camp is no longer the altered
+## one at B, or with the scene. No sound (its one step is as it comes), no effect.
 
 const STATE_SECTION: StringName = &"puzzles"
 const KEY_SEEN: StringName = &"fig_camp_watcher_seen"
 const SITE: StringName = &"b"
-## The fig, where the camp's `Scenery/FigTree` stands (in site B's frame, which is the camp's frame there: `fig_clearing.tscn`), and its trunk's collider (`Scenery/FigTree/TrunkBody`): the trunk
-## that hides it. (Its collider, 1.54 m round, is wider than the trunk is at head height: it is left out of the beam's and the eyes' lines, as its own trunk.)
-const FIG_AT: Vector2 = Vector2(3.3, -2.0)
-const FIG_TRUNK: NodePath = ^"Scenery/FigTree/TrunkBody"
-## Where the figure's feet are, from the fig as she sees it from the log: `FEET_BEHIND` metres farther away than the trunk's middle, `FEET_ACROSS` to its right (negative: its left). `feet_at` works them
-## out in site B's frame, so that the figure, the points it is looked for at, its withdrawal and its step all follow the fig. (The trunk is about 1.45 m wide either side of its middle at hip height, as
-## she sees it, and narrower higher: the body is behind it, the head and shoulder past its edge.)
-const FEET_BEHIND: float = 1.75
-const FEET_ACROSS: float = -1.3
-## Where it withdraws to, across her line from the fig's middle (metres; its edge is about 1.15 m out at head height): well in behind the trunk, not all the way across it.
-const RETREAT_ACROSS: float = -0.55
+## The tent it stands behind: where the camp's `Scenery/Tent` is pitched (in site B's frame, which is the camp's frame there: `fig_clearing.tscn`), and its collider (`Scenery/Tent/TentBody`, a box
+## 2.7 m square and 1.7 m high round the dome: wider than the cloth is at head height, so it is left out of the beam's and the eyes' lines to what leans past the cloth).
+const TENT_AT: Vector2 = Vector2(-2.4, -3.8)
+const TENT: NodePath = ^"Scenery/Tent"
+const TENT_BODY: NodePath = ^"Scenery/Tent/TentBody"
+## Where its feet are as it leans out, from the tent as she sees it from the log: `FEET_BEHIND` metres farther away than the tent's middle, `FEET_ACROSS` to her right of it (toward the fire's side).
+## `feet_at` works them out in site B's frame. (Found by casting her eyes' lines at the tent's own faces: from these feet, in this pose, the head and one shoulder show past the cloth and nothing else.)
+const FEET_BEHIND: float = 1.67
+const FEET_ACROSS: float = 0.99
+## Where it stands hidden (and withdraws to): `retreat_back` farther from her than its feet, and this far across her line toward the tent's middle (negative: her left), upright.
+const HIDE_ACROSS: float = -0.25
 ## What it faces: her eyes on the log, as `CampWaiting` seats her (site B's frame).
 const WATCHES: Vector2 = Vector2(0.008, 3.885)
 
 
-## Its feet (site B's frame): `FEET_BEHIND` past the fig's middle along her line of sight, `FEET_ACROSS` across it.
+## Its feet as it leans out (site B's frame): `FEET_BEHIND` past the tent's middle along her line of sight, `FEET_ACROSS` across it.
 static func feet_at() -> Vector2:
-	var along: Vector2 = (FIG_AT - WATCHES).normalized()
+	var along: Vector2 = (TENT_AT - WATCHES).normalized()
 	var across: Vector2 = Vector2(-along.y, along.x)
-	return FIG_AT + along * FEET_BEHIND + across * FEET_ACROSS
+	return TENT_AT + along * FEET_BEHIND + across * FEET_ACROSS
 ## The figure's origin (the middle of its pelvis) over its feet.
 const FEET_UNDER: float = 0.975
-## The pose over `SilhouetteFigure`'s standing one (degrees): the whole body tipped from the feet toward the trunk's edge, the back bent further that way (shared between the three spine bones), the
-## neck and head with it. `LEAN_SIDE` -1: toward her left as she looks at it (out past the trunk's left edge).
-const BODY_TILT: float = 6.0
-const BACK_BEND: float = 30.0
-const HEAD_BEND: float = 8.0
-const LEAN_SIDE: float = -1.0
-## The bones whose places must all be out of her view before it appears (and `HEAD_TOP` over the head's bone, the crown).
+## The leaning pose over `SilhouetteFigure`'s standing one (degrees): the whole body tipped from the feet toward the tent's edge, the back bent further that way (shared between the three spine bones),
+## the neck and head with it. `LEAN_SIDE` 1: toward her right as she looks at it (out past the tent's right edge).
+const BODY_TILT: float = 4.0
+const BACK_BEND: float = 20.0
+const HEAD_BEND: float = 6.0
+const LEAN_SIDE: float = 1.0
+## The bones whose places tell whether it is in her view (and `HEAD_TOP` over the head's bone, the crown).
 const VIEW_BONES: Array[String] = ["Head", "Neck", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand", "Hips", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot"]
 const HEAD_TOP: float = 0.14
 
 enum State {
-	## Nothing to do (she is not sitting, or it is not the altered camp, or it has been seen).
+	## Nothing to do (she is not sitting, or it is not the altered camp, or it has come in this sitting and gone).
 	IDLE,
-	## She sits: waiting for the time and for a moment it cannot be seen appearing.
+	## She sits: the delay runs.
 	WAITING,
-	## It is there.
+	## Behind the tent, its step taken: about to lean out, then leaning out.
+	REVEALING,
+	## Leaned out, holding still.
 	SHOWN,
-	## Found in the beam: it withdraws behind the fig, then it is gone.
+	## Found in the beam: it withdraws behind the tent, then it is gone.
 	RETREATING,
 	## She is standing up: it goes at the first frame it is out of view or unlit.
 	LEAVING,
@@ -83,33 +87,38 @@ enum State {
 	FADING,
 }
 
-## Seconds she has been seated before it may appear, counted from when she is fully down on the log (`CampWaiting.seated_seconds`, from the end of the sitting-down motion).
+## Seconds she has been seated before it comes, counted from when she is fully down on the log (`CampWaiting.seated_seconds`, from the end of the sitting-down motion).
 @export var delay_seconds: float = 3.0
-## How long every part of it must have been out of her view, at once, before it appears.
-@export var hidden_for_seconds: float = 0.5
-## How far past the edges of the frame (degrees) every part of it must be (at rest, facing the fire, it is in the frame: she has to have looked well to the right); nothing of it can be drawn in the frame
-## when it appears (the body reaches about 1 degree past its bones).
-@export var view_margin_degrees: float = 3.0
-## While the view turns faster than this (degrees a second) the moment is not counted (it appears while the view is still, so that a turn cannot bring it into the frame the moment it is there).
-@export var max_turn_degrees_per_second: float = 30.0
-## Seen: its head and shoulder this far (degrees) inside the frame's edges, within `beam_reach_degrees` of the beam's axis, for `recognize_seconds` without a break (long enough to make out a
-## head and a shoulder: a beam passing over it is not enough).
+## From its step to the start of its leaning out (a beat: the step heard, then the head), and how long the leaning out takes.
+@export var reveal_delay_seconds: float = 0.5
+@export var reveal_seconds: float = 1.2
+## Seen: what shows of it this far (degrees) inside the frame's edges, within `beam_reach_degrees` of the beam's axis, for `recognize_seconds` without a break (long enough to make out a head and a
+## shoulder: a beam passing over it is not enough).
 @export var seen_inset_degrees: float = 8.0
 @export var beam_reach_degrees: float = 10.0
 @export var recognize_seconds: float = 0.3
-## The withdrawal behind the fig: how long it takes, and how much farther from her (metres) it ends than its feet were.
+## The withdrawal behind the tent: how long it takes, and how much farther from her (metres) it ends than its feet were (where it stood hidden before it leaned out).
 @export var retreat_seconds: float = 0.85
 @export var retreat_back: float = 0.25
 ## How long it takes to fade into the dark if she is still looking at it when she is on her feet.
 @export var fade_seconds: float = 2.5
-## Lit: the flashlight on and its beam's middle within the beam's own angle plus this (degrees) of its head and shoulder, within its reach.
+## Lit: the flashlight on and its beam's middle within the beam's own angle plus this (degrees) of what shows of it, within its reach.
 @export var lit_margin_degrees: float = 5.0
-## Its one step as it appears (`_step`): how loud at `step_unit_size` metres from it (a little louder than her own step: a heavier foot, and panned hard to one side, which takes some off where she hears it), the distance at which it is that loud (past it, it falls off as the inverse of the
-## distance: at her 7.7 m about 6 dB under her own steps and 5 to 6 over the ambience, measured over the night ambience and the fire), and a pitch a little low (a heavier foot than hers). No distance low-pass
-## (`attenuation_filter_db` 0): Godot's default one took the crunch out of it, and the crunch is what is heard over the ambience and where it comes from.
-@export var step_volume_db: float = 3.0
+## The beam catching its edge (`_update_rim`): the silhouette's rim this strong with the beam's middle on it (none past the beam's own angle plus `lit_margin_degrees`, none with the torch off),
+## and how fast (strength a second) it follows the beam and the torch's flicker.
+@export var rim_strength_lit: float = 0.55
+@export var rim_follow_per_second: float = 4.0
+## How wide the rim reaches in from the edge (`SilhouetteFigure.set_rim`'s power: lower is wider).
+@export var rim_power: float = 1.0
+## Its one step (`_step`): how loud at `step_unit_size` metres from it, the distance at which it is that loud (past it, it falls off as the inverse of the distance), and a pitch a little low (a heavier
+## foot than hers). At her 9.8 m that is more than `step_max_db` allows, so it comes to 6 dB: measured on the master bus over the real night at the altered camp (the ambience and the fire, seated,
+## facing the fire), its loudest 20 ms at -31.4 dBFS: 2 dB over her own forest step played as hers are (-33.5), 5 dB over the night's median (-36.3), as loud as the night's loudest moments (its
+## 95th percentile -32.4, its peak -29.5), and from the left. (Until 2026-12-08 it was 3 dB at 4 m: here about -42 dBFS, 6 dB under the night's median, lost in it; at 6 dB it measured -39.2.)
+@export var step_volume_db: float = 14.0
 @export var step_unit_size: float = 4.0
 @export var step_pitch: float = 0.92
+## The ceiling on its loudness after the distance (`AudioStreamPlayer3D.max_db`: Godot's default is 3 dB; 6 is the most it allows).
+@export var step_max_db: float = 6.0
 
 ## The step: one of the forest steps her own feet make on this ground (`PlayerAudioController.FOREST_STEPS`).
 const STEP_SOUND: String = "res://assets/audios/footsteps/forest_step_07.wav"
@@ -120,23 +129,33 @@ var altered: AlteredClearing = null
 var sites: ClearingSites = null
 var figure: SilhouetteFigure = null
 var state: State = State.IDLE
-## The places (world) that must be out of view, set when it is built; and the part of it that shows past the trunk (between the head and the shoulder), for the light and for being seen.
+## The places (world) of its bones as it leans out, set when it is built (for whether it is in her view); and the part of it that shows past the tent (between the head and the shoulder), for the
+## light and for being seen.
 var view_points: PackedVector3Array = PackedVector3Array()
 var shown_point: Vector3 = Vector3.ZERO
 ## How long the beam has been held on it without a break (`is_illuminated`).
 var seen_clock: float = 0.0
+## She found it in the beam during this sitting (reset each time she sits down): what makes the altered camp's wait on the log had.
+var seen_this_sit: bool = false
 
-var _hidden_clock: float = 0.0
 var _fade_clock: float = 0.0
-var _last_forward: Vector3 = Vector3.ZERO
 var _camera: Camera3D = null
 var _terrain_node: Terrain3D = null
-var _trunk_body: StaticBody3D = null
-## The withdrawal: its clock, where the figure stands as it leans out and where it ends up (upright, behind the trunk), and the bends put on its bones when it was posed
-## ([bone, axis in the parent's frame, angle, rotation before it, true for the neck and head]) so that they can be taken off as it goes.
+var _tent_body: StaticBody3D = null
+## Its two poses: hidden (upright behind the tent) and leaning out; how far out it is now (`_lean_body`, `_lean_head`: 0 hidden, 1 leaning out), and how opaque.
+var _pose_hidden: Transform3D = Transform3D.IDENTITY
+var _pose_peek: Transform3D = Transform3D.IDENTITY
+var _lean_body: float = 0.0
+var _lean_head: float = 0.0
+var _alpha: float = 1.0
+var _rim: float = 0.0
+## The leaning out's clock (from minus `reveal_delay_seconds`: the beat after the step) and the withdrawal's (with how far out it was, and how opaque, when it began).
+var _reveal_clock: float = 0.0
 var _retreat_clock: float = 0.0
-var _pose_from: Transform3D = Transform3D.IDENTITY
-var _pose_to: Transform3D = Transform3D.IDENTITY
+var _retreat_from: Vector2 = Vector2.ONE
+var _retreat_alpha: float = 1.0
+## The bends of the leaning pose put on its bones when it was built ([bone, axis in the parent's frame, angle, rotation before it, true for the neck and head]), so that they can be taken off and
+## put back by any amount.
 var _bends: Array = []
 
 
@@ -165,18 +184,24 @@ func _setup() -> void:
 	_on_layout_changed(sites.camp_site)
 
 
-## She has seen it (saved): it never comes again.
+## She has found it in the beam at some time (the saved record). Nothing keeps it away for that: see `seen_this_sit`.
 static func is_seen() -> bool:
 	return bool(SaveManager.get_state_value(STATE_SECTION, KEY_SEEN, false))
 
 
-## The altered camp, at B, and she has not seen it yet.
+## It comes when she sits: the altered camp, at B (whatever was saved about it before).
 func is_eligible() -> bool:
-	return _at_altered_b() and not is_seen()
+	return _at_altered_b()
 
 
+## It is there (behind the tent or leaning out of it, withdrawing or fading).
 func is_shown() -> bool:
-	return figure != null and figure.visible and state in [State.SHOWN, State.RETREATING, State.LEAVING, State.FADING]
+	return figure != null and figure.visible and state in [State.REVEALING, State.SHOWN, State.RETREATING, State.LEAVING, State.FADING]
+
+
+## How far out past the tent it leans now (0: hidden upright behind it; 1: its head and shoulder out).
+func lean_amount() -> float:
+	return _lean_body
 
 
 func _at_altered_b() -> bool:
@@ -188,6 +213,8 @@ func _at_altered_b() -> bool:
 # ============================================================
 
 func _on_sat_down() -> void:
+	seen_this_sit = false
+	# One at a time: one still withdrawing or fading from the last sitting is let finish, and none comes for this one.
 	if not is_eligible() or state != State.IDLE:
 		return
 
@@ -197,8 +224,6 @@ func _on_sat_down() -> void:
 		return
 
 	state = State.WAITING
-	_hidden_clock = 0.0
-	_last_forward = Vector3.ZERO
 	set_process(true)
 
 
@@ -210,14 +235,14 @@ func _on_waiting_event(event: StringName) -> void:
 func _on_standing() -> void:
 	if state == State.WAITING:
 		_stop_waiting()
-	elif state == State.SHOWN:
+	elif state == State.REVEALING or state == State.SHOWN:
 		state = State.LEAVING
 
 
 func _on_stood_up() -> void:
 	if state == State.WAITING:
 		_stop_waiting()
-	elif state in [State.SHOWN, State.LEAVING]:
+	elif state in [State.REVEALING, State.SHOWN, State.LEAVING]:
 		state = State.FADING
 		_fade_clock = 0.0
 
@@ -227,7 +252,7 @@ func _on_layout_changed(site: StringName) -> void:
 		_remove()
 
 
-## She got up before it could appear: it stays made, unseen, for the next time she sits.
+## She got up before it came: it stays made, hidden, for the next time she sits.
 func _stop_waiting() -> void:
 	state = State.IDLE
 	set_process(false)
@@ -242,19 +267,23 @@ func _process(delta: float) -> void:
 		_remove()
 		return
 
+	if figure.visible:
+		_update_rim(delta)
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	match state:
 		State.WAITING:
 			if not is_eligible():
 				_stop_waiting()
 				return
-			var turning: bool = _turn_rate(camera, delta) > max_turn_degrees_per_second
-			if waiting.phase != CampWaiting.Phase.SEATED or waiting.seated_seconds < delay_seconds or turning or not out_of_view(view_margin_degrees):
-				_hidden_clock = 0.0
+			if waiting.phase == CampWaiting.Phase.SEATED and waiting.seated_seconds >= delay_seconds:
+				_arrive(camera)
+		State.REVEALING:
+			if not _at_altered_b() or camera != _camera:
+				_remove()
 				return
-			_hidden_clock += delta
-			if _hidden_clock >= hidden_for_seconds:
-				_appear(camera)
+			_advance_reveal(delta)
+			if waiting.phase != CampWaiting.Phase.SEATED and waiting.phase != CampWaiting.Phase.STANDING:
+				_on_stood_up()
 		State.SHOWN:
 			if not _at_altered_b() or camera != _camera:
 				_remove()
@@ -265,7 +294,7 @@ func _process(delta: float) -> void:
 			if waiting.phase != CampWaiting.Phase.SEATED and waiting.phase != CampWaiting.Phase.STANDING:
 				_on_stood_up()
 		State.RETREATING:
-			# (Standing up meanwhile changes nothing: it is going already, behind the trunk.)
+			# (Standing up meanwhile changes nothing: it is going already, behind the tent.)
 			if not _at_altered_b() or camera != _camera:
 				_remove()
 				return
@@ -286,23 +315,43 @@ func _process(delta: float) -> void:
 			_fade_clock += delta
 			var left: float = 1.0 - clampf(_fade_clock / maxf(fade_seconds, 0.01), 0.0, 1.0)
 			# Eased: it thins slowly at first, then is gone.
-			figure.set_alpha(left * left * (3.0 - 2.0 * left))
+			_set_alpha(left * left * (3.0 - 2.0 * left))
 			if left <= 0.0:
 				_remove()
 		_:
 			set_process(false)
 
 
-func _appear(camera: Camera3D) -> void:
+## It comes: behind the tent, hidden by it, its step heard; it leans out after the beat (`_advance_reveal`).
+func _arrive(camera: Camera3D) -> void:
+	_pose_at(0.0, 0.0)
+	_set_alpha(1.0)
+	_rim = 0.0
+	figure.set_rim(0.0)
 	figure.visible = true
-	figure.set_alpha(1.0)
 	_camera = camera
-	state = State.SHOWN
+	state = State.REVEALING
+	_reveal_clock = -reveal_delay_seconds
 	seen_clock = 0.0
 	_step()
 
 
-## Its one footstep, at its feet, as it appears (a sound of its own, kept by this node: it plays out even if the figure is taken away meanwhile, and frees itself). Nothing else is done: her view is
+## One frame of the leaning out (after the beat): eased in and out, the body over all of it, the head and neck over its last 70 % (it leans, then its head comes out with it). Out: it holds still.
+func _advance_reveal(delta: float) -> void:
+	_reveal_clock += delta
+	if _reveal_clock <= 0.0:
+		return
+
+	var u: float = clampf(_reveal_clock / maxf(reveal_seconds, 0.01), 0.0, 1.0)
+	var body_u: float = (1.0 - cos(PI * u)) * 0.5
+	var head_u: float = (1.0 - cos(PI * clampf((u - 0.3) / 0.7, 0.0, 1.0))) * 0.5
+	_pose_at(body_u, head_u)
+	if u >= 1.0:
+		state = State.SHOWN
+		seen_clock = 0.0
+
+
+## Its one footstep, at its feet, as it comes (a sound of its own, kept by this node: it plays out even if the figure is taken away meanwhile, and frees itself). Nothing else is done: her view is
 ## not turned, nothing is said.
 func _step() -> void:
 	var stream: AudioStream = load(STEP_SOUND) as AudioStream
@@ -312,6 +361,7 @@ func _step() -> void:
 	sound.name = "WatcherStep"
 	sound.stream = stream
 	sound.volume_db = step_volume_db
+	sound.max_db = step_max_db
 	sound.unit_size = step_unit_size
 	sound.max_distance = 40.0
 	sound.pitch_scale = step_pitch
@@ -329,27 +379,39 @@ func _step() -> void:
 func _begin_retreat() -> void:
 	state = State.RETREATING
 	_retreat_clock = 0.0
+	_retreat_from = Vector2(_lean_body, _lean_head)
+	_retreat_alpha = _alpha
 
 
 ## One frame of the withdrawal: eased in and out as the pantry's head goes back (`PantryWatcher.retreat`, `TRANS_SINE`/`EASE_IN_OUT`). The head and neck straighten over the first 70 % of it
-## (it pulls its head in first), the body over all of it, upright, in behind the trunk; all of it behind the trunk, it is taken away.
+## (it pulls its head in first), the body over all of it, upright, in behind the tent; all of it behind the tent, it is taken away.
 func _advance_retreat(delta: float) -> void:
 	_retreat_clock += delta
 	var u: float = clampf(_retreat_clock / maxf(retreat_seconds, 0.01), 0.0, 1.0)
 	var body_u: float = (1.0 - cos(PI * u)) * 0.5
 	var head_u: float = (1.0 - cos(PI * minf(u / 0.7, 1.0))) * 0.5
-	figure.global_transform = _pose_from.interpolate_with(_pose_to, body_u)
-	_set_lean(1.0 - body_u, 1.0 - head_u)
+	_pose_at(_retreat_from.x * (1.0 - body_u), _retreat_from.y * (1.0 - head_u))
+	# Seated, the tent hides all of it well before the end; on her feet she may see over the cloth: over the last part it thins out, so that it is never taken away in sight.
+	_set_alpha(_retreat_alpha * (1.0 - smoothstep(0.75, 1.0, u)))
 	if u >= 1.0:
 		_remove()
 
 
-## The bends of its pose, each this much of what it was (1: as posed, leaning out; 0: upright): the back's (`body`) and the neck and head's (`head`).
-func _set_lean(body: float, head: float) -> void:
+## Puts it this far out (0: hidden upright behind the tent; 1: leaning out): where it stands, between its two places, and the bends of its back (`body`) and of its neck and head (`head`).
+func _pose_at(body: float, head: float) -> void:
+	_lean_body = body
+	_lean_head = head
+	figure.global_transform = _pose_hidden.interpolate_with(_pose_peek, body)
 	var skeleton: Skeleton3D = figure.skeleton
 	for bend: Array in _bends:
 		var amount: float = head if bool(bend[4]) else body
 		skeleton.set_bone_pose_rotation(int(bend[0]), Quaternion(bend[1] as Vector3, float(bend[2]) * amount) * (bend[3] as Quaternion))
+
+
+func _set_alpha(value: float) -> void:
+	_alpha = value
+	if figure != null:
+		figure.set_alpha(value)
 
 
 ## The figure is freed. If she did not see it, it comes again the next time she sits.
@@ -389,10 +451,9 @@ func out_of_view(margin_degrees: float) -> bool:
 	return true
 
 
-## Whether the flashlight's beam is on the part of it that shows past the trunk (only then can it be told from the dark).
+## Whether the flashlight's beam is on the part of it that shows past the tent (only then can it be told from the dark).
 func is_lit() -> bool:
-	var player: Node = get_tree().get_first_node_in_group(&"player")
-	var light: SpotLight3D = player.get("flashlight_controller") as SpotLight3D if player != null else null
+	var light: SpotLight3D = _flashlight()
 	if light == null or not light.is_visible_in_tree() or light.light_energy <= 0.0:
 		return false
 
@@ -403,21 +464,11 @@ func is_lit() -> bool:
 	return rad_to_deg((-light.global_basis.z).angle_to(to)) <= light.spot_angle + lit_margin_degrees
 
 
-func _turn_rate(camera: Camera3D, delta: float) -> float:
-	if camera == null or delta <= 0.0:
-		return 0.0
-
-	var forward: Vector3 = -camera.global_basis.z
-	var rate: float = 0.0 if _last_forward == Vector3.ZERO else rad_to_deg(_last_forward.angle_to(forward)) / delta
-	_last_forward = forward
-	return rate
-
-
 # ============================================================
 # THE FIGURE
 # ============================================================
 
-## Made hidden when she first sits (it costs a model and a shader: never while anything moves), posed once, never moved.
+## Made hidden when she sits (it costs a model and a shader: never while anything moves), both poses worked out once; then only moved between them.
 func _build_figure() -> void:
 	var data: Terrain3DData = _terrain_data()
 	if data == null:
@@ -429,7 +480,7 @@ func _build_figure() -> void:
 	feet.y = _height(data, feet)
 	var eyes: Vector3 = frame * Vector3(WATCHES.x, 0.0, WATCHES.y)
 	var to_eyes: Vector3 = Vector3(eyes.x - feet.x, 0.0, eyes.z - feet.z).normalized()
-	_trunk_body = _fig_trunk()
+	_tent_body = _tent_collider()
 	figure = SilhouetteFigure.new()
 	figure.name = "Watcher"
 	figure.fogged = true
@@ -438,18 +489,20 @@ func _build_figure() -> void:
 	# The model faces +Z: `looking_at` turns -Z to the point given, so it is given the point behind it.
 	var facing: Basis = Basis.looking_at(-to_eyes, Vector3.UP)
 	var tipped: Basis = facing * Basis(Vector3.BACK, deg_to_rad(-BODY_TILT * LEAN_SIDE))
-	figure.global_transform = Transform3D(tipped, feet + tipped * Vector3(0.0, FEET_UNDER, 0.0))
+	_pose_peek = Transform3D(tipped, feet + tipped * Vector3(0.0, FEET_UNDER, 0.0))
+	figure.global_transform = _pose_peek
 	_bends.clear()
 	_bend(["Spine", "Spine1", "Spine2"], -BACK_BEND * LEAN_SIDE)
 	_bend(["Neck", "Head"], -HEAD_BEND * LEAN_SIDE, true)
-	# Where it withdraws to: in behind the trunk (`RETREAT_ACROSS` from its middle as she sees it), `retreat_back` farther away than its feet were, upright.
-	var tree_at: Vector3 = frame * Vector3(FIG_AT.x, 0.0, FIG_AT.y)
-	var away: Vector3 = Vector3(tree_at.x - eyes.x, 0.0, tree_at.z - eyes.z).normalized()
-	var hidden_feet: Vector3 = tree_at + away * (Vector3(feet.x - tree_at.x, 0.0, feet.z - tree_at.z).dot(away) + retreat_back) + Vector3(-away.z, 0.0, away.x) * RETREAT_ACROSS
+	_lean_body = 1.0
+	_lean_head = 1.0
+	# Where it stands hidden, and withdraws to: `retreat_back` farther from her than its feet and `HIDE_ACROSS` in toward the tent's middle, upright.
+	var away: Vector3 = -to_eyes
+	var hidden_feet: Vector3 = feet + away * retreat_back + Vector3(-away.z, 0.0, away.x) * HIDE_ACROSS
 	hidden_feet.y = _height(data, hidden_feet)
-	_pose_from = figure.global_transform
-	_pose_to = Transform3D(facing, hidden_feet + facing * Vector3(0.0, FEET_UNDER, 0.0))
+	_pose_hidden = Transform3D(facing, hidden_feet + facing * Vector3(0.0, FEET_UNDER, 0.0))
 
+	# Read as it leans out: its bones' places, and what shows past the tent.
 	var skeleton: Skeleton3D = figure.skeleton
 	view_points = PackedVector3Array()
 	for bone_name: String in VIEW_BONES:
@@ -459,7 +512,7 @@ func _build_figure() -> void:
 	var head: int = skeleton.find_bone(SilhouetteFigure.PREFIX + "Head")
 	if head >= 0:
 		view_points.append(skeleton.global_transform * skeleton.get_bone_global_pose(head).origin + Vector3.UP * HEAD_TOP)
-	# What shows past the trunk: between the head and the shoulder on the side it leans to (seen from her, the model's own left: it faces her).
+	# What shows past the tent: between the head and the shoulder on the side it leans to (seen from her, the model's own right: it faces her).
 	var out_side: Vector3 = figure.global_basis.x.normalized() * LEAN_SIDE
 	var shoulder: Vector3 = figure.global_position
 	for arm: String in ["LeftArm", "RightArm"]:
@@ -470,10 +523,12 @@ func _build_figure() -> void:
 				shoulder = at
 	var head_at: Vector3 = skeleton.global_transform * skeleton.get_bone_global_pose(head).origin if head >= 0 else figure.global_position
 	shown_point = head_at.lerp(shoulder, 0.5)
+	# Until it comes: hidden, upright behind the tent.
+	_pose_at(0.0, 0.0)
 
 
 ## Bends a chain of bones sideways, about the figure's own front-to-back axis, the angle shared between them (positive tips the top toward the figure's -X, which is her left as she looks at it).
-## Each bend is kept (`_bends`; `head`: the neck and head's) so that the withdrawal can take it off.
+## Each bend is kept (`_bends`; `head`: the neck and head's) so that `_pose_at` can put on any part of it.
 func _bend(bones: Array, degrees: float, head: bool = false) -> void:
 	var skeleton: Skeleton3D = figure.skeleton
 	var axis: Vector3 = (skeleton.global_basis.inverse() * figure.global_basis.z).normalized()
@@ -493,10 +548,10 @@ func _bend(bones: Array, degrees: float, head: bool = false) -> void:
 		skeleton.set_bone_pose_rotation(bone, Quaternion(in_parent, angle) * before)
 
 
-## The fig's trunk collider (the camp's own: `FIG_TRUNK` under the clearing this camp is dressed in), or null.
-func _fig_trunk() -> StaticBody3D:
+## The tent's collider (the camp's own: `TENT_BODY` under the clearing this camp is dressed in), or null.
+func _tent_collider() -> StaticBody3D:
 	var camp: Node = props.get_parent() if props != null else null
-	return camp.get_node_or_null(FIG_TRUNK) as StaticBody3D if camp != null else null
+	return camp.get_node_or_null(TENT_BODY) as StaticBody3D if camp != null else null
 
 
 ## The level's terrain: a child of one of the camp's ancestors (the level's root), found by walking up, once (a search of the whole dream intro takes about 4.5 ms).
@@ -529,9 +584,10 @@ func _height(data: Terrain3DData, at: Vector3) -> float:
 # SEEN
 # ============================================================
 
-## Counts the time the beam has been held on it without a break (`is_illuminated`; any frame without it starts the clock again); at `recognize_seconds` it has been seen (saved once): true then.
+## Counts the time the beam has been held on it without a break (`is_illuminated`, once it leans all the way out; any frame without it starts the clock again); at `recognize_seconds` it has been
+## seen (for this sitting, and saved as a record): true then.
 func _watch_for_seen(delta: float) -> bool:
-	if not is_illuminated():
+	if _lean_body < 0.98 or not is_illuminated():
 		seen_clock = 0.0
 		return false
 
@@ -539,17 +595,18 @@ func _watch_for_seen(delta: float) -> bool:
 	if seen_clock < recognize_seconds:
 		return false
 
+	seen_this_sit = true
 	SaveManager.set_state_value(STATE_SECTION, KEY_SEEN, true)
 	return true
 
 
-## Whether the part of it that shows past the trunk is in the middle part of her view (`seen_inset_degrees` inside the frame's edges) and in the flashlight's beam (`is_lit`, the beam's full cone).
+## Whether the part of it that shows past the tent is in the middle part of her view (`seen_inset_degrees` inside the frame's edges) and in the flashlight's beam (`is_lit`, the beam's full cone).
 func is_looked_at() -> bool:
 	return _in_view_middle() and is_lit()
 
 
-## The beam really on it: the part of it that shows past the trunk in the middle part of her view, within `beam_reach_degrees` of the beam's axis (its well-lit middle) and its reach, and nothing
-## solid between that part and the light or her eyes (the fig's trunk collider left out: it stands behind it, its head and shoulder past the edge).
+## The beam really on it: the part of it that shows past the tent in the middle part of her view, within `beam_reach_degrees` of the beam's axis (its well-lit middle) and its reach, and nothing
+## solid between that part and the light or her eyes (the tent's collider left out: it stands behind it, its head and shoulder past the cloth's edge).
 func is_illuminated() -> bool:
 	if not _in_view_middle():
 		return false
@@ -566,15 +623,15 @@ func is_illuminated() -> bool:
 	return _line_clear(light.global_position) and _line_clear(camera.global_position)
 
 
-## Nothing solid on the straight line from `from` to the part of it that shows (the player's body and the trunk left out; a hit within a hand's breadth of that part is that part's own place).
+## Nothing solid on the straight line from `from` to the part of it that shows (the player's body and the tent left out; a hit within a hand's breadth of that part is that part's own place).
 func _line_clear(from: Vector3) -> bool:
 	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, shown_point)
 	var exclude: Array[RID] = []
 	var player: CollisionObject3D = get_tree().get_first_node_in_group(&"player") as CollisionObject3D
 	if player != null:
 		exclude.append(player.get_rid())
-	if _trunk_body != null and is_instance_valid(_trunk_body):
-		exclude.append(_trunk_body.get_rid())
+	if _tent_body != null and is_instance_valid(_tent_body):
+		exclude.append(_tent_body.get_rid())
 	query.exclude = exclude
 	var hit: Dictionary = figure.get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.is_empty() or (hit["position"] as Vector3).distance_to(shown_point) < 0.3
@@ -585,7 +642,7 @@ func _flashlight() -> SpotLight3D:
 	return player.get("flashlight_controller") as SpotLight3D if player != null else null
 
 
-## The part of it that shows past the trunk is in the middle part of her view: `seen_inset_degrees` inside the frame's edges (the frame's real width, from the window).
+## The part of it that shows past the tent is in the middle part of her view: `seen_inset_degrees` inside the frame's edges (the frame's real width, from the window).
 func _in_view_middle() -> bool:
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null or figure == null or not figure.visible or camera.is_position_behind(shown_point):
@@ -604,3 +661,29 @@ func _in_view_middle() -> bool:
 		return false
 
 	return true
+
+
+# ============================================================
+# THE BEAM ON IT
+# ============================================================
+
+## The beam catching its edge: the silhouette's rim (`SilhouetteFigure.set_rim`) as strong as the beam is on what shows of it (`_beam_on_it`), eased toward it at `rim_follow_per_second`.
+func _update_rim(delta: float) -> void:
+	_rim = move_toward(_rim, rim_strength_lit * _beam_on_it(), rim_follow_per_second * delta)
+	figure.set_rim(_rim, Color(0.3, 0.36, 0.42), rim_power)
+
+
+## How much of the beam is on what shows of it (0 to 1): all of it within `beam_reach_degrees` of the beam's axis, none past the beam's own angle plus `lit_margin_degrees` or past its reach;
+## times the torch's brightness now against its own (its flicker; the torch off: none).
+func _beam_on_it() -> float:
+	var light: SpotLight3D = _flashlight()
+	if light == null or not light.is_visible_in_tree() or light.light_energy <= 0.0:
+		return 0.0
+
+	var to: Vector3 = shown_point - light.global_position
+	var reach: float = 1.0 - smoothstep(light.spot_range * 0.85, light.spot_range, to.length())
+	var edge: float = maxf(light.spot_angle + lit_margin_degrees, beam_reach_degrees + 1.0)
+	var cone: float = 1.0 - smoothstep(beam_reach_degrees, edge, rad_to_deg((-light.global_basis.z).angle_to(to)))
+	var base: Variant = light.get("_base_energy")
+	var energy: float = clampf(light.light_energy / float(base), 0.0, 1.0) if base != null and float(base) > 0.0 else 1.0
+	return reach * cone * energy

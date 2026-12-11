@@ -5,6 +5,12 @@ extends CanvasLayer
 ## default). It steps aside while a scene shows the camcorder / VHS look (`HorrorFilter.hold_scene_look`): the two are never stacked.
 ##
 ## While an item is held up in the inspect view its softness and glow are mostly faded out, so writing and small details stay crisp.
+##
+## A scene may also ask for a plainer picture while it holds a view of its own (`hold_clear_view`): the vignette taken out (to `clear_view_vignette_keep` of itself), nothing else changed.
+## The signal tower's floor view after the fall is one: the camera a hand above the boards in a small pool of light, where the vignette, fixed to the screen while the floor slides under it,
+## read as the light moving with the view (2026-12-09, a turn of the view across the floor: the lit floor kept 0.82 of the floor's movement across the screen with the vignette, 0.95 without
+## it, 1.00 with no filter at all; the rest is the fisheye's bulge). It is let go by `release_clear_view`, or by itself the moment the node that asked for it is gone or out of the tree (an
+## interruption, a load, a change of scene): it never outlives its scene.
 
 const QUALITY_LOW: int = 0
 const QUALITY_MEDIUM: int = 1
@@ -13,15 +19,24 @@ const QUALITY_MEDIUM: int = 1
 const INSPECT_FADED: Array[StringName] = [&"soft_focus", &"orton_opacity", &"glow_strength", &"halation_strength", &"fringe_pixels"]
 const INSPECT_KEEP: float = 0.25
 const INSPECT_FADE_SECONDS: float = 0.25
+## The plainer picture a scene can hold: what goes, and how quickly it goes and comes back (unless it is asked for at once).
+const CLEAR_VIEW_VIGNETTE: StringName = &"vignette_strength"
+const CLEAR_VIEW_FADE_SECONDS: float = 0.25
 
 @onready var dream_rect: ColorRect = $DreamRect
 
+## How much of the vignette is left in the plainer picture (0: none of it).
+@export var clear_view_vignette_keep: float = 0.0
+
 ## 0 for the usual picture, 1 while an item is inspected.
 var inspect_amount: float = 0.0
+## 0 for the usual picture, 1 while a scene holds the plainer one.
+var clear_view_amount: float = 0.0
 
 var _base: Dictionary = {}
-var _applied: float = -1.0
+var _applied: Vector2 = Vector2(-1.0, -1.0)
 var _player: Node = null
+var _clear_view_holder: WeakRef = null
 
 
 func _ready() -> void:
@@ -29,6 +44,7 @@ func _ready() -> void:
 	if filter_material != null:
 		for parameter: StringName in INSPECT_FADED:
 			_base[parameter] = _read_parameter(filter_material, parameter)
+		_base[CLEAR_VIEW_VIGNETTE] = _read_parameter(filter_material, CLEAR_VIEW_VIGNETTE)
 
 	if not GameSettings.quality_preset_changed.is_connected(_apply_quality_preset):
 		GameSettings.quality_preset_changed.connect(_apply_quality_preset)
@@ -49,16 +65,52 @@ func _process(delta: float) -> void:
 	_refresh_visible()
 	var target: float = 1.0 if _is_inspecting() else 0.0
 	inspect_amount = move_toward(inspect_amount, target, delta / INSPECT_FADE_SECONDS)
-	if is_equal_approx(inspect_amount, _applied):
+	clear_view_amount = move_toward(clear_view_amount, 1.0 if is_clear_view_held() else 0.0, delta / CLEAR_VIEW_FADE_SECONDS)
+	_apply_amounts()
+
+
+## Asks for the plainer picture (see the class's notes) for as long as `holder` is in the tree, until `release_clear_view`. `instant`: at once (behind a black or a cut), not over `CLEAR_VIEW_FADE_SECONDS`.
+func hold_clear_view(holder: Node, instant: bool = false) -> void:
+	_clear_view_holder = weakref(holder) if holder != null else null
+	if instant and is_clear_view_held():
+		clear_view_amount = 1.0
+		_apply_amounts()
+
+
+## Gives the usual picture back (only if `holder` is the one holding it). `instant`: at once (behind a black), not over `CLEAR_VIEW_FADE_SECONDS`.
+func release_clear_view(holder: Node, instant: bool = false) -> void:
+	if _clear_view_holder == null or _clear_view_holder.get_ref() != holder:
+		return
+	_clear_view_holder = null
+	if instant:
+		clear_view_amount = 0.0
+		_apply_amounts()
+
+
+## True while a scene holds the plainer picture (its holder still in the tree).
+func is_clear_view_held() -> bool:
+	if _clear_view_holder == null:
+		return false
+	var holder: Node = _clear_view_holder.get_ref() as Node
+	if holder == null or not is_instance_valid(holder) or not holder.is_inside_tree():
+		_clear_view_holder = null
+		return false
+	return true
+
+
+func _apply_amounts() -> void:
+	var amounts: Vector2 = Vector2(inspect_amount, clear_view_amount)
+	if amounts.is_equal_approx(_applied):
 		return
 
-	_applied = inspect_amount
+	_applied = amounts
 	var filter_material: ShaderMaterial = dream_rect.material as ShaderMaterial
 	if filter_material == null:
 		return
 
 	for parameter: StringName in INSPECT_FADED:
 		filter_material.set_shader_parameter(parameter, float(_base.get(parameter, 0.0)) * lerpf(1.0, INSPECT_KEEP, inspect_amount))
+	filter_material.set_shader_parameter(CLEAR_VIEW_VIGNETTE, float(_base.get(CLEAR_VIEW_VIGNETTE, 0.0)) * lerpf(1.0, clear_view_vignette_keep, clear_view_amount))
 
 
 ## On when the player has it on and no scene is showing the VHS look (the HorrorFilter beside this one in the same viewport, or the autoload).

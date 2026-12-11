@@ -19,12 +19,14 @@ class_name FigClearingSequence
 ##      reels rewind, ending close on the recorder with the album and the lantern behind it (`album_shot`, `recorder_shot`);
 ##   2. the recorder plays the tape (`CaptionTracks.FIG_RECORDING`: Sophia asked to say the first camp's words again, and saying them; captions; an assigned clip on `recording_voice_player`
 ##      plays from the recorder), the camera pushing in very slowly, rain round it;
-##   3. in its last seconds the lantern on Table A fails in a few dips; after the tape's end the reels and rain stop and the lamp goes down gently until it
-##      is out, all at once, `lights_out_after_good_seconds` (1.0) after that line, the fire (this campfire only) and the camp's other lights with it.
-##      No black screen and nothing added to the dark: the forest is as dark as it is;
-##   4. the picture STAYS on the dark shot of the recorder, and nothing is said: the silence after the tape (`dark_silence_seconds`) leads to what follows;
-##      `cut_before_torch_seconds` (0.2) before the flashlight comes on the picture cuts to Juliana's own camera (hard cut, her place unchanged, her look on Table A);
-##   5. her flashlight comes on, very weak and flickering (`torch_level`, `_flicker_level`), and the player has the view, the walking and the flashlight's key back (stage SHADOW). Nothing turns
+##   3. the camp's warm light holds through the last words (nothing fails while she speaks). At the tape's end the tape stops dead: its hiss cut clean (`_cut_hiss`), the reels still
+##      with no clunk, and the forest round the camp hushed at once (`end_hush` in `hush_fall_seconds`, its own source of `OutdoorAmbience.set_hush`): a silence, the camp still lit,
+##      for `silence_before_dark_seconds`;
+##   4. then the light goes, quickly but smoothly (`light_collapse_seconds`, `_collapse_the_light`): the lantern on Table A (catching once on the way: one irregular flicker, no more),
+##      the campfire (its light, its flames and its crackle) and the camera's fill, together. At the bottom they are out and the picture cuts to Juliana's own camera in the same frame
+##      (a hard cut that the dark hides: her place unchanged, her look on Table A). No black screen, no hold in the dark and nothing added to it: the forest is as dark as it is;
+##   5. `torch_after_cut_seconds` later her flashlight comes on, very weak and flickering (`torch_level`, `_flicker_level`), and the player has the view, the walking and the flashlight's
+##      key back (stage SHADOW); the forest's sounds come back over `hush_return_seconds`. From the tape's end to her control is about a second, from the light's fall about half of one. Nothing turns
 ##      her, nothing is said, no objective is shown: a human shadow already sits on its bench at Table B with its back to her (`SeatedFigure`, the basic model as a shadow), a token in its hand over
 ##      the table, hard to see without the light. It stays there, however long she takes, wherever she goes, until the BEAM finds it (`_beam_on_the_shadow`: the light on, within `discover_distance`, a point of the
 ##      shadow within `discover_cone_degrees` of the beam's real direction, and nothing solid between the light and it) for `discover_hold_seconds` (her mind catching up);
@@ -35,8 +37,8 @@ class_name FigClearingSequence
 ## Table B is cleared of its thermos and lockbox when it is first off camera (`FigClearingProps.clear_log_table`).
 ##
 ## Stages: EXPLORING (photos to find; the recorder can be played by hand, `CampTapePlayer`) > FINALE (the last photograph, the camera over Table A) > RECORDING (Tape 3)
-## > EMPTY_SEAT (the dark and the silence on the recorder) > SHADOW (the player is free; the shadow waits to be found) > REVEAL (found: the stare, the token) > DONE.
-## Saving is blocked from the last photograph to the cut back to her view, and again from the finding to the token lying on the table. Saved: `fig_clearing_tape_done` once the tape is over and she is
+## > EMPTY_SEAT (the silence at the tape's end and the light's fall) > SHADOW (the player is free; the shadow waits to be found) > REVEAL (found: the stare, the token) > DONE.
+## Saving is blocked from the last photograph until she has her view and her light back, and again from the finding to the token lying on the table. Saved: `fig_clearing_tape_done` once the tape is over and she is
 ## free (a game loaded then comes back to the dark camp, the shadow on its bench, the weak light: SHADOW again, nothing replayed), `fig_clearing_recording_done` once the token is down.
 
 signal sequence_completed
@@ -56,6 +58,8 @@ const KEY_WHY_SAID: StringName = &"fig_clearing_why_said"
 const KEY_RECORDING_DONE: StringName = &"fig_clearing_recording_done"
 ## The tape is over and the player is free in the dark, the shadow not yet found.
 const KEY_TAPE_DONE: StringName = &"fig_clearing_tape_done"
+## The forest's hush at the tape's end (`OutdoorAmbience.set_hush`: its own source, never mixed with the tower's or the camp's mood).
+const HUSH_SOURCE: StringName = &"fig_finale_silence"
 
 const LINE_WHY_THIS_PLACE: String = "CAPTION_JULIANA_WHY_THIS_PLACE"
 
@@ -124,20 +128,19 @@ const LINE_WHY_THIS_PLACE: String = "CAPTION_JULIANA_WHY_THIS_PLACE"
 @export var glide_seconds: float = 4.0
 @export var rewind_before_glide_end_seconds: float = 1.0
 @export var rewind_seconds: float = 2.2
-## The lantern's failure lasts this long at the end of the recorded part; after the last cue the tape stops and there are this many quiet seconds
-## before the blackout; the push-in goes on this long past the last cue.
-@export var lamp_failure_seconds: float = 3.5
-## After the tape's end everything goes out at once, this long after.
-@export var lights_out_after_good_seconds: float = 1.0
+## The push-in goes on this long past the tape's end (it is all but still by then: it eases out).
 @export var push_extra_seconds: float = 1.0
-## From the moment the lights are out to Sophia's last line (a whisper in the dark).
-@export var line_after_dark_seconds: float = 0.3
-## The dark and the silence after the tape, before the cut to her own view (`torch_on_after_line_seconds` more until her light; nothing is said in it: the old last line is gone).
-@export var dark_silence_seconds: float = 2.2
-## After the silence, in the dark and the quiet, this long before the flashlight comes on and the player is free.
-@export var torch_on_after_line_seconds: float = 1.5
-## The picture stays on the dark recorder shot until this long before the flashlight comes on, and then cuts to Juliana's own view.
-@export var cut_before_torch_seconds: float = 0.2
+## The tape's end (2026-12-08, replacing the lantern's failing dips, the recorder's clunk and the 3.5 s on the dark recorder shot): the hiss stops dead, ramped over `hiss_cut_seconds` only so that
+## the cut does not click; the forest is hushed to `end_hush` (0.35 is about 17 dB down: `OutdoorAmbience._hush_db`) in `hush_fall_seconds`; the warm light still burns for
+## `silence_before_dark_seconds` of that silence, then falls to nothing in `light_collapse_seconds` (the cut to her view at the bottom); `torch_after_cut_seconds` later her light comes on and she is
+## free, and the forest comes back over `hush_return_seconds`.
+@export var hiss_cut_seconds: float = 0.03
+@export_range(0.0, 1.0, 0.05) var end_hush: float = 0.35
+@export var hush_fall_seconds: float = 0.25
+@export var silence_before_dark_seconds: float = 0.45
+@export var light_collapse_seconds: float = 0.45
+@export var torch_after_cut_seconds: float = 0.1
+@export var hush_return_seconds: float = 3.0
 ## The cue that starts at the beam's finding of the shadow, once (`_found`, which runs once): `placeholder_tension_string.mp3`, 3.68 s. Measured (RMS, 50 ms windows): its first 0.2 s are a near-silent
 ## lead-in (under -47 dB), it swells from there to its peak at 0.65-0.7 s, then dies away on its own (-30 dB at 1.0 s, -50 at 2.0, under -60 from 2.35 s). It is begun `tension_start_at` in (where the swell becomes
 ## audible, about -40 dB, under a `tension_fade_in` ramp so the seek cannot click), so its peak lands about 0.45 s after the finding, as her head and the lens have settled on the shadow; it is left to decay
@@ -204,8 +207,11 @@ var _has_focus: bool = false
 var _cinema_fill: OmniLight3D = null
 var _figure: SeatedFigure = null
 var _held_flashlight_on: bool = false
-## The lantern's irregular dips (stopped when its last fade begins).
-var _lamp_dips: Tween = null
+## The light's fall at the tape's end (`_collapse_the_light`) and the hiss's cut while they run.
+var _collapse: Tween = null
+var _hiss_cut: Tween = null
+## True while this sequence holds a hush of the forest (given back at the handoff, or when the scene goes).
+var _hushed: bool = false
 ## The shadow has lowered its head (once).
 var _head_bowed: bool = false
 ## She is staring at the shadow: the view and the beam tremble about `_stare_goal` (yaw, pitch).
@@ -247,6 +253,8 @@ func _ready() -> void:
 ## A sequence cut short (the clearing unloaded mid way) gives back what it holds, and only that.
 func _exit_tree() -> void:
 	_release_view()
+	if _hushed:
+		_hush_forest(0.0, -1.0)
 	if _holding_save_block:
 		_set_saving_blocked(false)
 
@@ -421,9 +429,11 @@ func _run_sequence(resumed: bool) -> void:
 	_has_focus = true
 	_set_cinema_between(0.0, start, start)
 	_cinema.make_current()
-	# The Table B props are not needed any more and the camera cannot see them: they go now.
+	# The Table B props are not needed any more and the camera cannot see them: they go now. The shadow is made now too (hidden, the token in its hand): building it takes a long
+	# frame, which falls on this cut and the still shot over the album, and not on the fall of the light at the tape's end.
 	if dressing != null:
 		dressing.clear_log_table()
+	_make_figure(target)
 	await _wait(album_hold_seconds)
 
 	recorder.stop_turning()
@@ -439,35 +449,34 @@ func _run_sequence(resumed: bool) -> void:
 	_focus_to = focus_recorder
 	await _play_recording(arrival, closer)
 
-	# 3. After the last line: the reels and the rain stop and the figure is made (hidden, off camera); `lights_out_after_good_seconds` after the tape's end the lamp
-	# on Table A and the fire go out AT ONCE. Nothing is added to the dark: the forest is as dark as it is.
-	recorder.stop_turning()
-	_play_rain(false)
-	var good_at: float = _flash_time
-	_make_figure(target)
-	# Building the figure takes a long frame, and a timer made in the frame after it is still charged that frame's time.
-	await get_tree().process_frame
-	await get_tree().process_frame
-	await _wait(maxf(lights_out_after_good_seconds - (_flash_time - good_at), 0.0))
-	if _lamp_dips != null and _lamp_dips.is_valid():
-		_lamp_dips.kill()
+	# 3. The tape's end: it stops dead (the hiss cut clean, the reels still with no clunk) and the forest is hushed at once; the camp's warm light still burns through that silence.
+	stage = Stage.EMPTY_SEAT
+	recorder.stop_turning(false)
+	_cut_hiss()
+	_hush_forest(end_hush, hush_fall_seconds)
+	if _figure == null or not is_instance_valid(_figure):
+		_make_figure(target)
+	await _wait(silence_before_dark_seconds)
+
+	# 4. The light goes, quickly but smoothly: the lantern (catching once), the fire and the fill together. At the bottom everything is out, and in the same frame the picture cuts to
+	# Juliana's own view (her look on Table A, where it was): the dark hides the cut. Nothing is added to the dark: the forest is as dark as it is.
+	await _collapse_the_light()
 	fire.extinguish()
+	fire.set_dim(0.0)
+	fire.set_muffle(0.0)
 	if dressing != null:
 		dressing.put_out_lights()
-
-	# 4. The picture stays on the dark shot of the recorder, and nothing is said: the silence after the tape (`dark_silence_seconds`) is what leads to the shadow.
-	stage = Stage.EMPTY_SEAT
-	await _wait(dark_silence_seconds)
-
-	# 5. `cut_before_torch_seconds` before the flashlight comes on, hard cut to Juliana's own view (her look on Table A, where it was); then her flashlight comes on, very weak and flickering, and
-	# she is the player's again: nothing turns her to the shadow, which already sits on its bench. The rest (6 to 8) waits for the beam to find it (`_found`).
-	await _wait(maxf(torch_on_after_line_seconds - cut_before_torch_seconds, 0.0))
 	_cut_to_juliana(target)
-	await _wait(minf(cut_before_torch_seconds, torch_on_after_line_seconds))
+
+	# 5. A moment later her flashlight comes on, very weak and flickering, and she is the player's again: nothing turns her to the shadow, which already sits on its bench, and the
+	# forest's sounds come back slowly. The rest (6 to 8) waits for the beam to find it (`_found`).
+	await _wait(torch_after_cut_seconds)
 	_begin_search(target, true)
+	_hush_forest(0.0, hush_return_seconds)
 
 
-## The conversation, from the tape: rain round it, the camera pushing in. It ends on Sophia's "...você tá feliz." and a moment of tape with nothing on it; the lantern fails at its end.
+## The conversation, from the tape: rain round it, the camera pushing in. It ends on Sophia's "...você tá feliz." and a moment of tape with nothing on it; the camp's light stays as it
+## is all through it.
 func _play_recording(from: Transform3D, to: Transform3D) -> void:
 	stage = Stage.RECORDING
 	_play_rain(true)
@@ -476,7 +485,6 @@ func _play_recording(from: Transform3D, to: Transform3D) -> void:
 	var length: float = _track_length(CaptionTracks.FIG_RECORDING)
 	var push: Tween = create_tween()
 	push.tween_method(_set_cinema_between.bind(from, to), 0.0, 1.0, length + push_extra_seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_fail_the_lantern(maxf(length - lamp_failure_seconds, 0.0))
 	await CaptionManager.play_scripted_and_wait(CaptionTracks.FIG_RECORDING)
 	await _finish_voice(recording_voice_player)
 
@@ -507,23 +515,52 @@ func _flicker_to_normal() -> void:
 		await _wait(float(step[1]))
 
 
-## The lantern's failure: a few irregular dips (a flame in a draught, not a loop), `delay` seconds from now, lasting `lamp_failure_seconds`.
-func _fail_the_lantern(delay: float) -> void:
-	await _wait(delay)
-	if dressing == null or stage != Stage.RECORDING:
+## The tape's hiss stops dead, as no tape does: ramped over `hiss_cut_seconds` (heard as a cut, without the click of one), and left at its level for the next time.
+func _cut_hiss() -> void:
+	if rain_player == null or not rain_player.playing:
 		return
 
-	var keys: Array = [[0.0, 1.0], [0.5, 0.62], [0.78, 0.95], [1.45, 0.4], [1.68, 0.85], [2.35, 0.26], [2.58, 0.62], [3.15, 0.12], [3.5, 0.36]]
-	var dips: Tween = create_tween()
-	_lamp_dips = dips
-	var previous: float = 1.0
-	var before: float = 0.0
-	for key: Array in keys:
-		var at: float = float(key[0]) * lamp_failure_seconds / 3.5
-		if at > before:
-			dips.tween_method(dressing.set_lantern_level, previous, float(key[1]), at - before)
-		before = maxf(at, before)
-		previous = float(key[1])
+	if _hiss_cut != null and _hiss_cut.is_valid():
+		_hiss_cut.kill()
+	_hiss_cut = create_tween()
+	_hiss_cut.tween_method(func(gain: float) -> void: rain_player.volume_db = TAPE_HISS_DB + linear_to_db(maxf(gain, 0.0001)), 1.0, 0.0, maxf(hiss_cut_seconds, 0.01))
+	_hiss_cut.tween_callback(func() -> void:
+		rain_player.stop()
+		rain_player.volume_db = TAPE_HISS_DB)
+
+
+## The forest round the camp (`OutdoorAmbience`, through this sequence's own hush) taken down to `amount` (0: given back) in `seconds` (below 0: the ambience's own pace).
+func _hush_forest(amount: float, seconds: float) -> void:
+	if not is_inside_tree():
+		return
+
+	_hushed = amount > 0.0
+	get_tree().call_group(OutdoorAmbience.GROUP, "set_hush", HUSH_SOURCE, amount, seconds)
+
+
+## The camp's light goes, all of it together, quickly but smoothly: the lantern on Table A, the campfire (its light and flames by `CampfireFire.set_dim`, its crackle muffled and
+## gone with them, `set_muffle`) and the camera's fill (it follows the lantern), over `light_collapse_seconds`. What is left falls as (1 - t)^2.2, which the eye sees as an even fall;
+## the lantern catches once on the way (`_lantern_catch`): the only flicker. Pausing the game pauses it (a tween of this node). Returns when they are at nothing (not yet put out).
+func _collapse_the_light() -> void:
+	if _collapse != null and _collapse.is_valid():
+		_collapse.kill()
+	_collapse = create_tween()
+	_collapse.tween_method(_set_light_left, 0.0, 1.0, maxf(light_collapse_seconds, 0.05))
+	await _collapse.finished
+
+
+func _set_light_left(t: float) -> void:
+	var left: float = pow(1.0 - t, 2.2)
+	if dressing != null:
+		dressing.set_lantern_level(left * _lantern_catch(t))
+	if fire != null and is_instance_valid(fire) and fire.is_lit:
+		fire.set_dim(1.0 - left)
+		fire.set_muffle(t)
+
+
+## The lantern's one flicker on its way down: a quick dip (to a fifth of what is left at its deepest) and back, about a third of the way, some 70 ms long (four frames at 60 FPS).
+func _lantern_catch(t: float) -> float:
+	return 1.0 - 0.8 * maxf(1.0 - absf(t - 0.35) / 0.08, 0.0)
 
 
 # ---- The cinematic camera ----------------------------------------------------------------------------------------

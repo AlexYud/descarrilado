@@ -7,7 +7,8 @@ extends Node
 ## whisper behind the head, the crying stops, Juliana turns round scared, the girl is gone when she turns
 ## back, she searches with the flashlight and turns to the exit), the walk to the black corridor door (the player's own), the head that swings in, the fall, the crawl, the struggle that cannot
 ## be won, the hands and the title card and the save. Run it as a scene; it quits by itself with a non-zero exit code on failure.
-## Then it checks the finale is wired into the real dream intro scene.
+## Then it checks the finale is wired into the real dream intro scene, and (there) where the cutscene begins when the player looks at the girl and when not.
+## The door's end keeps to the riser's clock (`FinaleDoorScene.scare_clock`): the struggle, the black and the title come on it whatever keys are pressed.
 
 const TEST_SAVE_DIRECTORY: String = "res://.godot/codex_dream_finale_smoke"
 const TEST_SCENE_PATH: String = "res://tests/dream_finale_smoke_test.tscn"
@@ -30,6 +31,7 @@ func _ready() -> void:
 	await _scenario()
 	await _check_real_scene()
 	await _check_early_jump()
+	await _check_sight_trigger()
 
 	Engine.time_scale = 1.0
 	SaveManager.delete_slot(1)
@@ -90,8 +92,6 @@ func _scenario() -> void:
 	finale.town = town
 	finale.wagon = wagon
 	finale.dark_hold_seconds = 1.0
-	finale.black_hold_seconds = 0.5
-	finale.title_fade_in_seconds = 0.3
 	finale.title_hold_seconds = 0.4
 	finale.title_fade_out_seconds = 0.3
 	finale.wagon_fade_in_seconds = 0.8
@@ -307,14 +307,21 @@ func _scenario() -> void:
 	Input.action_release("up")
 	var distance_at_start: float = _distance(player, sophia)
 	var back_at_start: float = finale._distance_to_girl()
-	_expect(back_at_start > finale.whisper_distance and back_at_start < finale.whisper_distance + 0.9, "it begins about a metre and a half from her back, one short walk before the whisper (%.2f m)" % back_at_start)
-	_expect(distance_at_start < 2.6, "not before the player is at the last benches (the bench backs hide her from further off)")
+	_expect(back_at_start > finale.whisper_distance and back_at_start < finale.whisper_distance + 0.9, "it begins about two metres from her back, one short walk before the whisper (%.2f m)" % back_at_start)
+	_expect(back_at_start <= finale.cutscene_distance + 0.02 and back_at_start > finale.cutscene_distance - 0.1, "not looking at her, at the latest %.1f m from her back (%.2f m)" % [finale.cutscene_distance, back_at_start])
+	_expect(distance_at_start < 2.6, "not before the player is at the second row of benches from her (%.2f m from the end of the aisle)" % distance_at_start)
 	_expect(player.view_locked, "the player has no control")
 	var facing_yaw: float = _yaw_of(movement)
 	Engine.time_scale = 2.0
 
 	# Juliana walks on by herself, even against the keys.
 	await _until(func() -> bool: return finale._auto_walking, "Juliana starting to walk by herself", 12.0)
+	# (Seen at most a frame or two into the walk on.)
+	var shot_at: float = finale._distance_to_girl()
+	var camera_now: Camera3D = player.get_node("Head/Camera3D")
+	var head_off: float = rad_to_deg((-camera_now.global_basis.z).angle_to(finale._girl_head() - camera_now.global_position))
+	_expect(shot_at <= finale._reveal_spot + 0.01 and shot_at > finale._reveal_spot - 0.06 and finale._reveal_spot > 1.9 and finale._reveal_spot < 2.0, "the shot of her back was taken about %.2f m from her (%.2f m as the walk on starts)" % [finale._reveal_spot, shot_at])
+	_expect(head_off < 6.0, "with her head and shoulders in the middle of the view (%.1f degrees off)" % head_off)
 	_expect(bool(flashlight.get("flashlight_on")), "the flashlight is on as she walks up to the girl")
 	_expect((-torch.global_basis.z).y < -0.1, "and it points down at the girl on the floor, not straight ahead (%.2f)" % (-torch.global_basis.z).y)
 	var before_walk: float = _distance(player, sophia)
@@ -328,7 +335,7 @@ func _scenario() -> void:
 	_expect(finale._cry != null and not finale._cry.playing, "and the girl's crying stopped the moment it came (while she is still there)")
 	_expect(finale._sophia.visible, "she is still sitting there when the whisper comes")
 	_expect(_distance(player, sophia) > 0.3 and _distance(player, sophia) < distance_at_start, "close to the end of the aisle, her back to the player (%.1f m)" % _distance(player, sophia))
-	_expect(absf(finale._distance_to_girl() - finale.whisper_distance) < 0.3, "and a metre from her back when the whisper comes, no nearer (%.2f m)" % finale._distance_to_girl())
+	_expect(absf(finale._distance_to_girl() - finale.whisper_distance) < 0.08, "and %.1f m from her back when the whisper comes, level with the second bench, no nearer (%.2f m)" % [finale.whisper_distance, finale._distance_to_girl()])
 	await _wait(0.9)
 	_expect(finale.get("_tension") == null and finale.find_children("Tension", "AudioStreamPlayer", true, false).is_empty(), "the string tension is not in the wagon any more (it belongs to the house's 'shh')")
 	_expect(bool(flashlight.get("flashlight_on")), "her flashlight is on for the search")
@@ -402,37 +409,93 @@ func _scenario() -> void:
 	Input.action_release("up")
 	var creature: FinaleCreature = door_scene.creature
 	Engine.time_scale = 3.0
-	var sting_seen: bool = false
+	var hit_seen: bool = false
+	var riser_seen: bool = false
+	var hit_face_clear: bool = false
 	var view_locked_at: float = -1.0
 	var waited_door: float = 0.0
 	var peak_press_progress: float = 0.0
+	var struggle_clock: float = -1.0
+	var presses: int = 0
+	var press_wait: float = 0.0
+	var prompt_seen_after_fail: bool = false
 	while finale.stage == DreamFinale.Stage.DOOR and waited_door < 60.0:
 		await get_tree().process_frame
 		waited_door += get_process_delta_time()
-		for child: Node in door_scene.get_children():
-			if child is AudioStreamPlayer and (child as AudioStreamPlayer).playing:
-				sting_seen = true
+		var hit: AudioStreamPlayer = door_scene.get_node_or_null("HorrorHit") as AudioStreamPlayer
+		if hit != null and hit.playing and not hit_seen:
+			hit_seen = true
+			hit_face_clear = creature.face_clear
 
+		var riser: AudioStreamPlayer = door_scene.get_node_or_null("EndingRiser") as AudioStreamPlayer
+		riser_seen = riser_seen or (riser != null and riser.playing)
 		if player.view_locked and view_locked_at < 0.0:
 			view_locked_at = waited_door
 			_expect(creature.face_angle > -1.7 and creature._face.visible, "the head is there when she jumps (%.2f)" % creature.face_angle)
 
-		if door_scene.struggle.active:
-			peak_press_progress = maxf(peak_press_progress, door_scene.struggle.progress)
+		if door_scene.struggle.active and struggle_clock < 0.0:
+			struggle_clock = door_scene.scare_clock()
 
+		if door_scene.struggle.active and door_scene._struggling:
+			peak_press_progress = maxf(peak_press_progress, door_scene.struggle.progress)
+			# Pressing as fast as anyone could (eight a second) from the second half of the struggle: it does not hold the end back.
+			press_wait += get_process_delta_time()
+			if door_scene.scare_clock() > FinaleDoorScene.STRUGGLE_AT + 1.2 and press_wait >= 0.125:
+				press_wait = 0.0
+				presses += 1
+				var press: InputEventAction = InputEventAction.new()
+				press.action = &"interact"
+				press.pressed = true
+				Input.parse_input_event(press)
+				var release: InputEventAction = InputEventAction.new()
+				release.action = &"interact"
+				Input.parse_input_event(release)
+
+		if door_scene.struggle.active and not door_scene._struggling and struggle_clock >= 0.0 and door_scene.struggle._root.visible:
+			prompt_seen_after_fail = true
+
+	var black_clock: float = door_scene.scare_clock()
 	Engine.time_scale = 1.0
-	_expect(sting_seen, "the head has its sting")
+	_expect(hit_seen and riser_seen, "the head has the horror hit and the ending riser")
+	_expect(hit_face_clear, "the hit comes once its face is clear in the doorway")
 	_expect(view_locked_at > 0.0, "she falls and the view is the scene's own")
-	_expect(peak_press_progress > 0.3, "the struggle bar was up (%.2f) and, not pressed, it drained: she is taken" % peak_press_progress)
+	_expect(absf(struggle_clock - FinaleDoorScene.STRUGGLE_AT) < 0.08, "the struggle begins %.2f s into the riser" % struggle_clock)
+	_expect(peak_press_progress > 0.3 and presses > 5, "the struggle bar was up (%.2f), and pressed %d times it still drained: she is taken" % [peak_press_progress, presses])
+	_expect(prompt_seen_after_fail, "the key's prompt stays up, empty, while the hands come")
 	_expect(finale.stage == DreamFinale.Stage.GRABBED, "then the hands get her")
-	_expect(not door_scene.struggle.active, "(the struggle is over)")
+	# (Read a frame or two after it, three times the speed: a frame is 0.05 s of it.)
+	_expect(black_clock > FinaleDoorScene.CAUGHT_AT - FinaleDoorScene.DISPLAY_LEAD_SECONDS - 0.01 and black_clock < FinaleDoorScene.CAUGHT_AT + 0.12, "and the picture is black %.2f s into the riser, whatever was pressed" % black_clock)
+	_expect(not door_scene.struggle._root.visible, "the key's prompt is off the screen with the picture")
+	_expect(door_scene.struggle.active, "(the key is the struggle's until the title)")
 	_expect(not movement.is_corridor_locked(), "(the corridor lock is let go)")
-	await _wait(0.4)
 	var black: ColorRect = finale._black_rect
 	_expect(black != null and black.modulate.a > 0.99, "the picture snaps to black")
-	_expect(not _any_sound(finale) and not _any_sound(wagon), "in silence")
-	_expect(not titled[0], "and stays black for a moment before the title")
-	await _until(func() -> bool: return titled[0], "the title card", 6.0)
+	# Frame by frame through the black: nothing of the world is shown, the player is still held, and only the riser is heard (its climax).
+	var black_frames: int = 0
+	var opened: int = 0
+	var let_go: int = 0
+	var other_sounds: PackedStringArray = PackedStringArray()
+	while not titled[0] and black_frames < 400:
+		await get_tree().process_frame
+		black_frames += 1
+		if black.modulate.a < 0.99:
+			opened += 1
+		if not player.view_locked:
+			let_go += 1
+		for node: Node in finale.find_children("*", "AudioStreamPlayer", true, false) + wagon.find_children("*", "AudioStreamPlayer3D", true, false):
+			# (The whisper, 1.9 s, is heard in real time while the scene runs three times as fast: at its own speed it is over long before the black, see below.)
+			if bool(node.get("playing")) and node.name != &"EndingRiser" and node.name != &"Crying" and node.name != &"Whisper" and not other_sounds.has(String(node.name)):
+				other_sounds.append(String(node.name))
+
+	var title_clock: float = door_scene.scare_clock()
+	_expect(titled[0], "the title card")
+	_expect(opened == 0 and let_go == 0, "the black holds every frame to the title, the player still held (%d frames)" % black_frames)
+	_expect(other_sounds.is_empty(), "nothing but the riser is heard in the black (%s)" % ", ".join(other_sounds))
+	_expect(PlaceholderAudio.make_whisper().get_length() < FinaleDoorScene.CAUGHT_AT - 3.0, "(the whisper with the hit is over seconds before the black: %.1f s)" % PlaceholderAudio.make_whisper().get_length())
+	_expect(absf(title_clock - FinaleDoorScene.TITLE_AT) < 0.05 and absf(title_clock - black_clock - (FinaleDoorScene.TITLE_AT - FinaleDoorScene.CAUGHT_AT)) < 0.1, "on the riser's cut, %.2f s into it, half a second after the black (%.2f s)" % [title_clock, title_clock - black_clock])
+	var card: Control = finale.get_node("TitleCard").get_child(0) as Control
+	_expect(card.modulate.a > 0.99 and black.modulate.a > 0.99, "there at once (no fade in), over the black")
+	_expect(not door_scene.struggle.active, "and the key is let go with it")
 	var title: Label = finale.get_node("TitleCard").find_child("Title", true, false) as Label
 	_expect(title != null and title.text == "UNRAILED", "UNRAILED")
 	_expect(title.theme_type_variation == &"TitleLabel" and title.label_settings == null, "set in the menu's title style (its variation)")
@@ -615,3 +678,57 @@ func _expect(condition: bool, message: String) -> void:
 	test_failed = true
 	push_error("FAIL - " + message)
 	print("FAIL - ", message)
+
+
+## Where the cutscene begins in the real wagon (2026-12-10: at the second row of benches from her): looking at the girl (her head near the middle of the view) from about
+## `cutscene_sight_distance` of her back, and, looking anywhere else, at the latest `cutscene_distance`. Either way the shot of her back is taken one short walk before the whisper, her head in the middle of the view.
+func _check_sight_trigger() -> void:
+	for looking: bool in [true, false]:
+		print("-- walking up to the girl " + ("looking at her" if looking else "looking along the aisle"))
+		SaveManager.delete_slot(1)
+		SaveManager.create_new_game(1, DREAM_INTRO, "finale_sight_start", "SAVE_LOCATION_DREAM_INTRO")
+		var level: Node = (load(DREAM_INTRO) as PackedScene).instantiate()
+		add_child(level)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		await _wait(0.3)
+		var finale: DreamFinale = level.get_node("Finale") as DreamFinale
+		var player: CharacterBody3D = level.get_node("Player") as CharacterBody3D
+		var movement: PlayerMovementController = player.get("movement_controller") as PlayerMovementController
+		finale.change_scene_at_end = false
+		finale.wake_up_animation = false
+		finale.wagon_fade_in_seconds = 0.3
+		finale.start_in_wagon()
+		await _until(func() -> bool: return finale.stage == DreamFinale.Stage.APPROACH and not player.get("cutscene_frozen"), "standing in the wagon", 14.0)
+		await _wait(0.5)
+		# Up the aisle to 2.9 m from her back (short of the cutscene either way); the rest on foot.
+		player.global_position += finale._corridor_axis * (finale._distance_to_girl() - 2.9)
+		for i: int in 4:
+			await get_tree().physics_frame
+
+		var camera: Camera3D = player.get_node("Head/Camera3D")
+		Input.action_press("up")
+		var waited: float = 0.0
+		while finale.stage == DreamFinale.Stage.APPROACH and waited < 12.0:
+			var target: Vector3 = finale._girl_head() if looking else camera.global_position + finale._corridor_axis
+			var to: Vector3 = target - camera.global_position
+			movement.look_yaw = -rad_to_deg(atan2(-to.x, -to.z) - player.global_rotation.y)
+			movement.look_pitch = rad_to_deg(atan2(-to.y, Vector2(to.x, to.z).length()))
+			await get_tree().process_frame
+			waited += get_process_delta_time()
+
+		Input.action_release("up")
+		var began: float = finale._distance_to_girl()
+		var off: float = rad_to_deg((-camera.global_basis.z).angle_to(finale._girl_head() - camera.global_position))
+		if looking:
+			_expect(began > finale.cutscene_distance + 0.05 and began <= finale.cutscene_sight_distance + 0.02, "looking at her (%.1f degrees off the middle), it begins %.2f m from her back" % [off, began])
+		else:
+			_expect(off > finale.cutscene_sight_degrees and began > finale.cutscene_distance - 0.1 and began <= finale.cutscene_distance + 0.02, "looking along the aisle (%.0f degrees off her), at the latest: %.2f m from her back" % [off, began])
+
+		await _until(func() -> bool: return finale._auto_walking, "the walk on, after the shot of her back", 8.0)
+		var shot_at: float = finale._distance_to_girl()
+		var head_off: float = rad_to_deg((-camera.global_basis.z).angle_to(finale._girl_head() - camera.global_position))
+		_expect(shot_at <= finale._reveal_spot + 0.01 and shot_at > finale._reveal_spot - 0.04, "  the shot of her back %.2f m from her (walked %.2f m to it), her head %.1f degrees off the middle" % [shot_at, began - shot_at, head_off])
+		_expect(head_off < 6.0, "  her head and shoulders in the middle of the view")
+		level.queue_free()
+		await get_tree().process_frame

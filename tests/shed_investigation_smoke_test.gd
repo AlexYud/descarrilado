@@ -126,7 +126,7 @@ func _check_strings_and_assets() -> void:
 	var expected: Dictionary = {
 		"ITEM_FAMILY_LETTER_NAME": ["Reply from Emily's Family", "Resposta da família de Emily"],
 		"ITEM_FAMILY_LETTER_DESCRIPTION": ["A short reply to Sophia's questions. The edges of the paper are damp.", "Uma resposta curta às perguntas de Sophia. O papel está úmido nas bordas."],
-		"READABLE_FAMILY_LETTER": ["Sophia,\n\nEmily doesn't have a sister. I don't know who gave you that tape, but if I were you I wouldn't watch it again, especially the ending. She said it was meant for you.", "Sophia,\n\nA Emily não tem irmã, não sei quem te deu essa fita, mas se eu fosse você não assistiria ela de novo, especialmente o final. Ela disse que era pra você."],
+		"READABLE_FAMILY_LETTER": ["Sophia,\n\nEmily doesn't have a sister. I don't know who gave you that tape, but if I were you, I wouldn't watch it again, especially the ending. She said it was meant for you.", "Sophia,\n\nA Emily não tem irmã. Não sei quem te deu essa fita, mas, se eu fosse você, não assistiria de novo, principalmente o final. Ela disse que era pra você."],
 		"ITEM_SOPHIA_FICHA_DESCRIPTION": ["A brass telephone token found in a recess behind the shelter.", "Uma ficha de telefone de latão, encontrada numa reentrância atrás do abrigo."],
 		"PROMPT_VIEWFINDER_EXIT": ["Step back", "Afastar-se"],
 		"PROMPT_REVIEW_TAPE": ["Review tape", "Revisar fita"],

@@ -4,6 +4,9 @@ class_name PlayerMovementController
 ## Raised when a guided walk ends; `reached` is false if it was stopped by an
 ## obstacle, a timeout or a cancel.
 signal guided_walk_finished(reached: bool)
+## Raised as each of the player's own footsteps sounds (`_on_footfall`, right after the audio controller has played it;
+## not for a landing): for what keeps time with her walk (`TrailFollowSteps`). Changes nothing about the step itself.
+signal footstep(wants_sprint: bool, strength: float)
 
 # Speeds in world units per second (the player is scaled 0.5 and one unit is
 # about 1.27 m): walk is an unhurried ~1.65 m/s, "sprint" a brisk ~2.9 m/s walk.
@@ -885,6 +888,7 @@ func _on_footfall(
 
 	if audio_controller != null:
 		audio_controller.trigger_footstep(wants_sprint, strength)
+		footstep.emit(wants_sprint, strength)
 		if stairs_blend > 0.5 and _stairs_creaks and _rng.randf() < STAIRS_CREAK_CHANCE:
 			audio_controller.trigger_stair_creak(strength)
 

@@ -139,6 +139,8 @@ var _silence: float = 0.0
 ## Scenes that ask for the outside to be hushed by an amount (`set_hush`: the largest wins), and how hushed it is now (0 to 1, moving over `hush_fade_seconds`).
 var _hushes: Dictionary = {}
 var _hush: float = 0.0
+## The pace (hush per second) of a change asked for with its own duration (`set_hush`'s `seconds`); 0: `hush_fade_seconds`' pace.
+var _hush_rate: float = 0.0
 var _fade: float = 0.0
 var _listener_known: bool = false
 var _last_listener: Vector3 = Vector3.ZERO
@@ -297,11 +299,21 @@ func set_silenced(source: StringName, on: bool) -> void:
 
 ## Asks for the outside to be hushed, `amount` 0 (as it is) to 1 (silent), until it is asked again with 0: unlike `set_muffle` it is not a filter but a level, and unlike `set_silenced` it has all the steps between; it moves smoothly (`hush_fade_seconds`).
 ## `source` names the asker (the tower's photographs). The largest request wins, and nothing else (the master, the other buses) is touched.
-func set_hush(source: StringName, amount: float) -> void:
+## `seconds` (optional): how long this change takes, from the hush as it is now to the new one (a scene's beat: the album finale's silence at the tape's end). Without it the hush moves at
+## `hush_fade_seconds`' pace, and any later request without it goes back to that pace.
+func set_hush(source: StringName, amount: float, seconds: float = -1.0) -> void:
 	if amount <= 0.0:
 		_hushes.erase(source)
 	else:
 		_hushes[source] = clampf(amount, 0.0, 1.0)
+	_hush_rate = absf(_wanted_hush() - _hush) / maxf(seconds, 0.01) if seconds >= 0.0 else 0.0
+
+
+func _wanted_hush() -> float:
+	var wanted: float = 0.0
+	for amount: Variant in _hushes.values():
+		wanted = maxf(wanted, float(amount))
+	return wanted
 
 
 ## How hushed the outside is now (0 to 1), for tests and tuning.
@@ -362,10 +374,10 @@ func _process(delta: float) -> void:
 		interior = move_toward(interior, target_interior, delta / transition_seconds)
 
 	_silence = move_toward(_silence, 1.0 if not _silenced.is_empty() else 0.0, delta / maxf(silence_fade_seconds, 0.01))
-	var hush_wanted: float = 0.0
-	for amount: Variant in _hushes.values():
-		hush_wanted = maxf(hush_wanted, float(amount))
-	_hush = move_toward(_hush, hush_wanted, delta / maxf(hush_fade_seconds, 0.01))
+	var hush_wanted: float = _wanted_hush()
+	_hush = move_toward(_hush, hush_wanted, delta * (_hush_rate if _hush_rate > 0.0 else 1.0 / maxf(hush_fade_seconds, 0.01)))
+	if is_equal_approx(_hush, hush_wanted):
+		_hush_rate = 0.0
 	if fade_in_seconds > 0.0:
 		_fade = minf(_fade + delta / fade_in_seconds, 1.0)
 	else:

@@ -3,7 +3,8 @@ extends Node
 ## Bakes the two photographs the signal tower's camera prints ("The Last Photographs", `TowerCameraSequence`) into `assets/textures/photos/`:
 ##
 ##   photo_last_1.png   the mysterious house at night with its lights on, as the tower's viewfinder shows it (the real `DistantHouse`, from the tower, through a long lens).
-##   photo_last_2.png   the same house from the same place, and now someone is standing in the lit window (a black silhouette filling it, facing out).
+##   photo_last_2.png   the same house from the same place, and now someone is in the lit window: standing back in the room to the left of the
+##                      window, the head bowed (`DistantHouse.FIGURE_*`; re-baked 2026-12-09 and 2026-12-10 when the figure changed: only this one, the first is unchanged).
 ##
 ## They are rendered from a small 3D scene (a viewport of their own) and then given the film's look (the vignette, the grain, the lifted blacks) so that they sit with the others, and put into the
 ## cream frame of `photo_house.png` (the frame is taken from it, the authored photographs are never written). Run it again when the figure or the rooms change:

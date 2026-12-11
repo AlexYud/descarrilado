@@ -2,19 +2,21 @@ class_name HorrorHitSound
 extends RefCounted
 
 ## The horror hit of the signal tower's third photograph (`TowerCameraSequence._final_vision`): in the flash, the hanging figure is there. One sound, played once, at the moment the figure is made visible.
+## The wagon's last scare plays it too, the frame after the head's face is clear in the corridor door (`FinaleDoorScene`), with the ending riser.
 ##
 ## The recording (`placeholder_horror_hit.mp3`, 4.10 s) is a swell into a hit: its first 0.2 s is a faint rise (under -25 dB until 0.11 s, -13 dB at 0.20 s), the impact is loud from 0.22 s and its strongest stretch is
 ## 0.28 to 0.40 s (RMS about -6 dB, peaks 0 dB), it then sustains at -8 to -17 dB, dies away from 2.0 s and has gone by 3.26 s (silence to the end). Measured on 10 ms RMS windows. It is played from `START` (the faint rise is
 ## skipped: it would be heard before the picture), so that its impact lands `IMPACT_AT - START` after the call; the call is made on the frame the figure appears, which is the peak of the flash (`vision_flash`), so the
 ## strongest stretch begins 0.04 s after the picture: heard together. It is played to `END` and faded out over `FADE`. Heard flat (she hears it, it is not in the world), at `VOLUME_DB`: the recording peaks at 0 dB and averages
-## -14 dB, which would be far over the rest of the mix (the scream and the shutter are about 12 dB under it), so it is taken down.
+## -14 dB, which would be far over the rest of the mix (the scream and the shutter are about 12 dB under it), so it is taken down; only a
+## little (2026-12-08: raised from -9 dB at the user's request: the hanging body's hit should hit hard; its peaks are at -3.5 dB).
 
 const PATH: String = "res://assets/audios/placeholder_horror_hit.mp3"
 const START: float = 0.24
 const IMPACT_AT: float = 0.28
 const END: float = 3.0
 const FADE: float = 0.7
-const VOLUME_DB: float = -9.0
+const VOLUME_DB: float = -3.5
 
 static var _stream: AudioStream = null
 

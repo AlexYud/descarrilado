@@ -13,22 +13,26 @@ class_name DreamFinale
 ##    out behind is locked, and at the far end of the aisle, against the north wall, a girl (Sophia) sits on the
 ##    floor hugging her knees, crying, her back to the aisle, a little lit so she can be seen from where
 ##    Juliana wakes. The player can only walk, slowly, forward and back along the aisle, and look around.
-## 3. **The cutscene.** About `cutscene_distance` from her the player loses control: Juliana walks on by herself
-##    for a second, a whisper comes from right behind her head (a caption: "You're not supposed to be
+## 3. **The cutscene.** When the player looks at her from about `cutscene_sight_distance` (at the latest at `cutscene_distance`: the second row of benches from her) they lose
+##    control: Juliana's head turns to the girl's head and shoulders, half hidden by the bench in front of her (a step or so on while it turns), holds on her a moment, walks on
+##    by herself for a second, a whisper comes from right behind her head (a caption: "You're not supposed to be
 ##    here."), she flinches and turns round, scared, to see who it was: the wagon behind is
 ##    empty. She turns back: the girl is gone (nothing is left in her place). She searches the spot with the
 ##    flashlight, and turns towards the exit, where the player gets the controls back.
 ## 4. **The door** (`FinaleDoorScene`). The player walks the aisle themselves, slowly, to the wagon's black
-##    corridor door. When they are near and looking at it a pale head swings in over it (the only sound of the scene is its sting,
-##    besides their footsteps), Juliana jumps and falls twisting away onto all fours, crawls, something takes her foot, and she
-##    fights it by pressing the interact key (she cannot win); then two hands close on her face.
-## 5. **The end.** The picture goes black, in silence, for `black_hold_seconds`, then the UNRAILED title card in the palette,
-##    plain like the menu's, and back to the main menu. The save is marked `demo_complete` and keeps the player at the overlook
+##    corridor door. When they are near and looking at it a pale head swings in over it; the frame after its face is clear in the
+##    doorway come the horror hit and the ending riser (besides their footsteps, the only sounds of the scene), Juliana jumps and falls
+##    twisting away onto all fours, crawls, something takes her foot, and she fights it by pressing the interact key (she cannot win);
+##    then two hands close on her face. From the hit on, all of it keeps to the riser's own playback (`FinaleDoorScene.scare_clock`).
+## 5. **The end.** The picture goes black as the hands close (5.5 s on the riser's clock), with the riser at its loudest, and on its hard
+##    cut (6.0 s, `FinaleDoorScene.TITLE_AT`) the UNRAILED title card is there at once, in the palette, plain like the menu's, the riser's
+##    tail under it; then back to the main menu. The save is marked `demo_complete` and keeps the player at the overlook
 ##    with the three fichas in the slot, so Continue lets them make the call again.
 ##
 ## Everything is placeholder art (the girl, the head and the hands are made in code). The girl's crying (`placeholder_crying_woman`)
 ## loops from her own place, in 3D, so it grows as the player nears her and stops when she is gone; besides it the rain and the whisper
-## are text only, and the other sounds are the player's footsteps and the sting of the head.
+## are text only, and the other sounds are the player's footsteps and, at the door, the horror hit and the ending riser (the signal tower's, `HorrorHitSound`
+## and `EndingRiserSound`) with the breath of a whisper.
 
 ## The title card has been shown and the game is about to return to the menu.
 signal finished
@@ -67,6 +71,9 @@ const CRYING_MAX_DISTANCE: float = 45.0
 const VERTICES_PER_BOX: int = 36
 ## Before a light goes out for good it stutters for this much of the whole blackout.
 const STUTTER_SPAN: float = 0.05
+## In the shot of her back the beam is on her shoulders, this far under the top of her neck (her head bone, where the view goes): the light is on
+## her head and shoulders and falls off below them.
+const REVEAL_BEAM_BELOW_HEAD: float = 0.1
 
 const WINDOW_SHADER: String = "shader_type spatial;
 uniform float out_progress = 0.0;
@@ -153,15 +160,19 @@ void fragment() {
 @export var girl_x: float = -0.85
 @export var girl_end_wall_z: float = -6.068
 @export var girl_wall_gap: float = 0.03
-## The cutscene begins the moment the player can see her (the bench backs hide her from the aisle until the last row of benches, about
-## 1.5 m from the end of the aisle), if they are within `cutscene_sight_distance` of the end of the aisle; at the latest when they are within
-## `cutscene_distance` of it (where the walk ends, `stop_before_sophia`). Juliana stands and looks at her back, then walks on for
-## `cutscene_walk_seconds` and hears the whisper.
-@export var cutscene_distance: float = 1.1
-@export var cutscene_sight_distance: float = 3.5
-## The whisper comes, and the walk ends, this far (metres) from the girl's back: the cutscene begins the length of its own little walk (`cutscene_walk_seconds`) before that,
-## and the player cannot get nearer than this (`_stop_distance`).
-@export var whisper_distance: float = 1.0
+## The cutscene begins when the player is within `cutscene_sight_distance` of her back (metres, along the aisle) with her head near the middle of the view (within
+## `cutscene_sight_degrees` of it: they are looking at her), and at the latest within `cutscene_distance` of it, wherever they look: at the second row of benches from her.
+## The benches are 1.2 m apart and all face her end of the wagon: the first, the one she crouches against, has its back 0.6 m from hers, the second 1.8 m. From there she is
+## someone half hidden, her head and a shoulder showing at the end of the first bench's back, and not yet a girl to be looked over (the player's reference shot, 2026-12-10, was taken 2 m from
+## her back; it began at 1.6 and 1.4 m, and before 2026-12-09 at 1.17 m). Only the angle counts, not what is in the way: the bench backs block every line of sight to her.
+## Either way Juliana is then brought, while her head turns to the girl, to the spot one short walk (`cutscene_walk_seconds`) before the whisper, about 1.95 m from her
+## back, where the shot holds on her head and shoulder at the bench's end; then she walks on and hears the whisper.
+@export var cutscene_distance: float = 2.0
+@export var cutscene_sight_distance: float = 2.2
+@export var cutscene_sight_degrees: float = 15.0
+## The whisper comes, and the walk ends, this far (metres) from the girl's back: level with the second bench, so that she is never seen whole (it was 1.0 m). The shot of her
+## back is the length of its own little walk (`cutscene_walk_seconds`) before that, and the player cannot get nearer than this (the aisle ends there).
+@export var whisper_distance: float = 1.6
 @export var cutscene_walk_seconds: float = 0.6
 ## The shot of her back: the view settles on her (`reveal_turn_seconds`) and holds quite still `reveal_hold_seconds`, her back heaving in a
 ## weak light that keeps failing (`reveal_torch_level` of its strength, dipping and cutting out), before she walks on and hears the whisper.
@@ -181,9 +192,10 @@ void fragment() {
 @export var wagon_player_radius: float = 0.12
 
 @export_category("The end")
-## The picture is black, and silent, this long before the title card.
-@export var black_hold_seconds: float = 1.5
-@export var title_fade_in_seconds: float = 1.4
+## The black before the title card keeps to the door scene's riser clock (from the hands, `FinaleDoorScene.CAUGHT_AT`, to its cut, `FinaleDoorScene.TITLE_AT`: half a
+## second); only without that clock (no door scene) is it held this long. The title is there at once (`title_fade_in_seconds` 0: no fade in).
+@export var black_hold_seconds: float = 0.5
+@export var title_fade_in_seconds: float = 0.0
 @export var title_hold_seconds: float = 3.2
 @export var title_fade_out_seconds: float = 1.0
 
@@ -207,6 +219,9 @@ var _corridor_start: Vector3 = Vector3.ZERO
 var _corridor_axis: Vector3 = Vector3.FORWARD
 var _aisle_end: Vector3 = Vector3.ZERO
 var _auto_walking: bool = false
+## Juliana is being brought up to the spot of the shot of her back (`_run_cutscene`), and stops there (`_reveal_spot`, metres from her back).
+var _stepping_up: bool = false
+var _reveal_spot: float = 0.0
 var _beam_shaking: bool = false
 var _beam_fear: float = 0.4
 ## Where the beam is sent while `_beam_goal_on` (x: a view yaw, y: a view pitch, both in the movement controller's
@@ -1120,24 +1135,34 @@ func _physics_process(delta: float) -> void:
 	match stage:
 		Stage.APPROACH:
 			var near: float = _distance_to_girl()
-			var reach: float = PlayerMovementController.WALK_SPEED * wagon_walk_scale * cutscene_walk_seconds
-			if near <= whisper_distance + reach + 0.05 and (_girl_in_sight() or near <= whisper_distance + reach * 0.5):
+			if near <= cutscene_distance or (near <= cutscene_sight_distance and _girl_in_view()):
 				_run_cutscene()
 		Stage.CUTSCENE:
 			_auto_walk(delta)
 
 
-## Whether the player's eyes see the girl (nothing of the wagon, the bench backs, is in the line to her back).
-func _girl_in_sight() -> bool:
+## Whether the player is looking at her: her head within `cutscene_sight_degrees` of the middle of the view (only the angle; see `cutscene_distance`).
+func _girl_in_view() -> bool:
 	if _sophia == null or not is_instance_valid(_sophia) or not _sophia.visible:
 		return false
 
-	var eye: Vector3 = _camera().global_position
-	var back: Vector3 = _girl_point(0.45)
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, back)
-	query.exclude = [_player.get_rid()]
-	var hit: Dictionary = _camera().get_world_3d().direct_space_state.intersect_ray(query)
-	return hit.is_empty() or (hit["position"] as Vector3).distance_to(back) < 0.3
+	var camera: Camera3D = _camera()
+	return rad_to_deg((-camera.global_basis.z).angle_to(_girl_head() - camera.global_position)) <= cutscene_sight_degrees
+
+
+## Her head, where it is in the world (the head bone of the model: at the top of her neck, her shoulders round it, her head bowed on her knees).
+func _girl_head() -> Vector3:
+	if _girl != null and is_instance_valid(_girl) and _girl.skeleton != null:
+		var bone: int = _girl.skeleton.find_bone(CryingGirl.PREFIX + "Head")
+		if bone >= 0:
+			return _girl.skeleton.global_transform * _girl.skeleton.get_bone_global_pose(bone).origin
+
+	return _girl_point(0.6)
+
+
+## How far Juliana walks on by herself before the whisper (`cutscene_walk_seconds` at the wagon's pace).
+func _walk_on_length() -> float:
+	return PlayerMovementController.WALK_SPEED * wagon_walk_scale * cutscene_walk_seconds
 
 
 ## The wagon-local z of the girl's back (the side towards the player): she sits turned to the end wall, so her back is the far edge of her footprint.
@@ -1160,13 +1185,24 @@ func _distance_to_sophia() -> float:
 # 3. THE CUTSCENE: THE WHISPER, THE EMPTY WAGON, THE EMPTY PLACE
 # ============================================================
 
-## Juliana walks on by herself, step by step, while `_auto_walking`.
+## Juliana walks on by herself, step by step, while `_auto_walking` (no nearer than `whisper_distance`), or up to the spot of the shot of her back while `_stepping_up`.
 func _auto_walk(delta: float) -> void:
-	if not _auto_walking:
+	if not _auto_walking and not _stepping_up:
 		return
 
+	var movement: Node = _player.get("movement_controller") as Node
+	var stop_at: float = _reveal_spot if _stepping_up else whisper_distance
 	var speed: float = PlayerMovementController.WALK_SPEED * wagon_walk_scale
-	_player.global_position += _corridor_axis * speed * delta
+	var step: float = minf(speed * delta, maxf(_distance_to_girl() - stop_at, 0.0))
+	if step <= 0.0 and _stepping_up:
+		# At the spot of the shot: she stops, and her sway with her.
+		_stepping_up = false
+		if movement != null:
+			movement.set("gesture_offset", Vector3.ZERO)
+			movement.set("gesture_roll_degrees", 0.0)
+		return
+
+	_player.global_position += _corridor_axis * step
 	_step_clock += delta
 	var audio: Node = _player.get("audio_controller") as Node
 	if _step_clock >= 0.78:
@@ -1175,7 +1211,6 @@ func _auto_walk(delta: float) -> void:
 			audio.call("trigger_footstep", false, 0.55)
 
 	# A little sway as she walks.
-	var movement: Node = _player.get("movement_controller") as Node
 	if movement != null:
 		movement.set("gesture_offset", Vector3(0.0, sin(_light_time * 7.0) * 0.012, 0.0))
 		movement.set("gesture_roll_degrees", sin(_light_time * 3.5) * 0.5)
@@ -1211,20 +1246,31 @@ func _run_cutscene() -> void:
 	var yaw_now: float = float(movement.get("look_yaw"))
 	var facing: float = yaw_north + 360.0 * roundf((yaw_now - yaw_north) / 360.0)
 
-	# The beam is on the girl (she sits low on the floor, so it points down at her) and keeps her in the light while
+	# The beam is on the girl's head and shoulders (she sits low on the floor, so it points down at her) and keeps them in the light while
 	# Juliana walks up; the view dips down to her.
 	_beam_goal = Vector2(yaw_now, float(movement.get("look_pitch")))
 	_beam_goal_on = true
 	_switch_torch_on()
-	_track_beam(_girl_point(0.3))
-	# The shot of her back: the view settles on her slowly and then holds still (nothing moves but her), in a weak light that fails and
-	# comes back.
-	var to_girl: Vector3 = _girl_point(0.4) - _camera().global_position
+	var head: Vector3 = _girl_head()
+	_track_beam(head + Vector3.DOWN * REVEAL_BEAM_BELOW_HEAD)
+	# The shot of her back is taken one short walk before the whisper: if the cutscene began further off (she was looked at), Juliana takes
+	# the few slow steps to it while her head turns. The view settles on her head and shoulders slowly and then holds still (nothing moves
+	# but her), in a weak light that fails and comes back.
+	_reveal_spot = whisper_distance + _walk_on_length()
+	var to_spot: float = maxf(_distance_to_girl() - _reveal_spot, 0.0)
+	var to_girl: Vector3 = head - (_camera().global_position + _corridor_axis * to_spot)
 	var girl_yaw: float = _yaw_towards(Vector3(to_girl.x, 0.0, to_girl.z))
 	girl_yaw += 360.0 * roundf((facing - girl_yaw) / 360.0)
 	var girl_pitch: float = rad_to_deg(atan2(-to_girl.y, Vector2(to_girl.x, to_girl.z).length()))
 	_torch_failing = true
+	_step_clock = 0.0
+	_stepping_up = to_spot > 0.0
 	await _look_to(movement, girl_yaw, girl_pitch, reveal_turn_seconds)
+	if _stepping_up:
+		_stepping_up = false
+		movement.set("gesture_offset", Vector3.ZERO)
+		movement.set("gesture_roll_degrees", 0.0)
+
 	await _wait(reveal_hold_seconds)
 
 	# She walks on by herself.
@@ -1390,8 +1436,8 @@ func _stop_beam_script() -> void:
 
 
 ## The controls come back, facing the exit, and the scene at the corridor door begins (`FinaleDoorScene`): the player walks the aisle to
-## it themselves, and the rest happens when they are near it and looking at it. The only sounds are their footsteps and the sting of
-## the head.
+## it themselves, and the rest happens when they are near it and looking at it. The only sounds are their footsteps and, once the head
+## is clear in the doorway, the horror hit and the ending riser.
 func _end_cutscene(yaw: float) -> void:
 	stage = Stage.LEAVING
 	var movement: Node = _player.get("movement_controller") as Node
@@ -1415,7 +1461,8 @@ func _end_cutscene(yaw: float) -> void:
 		_door_scene.begin()
 
 
-## The hands are on her face: the picture snaps to black, in silence, and after a moment the title and the end.
+## The hands are on her face: the picture snaps to black (the riser at its loudest, the struggle's prompt gone with the picture) and on the riser's hard cut the
+## title, at once; the key is the struggle's until then, and the view and the body stay the scene's under the black and the title until the end.
 func _on_captured() -> void:
 	stage = Stage.GRABBED
 	var movement: Node = _player.get("movement_controller") as Node
@@ -1427,7 +1474,15 @@ func _on_captured() -> void:
 
 	_stop_beam_script()
 	_make_black(1.0)
-	await _wait(black_hold_seconds)
+	var door_clock: bool = _door_scene != null and is_instance_valid(_door_scene) and _door_scene.scare_clock() >= 0.0
+	if door_clock:
+		await _door_scene.until(FinaleDoorScene.TITLE_AT)
+	else:
+		await _wait(black_hold_seconds)
+
+	if _door_scene != null and is_instance_valid(_door_scene):
+		_door_scene.end_struggle()
+
 	await _show_title()
 	_finish()
 
@@ -1475,9 +1530,13 @@ func _show_title() -> void:
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(title)
 
-	var fade_in: Tween = create_tween()
-	fade_in.tween_property(card, "modulate:a", 1.0, title_fade_in_seconds)
-	await fade_in.finished
+	if title_fade_in_seconds > 0.0:
+		var fade_in: Tween = create_tween()
+		fade_in.tween_property(card, "modulate:a", 1.0, title_fade_in_seconds)
+		await fade_in.finished
+	else:
+		card.modulate.a = 1.0
+
 	title_shown.emit()
 	await _wait(title_hold_seconds)
 	var fade_out: Tween = create_tween()
