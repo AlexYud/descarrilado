@@ -224,7 +224,6 @@ func build() -> void:
 	var trim: StandardMaterial3D = _unlit(wall_colour * 1.5)
 	var dark_glass: StandardMaterial3D = _unlit(Color(0.02, 0.024, 0.03))
 	var door_material: StandardMaterial3D = _unlit(Color(0.03, 0.028, 0.03))
-	var half_w: float = WALL_WIDTH * 0.5
 	_mound()
 
 	_body(wall)
@@ -602,22 +601,22 @@ func _forest() -> void:
 				continue
 			var ground: float = _ground_at(x, z)
 			var kind: float = rng.randf()
-			var basis: Basis = Basis.from_euler(Vector3(rng.randf_range(-0.09, 0.09), rng.randf() * TAU, rng.randf_range(-0.09, 0.09)))
+			var tree_basis: Basis = Basis.from_euler(Vector3(rng.randf_range(-0.09, 0.09), rng.randf() * TAU, rng.randf_range(-0.09, 0.09)))
 			var radius: float = height * rng.randf_range(0.17, 0.27)
 			if kind < 0.62:
 				# A conifer: a trunk and three cones, each a little off the one under it.
-				trunks.append(Transform3D(basis.scaled(Vector3(radius * 0.22, height * 0.5, radius * 0.22)), Vector3(x, ground + height * 0.25, z)))
+				trunks.append(Transform3D(tree_basis.scaled(Vector3(radius * 0.22, height * 0.5, radius * 0.22)), Vector3(x, ground + height * 0.25, z)))
 				for i: int in 3:
 					var off: Vector3 = Vector3(rng.randf_range(-0.12, 0.12) * radius, 0.0, rng.randf_range(-0.12, 0.12) * radius)
 					var base_y: float = ground + height * (0.2 + 0.21 * float(i))
 					var spread: float = radius * (1.0 - 0.26 * float(i))
-					cones.append(Transform3D(basis.scaled(Vector3(spread * rng.randf_range(0.85, 1.2), height * 0.46, spread * rng.randf_range(0.85, 1.2))), Vector3(x, base_y + height * 0.23, z) + off))
+					cones.append(Transform3D(tree_basis.scaled(Vector3(spread * rng.randf_range(0.85, 1.2), height * 0.46, spread * rng.randf_range(0.85, 1.2))), Vector3(x, base_y + height * 0.23, z) + off))
 			elif kind < 0.86:
 				# A rounded tree: a short trunk under an uneven crown of two overlapping ovals.
-				trunks.append(Transform3D(basis.scaled(Vector3(radius * 0.2, height * 0.55, radius * 0.2)), Vector3(x, ground + height * 0.27, z)))
+				trunks.append(Transform3D(tree_basis.scaled(Vector3(radius * 0.2, height * 0.55, radius * 0.2)), Vector3(x, ground + height * 0.27, z)))
 				var rx: float = radius * rng.randf_range(1.05, 1.55)
-				crowns.append(Transform3D(basis.scaled(Vector3(rx, height * 0.3, rx * rng.randf_range(0.8, 1.2))), Vector3(x, ground + height * 0.68, z)))
-				crowns.append(Transform3D(basis.scaled(Vector3(rx * 0.7, height * 0.22, rx * 0.8)), Vector3(x + rng.randf_range(-0.6, 0.6) * rx, ground + height * 0.86, z + rng.randf_range(-0.5, 0.5) * rx)))
+				crowns.append(Transform3D(tree_basis.scaled(Vector3(rx, height * 0.3, rx * rng.randf_range(0.8, 1.2))), Vector3(x, ground + height * 0.68, z)))
+				crowns.append(Transform3D(tree_basis.scaled(Vector3(rx * 0.7, height * 0.22, rx * 0.8)), Vector3(x + rng.randf_range(-0.6, 0.6) * rx, ground + height * 0.86, z + rng.randf_range(-0.5, 0.5) * rx)))
 			else:
 				# A snag: a thin dead trunk, leaning, and a stub of a branch.
 				var snag: Basis = Basis.from_euler(Vector3(rng.randf_range(-0.16, 0.16), rng.randf() * TAU, rng.randf_range(-0.16, 0.16)))

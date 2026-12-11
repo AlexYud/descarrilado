@@ -314,15 +314,15 @@ func _noose(hemp: Material) -> void:
 	var flat_to_knot: Vector3 = Vector3(to_knot.x, 0.0, to_knot.z)
 	var tilt_axis: Vector3 = Vector3.UP.cross(flat_to_knot).normalized() if flat_to_knot.length() > 0.001 else Vector3.RIGHT
 	ring.global_transform = Transform3D(Basis(tilt_axis, deg_to_rad(-28.0)), middle + flat_to_knot.normalized() * 0.005)
-	var wrap: CylinderMesh = CylinderMesh.new()
-	wrap.top_radius = ROPE_RADIUS * 1.9
-	wrap.bottom_radius = ROPE_RADIUS * 2.1
-	wrap.height = 0.07
-	wrap.radial_segments = 6
-	wrap.rings = 1
+	var knot_mesh: CylinderMesh = CylinderMesh.new()
+	knot_mesh.top_radius = ROPE_RADIUS * 1.9
+	knot_mesh.bottom_radius = ROPE_RADIUS * 2.1
+	knot_mesh.height = 0.07
+	knot_mesh.radial_segments = 6
+	knot_mesh.rings = 1
 	var tie: MeshInstance3D = MeshInstance3D.new()
 	tie.name = "Knot"
-	tie.mesh = wrap
+	tie.mesh = knot_mesh
 	tie.material_override = hemp
 	tie.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(tie)

@@ -70,9 +70,9 @@ func _write(visual: Node3D) -> void:
 	for i: int in count:
 		var t: float = float(i) / float(maxi(count - 1, 1))
 		# The letters get larger and the lines more crowded as it goes on; the ink presses harder.
-		var scale: float = lerpf(1.0, 1.32, pow(t, 1.4)) * rng.randf_range(0.96, 1.04)
+		var letter_scale: float = lerpf(1.0, 1.32, pow(t, 1.4)) * rng.randf_range(0.96, 1.04)
 		var text: String = PHRASE
-		var unit: float = font.get_string_size(PHRASE + " ", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x * PIXEL_SIZE * scale
+		var unit: float = font.get_string_size(PHRASE + " ", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x * PIXEL_SIZE * letter_scale
 		var repeats: int = maxi(int(floor(width / maxf(unit, 0.001))), 1)
 		text = ""
 		for k: int in repeats:
@@ -82,7 +82,7 @@ func _write(visual: Node3D) -> void:
 		label.text = text
 		label.font = font
 		label.font_size = FONT_SIZE
-		label.pixel_size = PIXEL_SIZE * scale
+		label.pixel_size = PIXEL_SIZE * letter_scale
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.double_sided = false

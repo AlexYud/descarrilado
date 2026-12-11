@@ -595,10 +595,10 @@ func _build_jacket(parent: Node3D) -> void:
 # ============================================================
 
 ## A ready-made model at ONE uniform scale (its own proportions: nothing is stretched), turned `yaw_degrees` about Y, the middle of its base put at `base`. Returns the model's root.
-static func _place_scaled(parent: Node3D, scene: PackedScene, node_name: String, file_box: AABB, scale: float, base: Vector3, yaw_degrees: float) -> Node3D:
+static func _place_scaled(parent: Node3D, scene: PackedScene, node_name: String, file_box: AABB, uniform_scale: float, base: Vector3, yaw_degrees: float) -> Node3D:
 	var model: Node3D = scene.instantiate() as Node3D
 	model.name = node_name
-	var fitted: Basis = Basis(Vector3.UP, deg_to_rad(yaw_degrees)) * Basis.from_scale(Vector3.ONE * scale)
+	var fitted: Basis = Basis(Vector3.UP, deg_to_rad(yaw_degrees)) * Basis.from_scale(Vector3.ONE * uniform_scale)
 	var centre: Vector3 = file_box.get_center()
 	model.transform = Transform3D(fitted, base - fitted * Vector3(centre.x, file_box.position.y, centre.z))
 	parent.add_child(model)
@@ -606,12 +606,12 @@ static func _place_scaled(parent: Node3D, scene: PackedScene, node_name: String,
 
 
 ## The same, lying on its side (turned a quarter about its horizontal axis, so that its round end faces along the ground): its middle at the height of its radius over `ground`.
-static func _place_lying(parent: Node3D, scene: PackedScene, node_name: String, file_box: AABB, scale: float, ground: Vector3, yaw_degrees: float) -> Node3D:
+static func _place_lying(parent: Node3D, scene: PackedScene, node_name: String, file_box: AABB, uniform_scale: float, ground: Vector3, yaw_degrees: float) -> Node3D:
 	var model: Node3D = scene.instantiate() as Node3D
 	model.name = node_name
-	var fitted: Basis = Basis(Vector3.UP, deg_to_rad(yaw_degrees)) * Basis(Vector3.BACK, PI * 0.5) * Basis.from_scale(Vector3.ONE * scale)
+	var fitted: Basis = Basis(Vector3.UP, deg_to_rad(yaw_degrees)) * Basis(Vector3.BACK, PI * 0.5) * Basis.from_scale(Vector3.ONE * uniform_scale)
 	var centre: Vector3 = file_box.get_center()
-	var radius: float = minf(file_box.size.x, file_box.size.z) * 0.5 * scale
+	var radius: float = minf(file_box.size.x, file_box.size.z) * 0.5 * uniform_scale
 	model.transform = Transform3D(fitted, Vector3(ground.x, radius - 0.008, ground.z) - fitted * centre)
 	parent.add_child(model)
 	return model
@@ -1174,6 +1174,7 @@ static func _heap_push(heap: Array, item: Array) -> void:
 	heap.append(item)
 	var i: int = heap.size() - 1
 	while i > 0:
+		@warning_ignore("integer_division")
 		var parent: int = (i - 1) / 2
 		if float(heap[parent][0]) <= float(item[0]):
 			break

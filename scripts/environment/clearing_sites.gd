@@ -50,7 +50,6 @@ var _painted_forest: Dictionary = {}
 var _terrain: Terrain3D = null
 ## True once the control maps have been sent to the GPU whole (`_send_control`).
 var _sent_control: bool = false
-var _camp_hidden_at: Transform3D = Transform3D.IDENTITY
 
 ## False while a build tool loads the level to edit and save the terrain (`scripts/tools/align_ground_leaves`, `snap_vegetation`): the floors' paint of the forest states is the running game's, never saved into the terrain.
 static var paint_terrain: bool = true
@@ -461,10 +460,10 @@ func _copy_into_replica(node: Node, move: Transform3D, skip: Array[Node], copies
 		if child.get_class() in REPLICA_VISUALS:
 			var copy: Node3D = ClassDB.instantiate(child.get_class()) as Node3D
 			for property: Dictionary in child.get_property_list():
-				var name: String = property["name"]
-				if not int(property["usage"]) & PROPERTY_USAGE_STORAGE or name in REPLICA_SKIPPED_PROPERTIES or name.begins_with("metadata/"):
+				var property_name: String = property["name"]
+				if not int(property["usage"]) & PROPERTY_USAGE_STORAGE or property_name in REPLICA_SKIPPED_PROPERTIES or property_name.begins_with("metadata/"):
 					continue
-				copy.set(name, child.get(name))
+				copy.set(property_name, child.get(property_name))
 			copy.name = child.name
 			replica.add_child(copy)
 			copy.global_transform = move * (child as Node3D).global_transform
@@ -586,8 +585,8 @@ func _build_fill() -> void:
 			multimesh.instance_count = list.size()
 			for i: int in list.size():
 				var v: Array = list[i]
-				var basis: Basis = Basis(Vector3(v[1], v[2], v[3]), Vector3(v[4], v[5], v[6]), Vector3(v[7], v[8], v[9]))
-				multimesh.set_instance_transform(i, Transform3D(basis, Vector3(v[10], v[11], v[12])))
+				var turn: Basis = Basis(Vector3(v[1], v[2], v[3]), Vector3(v[4], v[5], v[6]), Vector3(v[7], v[8], v[9]))
+				multimesh.set_instance_transform(i, Transform3D(turn, Vector3(v[10], v[11], v[12])))
 				multimesh.set_instance_color(i, Color(v[13], v[14], v[15], v[16]))
 			var plants: MultiMeshInstance3D = MultiMeshInstance3D.new()
 			plants.name = "M%d" % id

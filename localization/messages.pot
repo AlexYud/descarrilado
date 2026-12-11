@@ -1604,3 +1604,6 @@ msgstr ""
 
 msgid "CAPTION_JULIANA_PUSH_HARDER"
 msgstr ""
+
+msgid "ITEM_TRAIL_PHOTO_NAME"
+msgstr ""

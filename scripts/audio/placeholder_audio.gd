@@ -760,3 +760,91 @@ static func make_stair_creak(seconds: float = 0.55, seed_value: int = 1) -> Audi
 		samples[i] = clampf((smoothed * envelope * 0.55 + knock) * 0.7, -1.0, 1.0)
 
 	return _to_wav(samples, false)
+
+
+## Dry leaves and low twigs pushed aside by something small going through them: many short, bright grains of noise (the leaves' edges brushing past each other), thicker where it
+## pushes hardest (two or three pushes over `seconds`), now and then the tiny dry snap of a twig; no thump of its own. `seed_value` makes each one different.
+static func make_leaf_rustle(seconds: float = 0.6, seed_value: int = 1) -> AudioStreamWAV:
+	var samples: PackedFloat32Array = PackedFloat32Array()
+	samples.resize(int(seconds * MIX_RATE))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	# The pushes: when (s), how long (s), how hard.
+	var pushes: Array[Vector3] = []
+	for k: int in rng.randi_range(2, 3):
+		pushes.append(Vector3(rng.randf_range(0.15, 0.75) * seconds, rng.randf_range(0.16, 0.3) * seconds, rng.randf_range(0.6, 1.0)))
+	var t: float = 0.0
+	while t < seconds:
+		var level: float = 0.0
+		for push: Vector3 in pushes:
+			var d: float = (t - push.x) / push.y
+			level += push.z * exp(-d * d)
+		level = minf(level, 1.0)
+		# About 450 grains a second where it pushes hardest; a twig about 5 a second.
+		if rng.randf() < 0.9 * level:
+			_add_leaf_grain(samples, int(t * MIX_RATE), int(rng.randf_range(0.004, 0.022) * MIX_RATE), rng.randf_range(0.25, 1.0) * level, rng.randf_range(0.3, 0.75), rng)
+		if rng.randf() < 0.01 * level:
+			_add_twig_snap(samples, int(t * MIX_RATE), rng.randf_range(0.4, 0.8) * level, rng)
+		t += 0.002
+	return _finish_leaves(samples, seconds, 0.015, 0.06)
+
+
+## A small paw coming down on leaf litter: a soft, low touch and a quick crunch of a few leaves. `seed_value` makes each one different.
+static func make_leaf_patter(seed_value: int = 1) -> AudioStreamWAV:
+	var seconds: float = 0.1
+	var samples: PackedFloat32Array = PackedFloat32Array()
+	samples.resize(int(seconds * MIX_RATE))
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var frequency: float = rng.randf_range(70.0, 110.0)
+	for i: int in samples.size():
+		var t: float = float(i) / MIX_RATE
+		samples[i] = sin(TAU * frequency * t) * exp(-t * 80.0) * 0.35
+	for k: int in rng.randi_range(3, 6):
+		_add_leaf_grain(samples, int(rng.randf_range(0.0, 0.035) * MIX_RATE), int(rng.randf_range(0.003, 0.012) * MIX_RATE), rng.randf_range(0.4, 1.0), rng.randf_range(0.3, 0.6), rng)
+	return _finish_leaves(samples, seconds, 0.002, 0.03, false)
+
+
+## One grain of the leaves: a short burst of noise (`smooth` the one-pole smoothing: lower is duller), a 1 ms rise and a fast fall.
+static func _add_leaf_grain(samples: PackedFloat32Array, start: int, length: int, loudness: float, smooth: float, rng: RandomNumberGenerator) -> void:
+	var held: float = 0.0
+	var rise: float = 0.001 * MIX_RATE
+	for j: int in length:
+		var i: int = start + j
+		if i >= samples.size():
+			return
+		held = lerpf(held, rng.randf_range(-1.0, 1.0), smooth)
+		samples[i] += held * minf(float(j) / rise, 1.0) * exp(-4.0 * float(j) / float(maxi(length, 1))) * loudness * 0.35
+
+
+## A twig snapping under a small weight: a click and a short, high ring.
+static func _add_twig_snap(samples: PackedFloat32Array, start: int, loudness: float, rng: RandomNumberGenerator) -> void:
+	var ring: float = rng.randf_range(2500.0, 4500.0)
+	for j: int in int(0.008 * MIX_RATE):
+		var i: int = start + j
+		if i >= samples.size():
+			return
+		var t: float = float(j) / MIX_RATE
+		samples[i] += (rng.randf_range(-1.0, 1.0) * exp(-t / 0.0012) + sin(TAU * ring * t) * exp(-t / 0.0025) * 0.6) * loudness * 0.6
+
+
+## The leaves' sounds finished alike: faded in and out (`fade_in`, `fade_out` seconds), a gentle high-pass (about 250 Hz: no rumble; `high_pass` off keeps a paw's low touch), and
+## brought to the same peak.
+static func _finish_leaves(samples: PackedFloat32Array, seconds: float, fade_in: float, fade_out: float, high_pass: bool = true) -> AudioStreamWAV:
+	var previous_in: float = 0.0
+	var previous_out: float = 0.0
+	var peak: float = 0.0
+	for i: int in samples.size():
+		var t: float = float(i) / MIX_RATE
+		var x: float = samples[i] * minf(t / fade_in, 1.0) * clampf((seconds - t) / fade_out, 0.0, 1.0)
+		if high_pass:
+			var y: float = 0.93 * (previous_out + x - previous_in)
+			previous_in = x
+			previous_out = y
+			x = y
+		samples[i] = x
+		peak = maxf(peak, absf(x))
+	var gain: float = 0.8 / peak if peak > 0.0001 else 1.0
+	for i: int in samples.size():
+		samples[i] = clampf(samples[i] * gain, -1.0, 1.0)
+	return _to_wav(samples, false)

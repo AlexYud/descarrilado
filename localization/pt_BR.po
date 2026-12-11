@@ -1798,3 +1798,6 @@ msgstr "Parece... uma peça da câmera da Sophia."
 
 msgid "CAPTION_JULIANA_PUSH_HARDER"
 msgstr "Vou ter que empurrar mais."
+
+msgid "ITEM_TRAIL_PHOTO_NAME"
+msgstr "Fotografia"

@@ -28,6 +28,10 @@ class_name ForestDirector
 ## **Play tests.** The developer console's `forest` prints the plan and what became of it (`describe`); `forest seed <n>` starts again from a seed; `forest_seed=<n>` among the command
 ## line's user arguments seeds a new game.
 ## **Cost.** The player is looked at every `POLL_SECONDS` against the planned spots that are still open (a few dozen segments); nothing runs once they are all spent.
+## **The small animal** (`TrailAnimalCrossing`, 2026-12-11): a false alarm, not a scare of the woods' own. Its segment (`animal`) comes after every other in the plan's order, so the plans
+## of the segments before it are what they were; it only lands on a trail whose own segment drew nothing (a spot's `quiet`), and it is spaced and counted like any other moment.
+## **The backpack** (`TrailBackpack`): not a moment but a thing left by the trail; whether this game has it, and whether it closes itself once, is drawn from the same seed by its own
+## numbers (`backpack_for`), which touch nothing of the plan. Its place is a fixed scene (`SCENES`) the moments keep away from.
 
 const GROUP: StringName = &"forest_director"
 const STATE_SECTION: StringName = &"puzzles"
@@ -49,9 +53,12 @@ const TAIL: float = 6.0
 const FOOTSTEPS: String = "footsteps"
 const FLASH: String = "flash"
 const GROAN: String = "groan"
-const KINDS: Array[String] = [FOOTSTEPS, FLASH, GROAN]
+const ANIMAL: String = "animal"
+## (New kinds go at the end: a spot's kind is drawn in this order.)
+const KINDS: Array[String] = [FOOTSTEPS, FLASH, GROAN, ANIMAL]
 
-## The trails' segments, in the plan's order, and the chance each has of a moment.
+## The trails' segments, in the plan's order, and the chance each has of a moment (new segments go at the end, so that every seed's draws for the others stay what they were). The
+## animal's chance is its chance on a game that has a quiet trail for it.
 const SEGMENTS: Array = [
 	["train_a", 0.20],
 	["a_b", 0.45],
@@ -61,7 +68,12 @@ const SEGMENTS: Array = [
 	["tower_overlook", 0.60],
 	["shed_overlook", 0.60],
 	["house_overlook", 0.60],
+	["animal", 0.70],
 ]
+
+## The backpack (`TrailBackpack`): the chance a game has it, and the chance it closes itself once after she has opened it and gone.
+const BACKPACK_CHANCE: float = 0.6
+const BACKPACK_RECLOSE_CHANCE: float = 0.35
 
 ## The trails off the North Trail's walk line (x, z), each walked from its first point: traced along the terrain's trail paint (shortest way over a 1 m grid of painted cells, simplified
 ## within 0.6 m; 2026-12-10). The North Trail's spots use the story's walk line (`TrailEncounter.walk_route`, from the trailhead gate).
@@ -79,7 +91,7 @@ const ROUTES: Dictionary = {
 
 ## The fixed scenes (x, z) and how far round each nothing of the director's happens (metres): the wagon (its finale), the trailhead (the map board and the first hints), the camp at A
 ## (its recording and album; the first walk's arrival), the watcher behind the tent at B, the signal tower (its ground floor, the wardrobe, the photographs, the fall), the waiting shed (its
-## recording reaches 30 m), the unfinished house, the payphone.
+## recording reaches 30 m), the unfinished house, the payphone, and the backpack on the overlook's approach (the bag and the tree its photograph shows).
 const SCENES: Array = [
 	["train", Vector2(0.0, 0.0), 20.0],
 	["trailhead", Vector2(10.0, 5.0), 18.0],
@@ -89,11 +101,15 @@ const SCENES: Array = [
 	["shed", Vector2(65.0, -16.0), 28.0],
 	["house", Vector2(68.45, 55.01), 25.0],
 	["overlook", Vector2(174.46, 25.4), 28.0],
+	["backpack", Vector2(131.7, 15.1), 12.0],
 ]
 
 ## The spots. `from`/`to`: the stretch, metres along `route`; `kinds`: the moments that suit it and their weights; `needs`: the story it waits for ("" any; `first_walk_to_a`: the camp at A
 ## with nothing of it done, as `TrailFollowSteps` always had; `leaving_a`: the story's walk from A to B, before the camp moves; the Polaroid also needs `TrailFarShutter.story_allows`);
-## `groan`: where a groan comes from (x, z); `flash_from`/`flash_aim`: the Polaroid's camera and aim.
+## `groan`: where a groan comes from (x, z; a spot that may groan); `flash_from`/`flash_aim`: the Polaroid's camera and aim; `quiet`: drawn only when that segment drew nothing.
+## The animal's spots are the long trails' own stretches (the ones their moments use, so already clear of every scene), each kept for a walk its trail's segment left quiet; `cross`: where
+## it may cross (x the route's metres; y and z how far its run reaches each side of the middle line: to the route's right, then its left), each line chosen across the terrain's plants on
+## 2026-12-11 (cover at both ends, no trunk or stone within reach of it, either way; `TrailAnimalCrossing`).
 ## Train to A keeps clear of the trailhead's hints and map board and of A's arrival; A to B ends 3.5 m before the walk where the camp can move to B (`ClearingSites`: 29 m from A); B to
 ## the tower is the Polaroid's own line (its camera 4.2 m back on the rise, chosen and checked for its shadow on 2026-12-08/09), between the watcher's 25 m and the tower's.
 const SPOTS: Array = [
@@ -117,12 +133,24 @@ const SPOTS: Array = [
 		"groan": Vector2(107.6, 90.0)},
 	{"id": "house_long_straight", "segment": "house_overlook", "route": "house_overlook", "from": 60.0, "to": 80.0, "kinds": {FOOTSTEPS: 1, GROAN: 1}, "needs": "",
 		"groan": Vector2(140.0, 76.4)},
+	{"id": "animal_house_trail", "segment": "animal", "route": "trailhead_house", "from": 26.0, "to": 50.0, "kinds": {ANIMAL: 1}, "needs": "", "quiet": "trailhead_house",
+		"cross": [Vector3(34.0, 1.7, 1.9), Vector3(41.0, 1.2, 2.4), Vector3(46.0, 1.1, 3.3), Vector3(50.0, 1.5, 3.0), Vector3(53.0, 1.1, 3.1)]},
+	{"id": "animal_tower_descent", "segment": "animal", "route": "tower_overlook", "from": 30.0, "to": 44.0, "kinds": {ANIMAL: 1}, "needs": "", "quiet": "tower_overlook",
+		"cross": [Vector3(39.0, 2.2, 3.3), Vector3(42.0, 1.9, 3.3), Vector3(44.0, 2.4, 1.7), Vector3(46.0, 2.6, 1.9)]},
+	{"id": "animal_shed_junction", "segment": "animal", "route": "shed_overlook", "from": 30.0, "to": 46.0, "kinds": {ANIMAL: 1}, "needs": "", "quiet": "shed_overlook",
+		"cross": [Vector3(37.0, 2.4, 2.1), Vector3(42.0, 3.5, 1.2), Vector3(46.0, 3.7, 1.4), Vector3(49.0, 3.8, 0.9)]},
+	{"id": "animal_house_straight", "segment": "animal", "route": "house_overlook", "from": 60.0, "to": 80.0, "kinds": {ANIMAL: 1}, "needs": "", "quiet": "house_overlook",
+		"cross": [Vector3(67.0, 2.2, 2.3), Vector3(71.0, 2.2, 1.8), Vector3(75.0, 2.1, 1.6), Vector3(78.0, 2.2, 1.8)]},
 ]
+
+## The plan has been drawn again (a scene began, a game was started or loaded, a test restarted it): the backpack asks again whether this game has it.
+signal reloaded
 
 ## The moments it plays (the scene's own nodes; their siblings by default).
 @export var follow_steps: TrailFollowSteps
 @export var far_shutter: TrailFarShutter
 @export var tree_groan: TrailTreeGroan
+@export var animal_crossing: TrailAnimalCrossing
 ## The groan is off until a better recording (see `TrailTreeGroan`): off, no plan draws it.
 @export var groan_enabled: bool = false
 ## A game's share: moments in all, and of each kind.
@@ -176,6 +204,8 @@ class Spot:
 	var groan_at: Vector2 = Vector2.ZERO
 	var flash_from: Vector3 = Vector3.ZERO
 	var flash_aim: Vector3 = Vector3.ZERO
+	## The animal's crossings (`SPOTS`' `cross`: the route's metres, and its reach to the left and right).
+	var crossings: Array[Vector3] = []
 	var corridor: float = 3.5
 	var points: PackedVector2Array = PackedVector2Array()
 	var arcs: PackedFloat32Array = PackedFloat32Array()
@@ -258,13 +288,17 @@ static func plan_for(seed_value: int, groan_on: bool) -> Dictionary:
 		result[segment] = {}
 		if roll >= float(entry[1]):
 			continue
-		var choices: Array[Dictionary] = spots_of(segment)
+		var choices: Array[Dictionary] = []
+		for choice: Dictionary in spots_of(segment):
+			# (A spot kept for a quiet walk: only if that segment, drawn before it, drew nothing.)
+			if not choice.has("quiet") or (result.get(String(choice["quiet"]), {}) as Dictionary).is_empty():
+				choices.append(choice)
 		if choices.is_empty():
 			continue
-		var spot: Dictionary = choices[mini(int(spot_draw * choices.size()), choices.size() - 1)]
-		var kind: String = _weighted_kind(spot["kinds"] as Dictionary, kind_draw, groan_on)
+		var chosen: Dictionary = choices[mini(int(spot_draw * choices.size()), choices.size() - 1)]
+		var kind: String = _weighted_kind(chosen["kinds"] as Dictionary, kind_draw, groan_on)
 		if kind != "":
-			result[segment] = {"spot": spot["id"], "kind": kind}
+			result[segment] = {"spot": chosen["id"], "kind": kind}
 	return result
 
 
@@ -296,6 +330,16 @@ static func _weighted_kind(kinds: Dictionary, draw: float, groan_on: bool) -> St
 			return kind
 		at -= weight
 	return ""
+
+
+## The backpack of the game with this seed: `present` (it is by the trail at all) and `recloses` (once she has opened it and gone, it is found closed again), from numbers of its own (the
+## plan's draws are not touched).
+static func backpack_for(seed_value: int) -> Dictionary:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value * 92821 + 6151
+	var present: bool = rng.randf() < BACKPACK_CHANCE
+	var recloses: bool = rng.randf() < BACKPACK_RECLOSE_CHANCE
+	return {"present": present, "recloses": present and recloses}
 
 
 ## The fixed scene `point` (x, z) is too near (its name), or "".
@@ -334,6 +378,7 @@ func reload() -> void:
 	_settle = settle_seconds
 	_has_last = false
 	_refresh_open()
+	reloaded.emit()
 
 
 ## For the tests and play tests: starts again from `seed_value` (negative: a random one), every spot open and nothing counted (saved at once).
@@ -347,15 +392,16 @@ func restart(seed_value: int = -1) -> void:
 	_store()
 	plan = plan_for(int(record["seed"]), groan_enabled)
 	_refresh_open()
+	reloaded.emit()
 
 
 ## For the tests and play tests: the spot's segment gets that spot and that moment, whatever the seed drew (not saved: a load draws the plan from the seed again). False if there is no
 ## such spot or kind.
 func force(spot_id: String, kind: String) -> bool:
-	var spot: Spot = _spots.get(spot_id) as Spot
-	if spot == null or not KINDS.has(kind):
+	var forced: Spot = _spots.get(spot_id) as Spot
+	if forced == null or not KINDS.has(kind):
 		return false
-	plan[spot.segment] = {"spot": spot_id, "kind": kind}
+	plan[forced.segment] = {"spot": spot_id, "kind": kind}
 	_refresh_open()
 	return true
 
@@ -363,6 +409,13 @@ func force(spot_id: String, kind: String) -> bool:
 ## The seed of this game's plan.
 func plan_seed() -> int:
 	return int(record.get("seed", -1))
+
+
+## This game's backpack (`backpack_for` its seed; nothing without a record).
+func backpack() -> Dictionary:
+	if record.is_empty():
+		return {"present": false, "recloses": false}
+	return backpack_for(plan_seed())
 
 
 ## What became of a spot: "played:<kind>", "passed", "declined:<why>", "legacy" (an older save's moment), or "" (open).
@@ -388,9 +441,11 @@ func is_busy() -> bool:
 func describe() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	var kinds: Dictionary = record.get("kinds", {})
-	lines.append("Forest director: seed %d (groan %s). Walked %.0f m, %.0f s. Played %d of %d: footsteps %d, flash %d, groan %d (at most %d of each)." % [plan_seed(),
+	lines.append("Forest director: seed %d (groan %s). Walked %.0f m, %.0f s. Played %d of %d: footsteps %d, flash %d, groan %d, animal %d (at most %d of each)." % [plan_seed(),
 		"on" if groan_enabled else "off", walked_metres, clock_seconds, int(record.get("played", 0)), max_events, int(kinds.get(FOOTSTEPS, 0)), int(kinds.get(FLASH, 0)),
-		int(kinds.get(GROAN, 0)), max_per_kind])
+		int(kinds.get(GROAN, 0)), int(kinds.get(ANIMAL, 0)), max_per_kind])
+	var bag: Dictionary = backpack()
+	lines.append("Backpack: %s." % ("by the overlook's approach%s" % (" (closes itself once)" if bool(bag["recloses"]) else "") if bool(bag["present"]) else "not in this game"))
 	if last_moment_seconds >= 0.0:
 		var gap: Vector2 = _gap(int(record.get("played", 0)))
 		lines.append("Next moment not before %.0f s and %.0f m." % [last_moment_seconds + gap.x, last_moment_metres + gap.y])
@@ -417,7 +472,7 @@ func describe() -> String:
 
 
 func _fresh(seed_value: int) -> Dictionary:
-	return {"version": STATE_VERSION, "seed": seed_value, "spots": {}, "played": 0, "kinds": {FOOTSTEPS: 0, FLASH: 0, GROAN: 0}, "walked": 0.0, "clock": 0.0,
+	return {"version": STATE_VERSION, "seed": seed_value, "spots": {}, "played": 0, "kinds": {FOOTSTEPS: 0, FLASH: 0, GROAN: 0, ANIMAL: 0}, "walked": 0.0, "clock": 0.0,
 		"last_walked": -1.0, "last_clock": -1.0}
 
 
@@ -494,8 +549,8 @@ func _on_slot_changed(_slot_id: int) -> void:
 
 func _build_spots() -> void:
 	var routes: Dictionary = {"walk": TrailEncounter.walk_route(0.0, INF)}
-	for name: String in ROUTES:
-		routes[name] = PackedVector2Array(ROUTES[name] as Array)
+	for route_name: String in ROUTES:
+		routes[route_name] = PackedVector2Array(ROUTES[route_name] as Array)
 	for data: Dictionary in SPOTS:
 		var made: Spot = Spot.new()
 		made.id = String(data["id"])
@@ -505,9 +560,11 @@ func _build_spots() -> void:
 		made.finish = float(data["to"])
 		made.kinds = data["kinds"] as Dictionary
 		made.needs = String(data["needs"])
-		made.groan_at = data["groan"] as Vector2
+		made.groan_at = data.get("groan", Vector2.ZERO) as Vector2
 		made.flash_from = data.get("flash_from", Vector3.ZERO) as Vector3
 		made.flash_aim = data.get("flash_aim", Vector3.ZERO) as Vector3
+		for crossing: Variant in data.get("cross", []):
+			made.crossings.append(crossing as Vector3)
 		made.corridor = walk_corridor if made.route == "walk" else trail_corridor
 		var line: PackedVector2Array = routes.get(made.route, PackedVector2Array())
 		var arcs: PackedFloat32Array = PackedFloat32Array()
@@ -537,6 +594,11 @@ func _hook_moments() -> void:
 		far_shutter = get_node_or_null(^"../FarShutter") as TrailFarShutter
 	if tree_groan == null:
 		tree_groan = get_node_or_null(^"../TreeGroan") as TrailTreeGroan
+	if animal_crossing == null:
+		animal_crossing = get_node_or_null(^"../AnimalCrossing") as TrailAnimalCrossing
+	if animal_crossing != null:
+		animal_crossing.began.connect(_on_animal_began)
+		animal_crossing.ended.connect(_on_animal_ended)
 	if follow_steps != null:
 		follow_steps.step_played.connect(_on_follow_step)
 		follow_steps.ended.connect(_on_follow_ended)
@@ -657,6 +719,8 @@ func _can_play(kind: String) -> bool:
 			return far_shutter != null and not far_shutter.playing and far_shutter.is_inside_tree()
 		GROAN:
 			return groan_enabled and tree_groan != null and not tree_groan.playing
+		ANIMAL:
+			return animal_crossing != null and not animal_crossing.playing
 	return false
 
 
@@ -704,6 +768,11 @@ func _begin(open: Spot, kind: String) -> void:
 			started = far_shutter.playing
 		GROAN:
 			started = tree_groan.play_at(open.groan_at)
+		ANIMAL:
+			var crossings: Array[Vector3] = []
+			for crossing: Vector3 in open.crossings:
+				crossings.append(Vector3(crossing.x - open.arcs[0], crossing.y, crossing.z))
+			started = animal_crossing.run_on(open.points, open.start - open.arcs[0], open.finish - open.arcs[0], crossings, _variant(open.id))
 	if not started and _active == open:
 		_active = null
 		_active_kind = ""
@@ -751,6 +820,16 @@ func _cancel() -> void:
 		FLASH:
 			if far_shutter != null and far_shutter.playing:
 				far_shutter._end()
+		ANIMAL:
+			if animal_crossing != null and animal_crossing.playing:
+				animal_crossing.stop(&"interrupted")
+
+
+## The same small choices (which side, a pause) for the same seed and spot, a loaded game included.
+func _variant(spot_id: String) -> int:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = plan_seed() * 7907 + spot_id.length() * 104723 + spot_id.unicode_at(spot_id.length() - 1)
+	return int(rng.randi() % 1000000)
 
 
 func _on_follow_step(_at: Vector3, _final: bool) -> void:
@@ -786,3 +865,18 @@ func _on_groan_began() -> void:
 func _on_groan_ended(_reason: StringName) -> void:
 	if _active_kind == GROAN:
 		_release()
+
+
+func _on_animal_began() -> void:
+	if _active_kind == ANIMAL:
+		_played(ANIMAL)
+
+
+func _on_animal_ended(reason: StringName) -> void:
+	if _active_kind != ANIMAL or _active == null:
+		return
+	if reason == &"passed" and not is_spent(_active.id):
+		# Waited on its stretch and she never walked it facing on with her light: let go (it never runs somewhere else instead).
+		_spend(_active, "passed", "")
+	# (Begun: spent as its rustle started. Cut off before that (she was moved): its spot stays open.)
+	_release()

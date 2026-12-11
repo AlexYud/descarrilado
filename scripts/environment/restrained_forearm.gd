@@ -148,7 +148,7 @@ func _ring_point(start: Vector3, finish: Vector3, side_a: Vector3, side_b: Vecto
 
 ## The closed hand: lying on its little-finger side with the thumb up, the back of it toward `outward`, the fingers curled and the thumb folded over them. `forearm` is the
 ## direction the forearm points (towards the hand); the hand bends at the wrist to lie along the wood.
-func _build_glove(wrist: Vector3, forearm: Vector3, outward: Vector3, forward: Vector3, plank_top: float) -> void:
+func _build_glove(wrist: Vector3, forearm: Vector3, outward: Vector3, forward: Vector3, _plank_top: float) -> void:
 	# Along the hand: the way she faces, level (the fist's underside rests on the plank), bent at the wrist from the hanging forearm.
 	var along: Vector3 = Vector3(forward.x, 0.0, forward.z).normalized()
 	if along.length() < 0.5:
@@ -163,7 +163,7 @@ func _build_glove(wrist: Vector3, forearm: Vector3, outward: Vector3, forward: V
 	# The wrist: a bridge between the sleeve's end and the hand, and the gauntlet cuff over the end of the sleeve.
 	_ellipsoid("WristBridge", wrist + along * 0.012, back * 0.033, top * 0.033, along * 0.04, _leather)
 	var cuff_direction: Vector3 = forearm
-	var cuff: MeshInstance3D = _cylinder("Cuff", 0.0375, 0.075, wrist - forearm * 0.022, cuff_direction, _cuff)
+	_cylinder("Cuff", 0.0375, 0.075, wrist - forearm * 0.022, cuff_direction, _cuff)
 	_ellipsoid("CuffLip", wrist - forearm * 0.056, back * 0.041, top * 0.041, forearm * 0.009, _cuff)
 
 	# The back of the hand and the palm: one broad mass, taller (across the knuckles) than it is thick, fuller towards the knuckles.

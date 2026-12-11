@@ -125,9 +125,9 @@ var _was_running: bool = false
 
 
 ## Begins the presence at `at` (the camera) after `delay` seconds; `cabin_floor_y` is the height of the cabin's floor (the listener below it hears through the floor); `sequence` is the cabin's photography; `cabin` (the tower) gives the cabin's
-## walls (its origin the middle of the cabin's 4 x 4 m, its axes the walls'); `ramp` is the swell's length (seconds; 0 or less: `RAMP_SECONDS`).
-func begin(at: Vector3, cabin_floor_y: float, delay: float, sequence: Node, cabin: Node3D = null, ramp: float = 0.0) -> void:
-	ramp_seconds = ramp if ramp > 0.0 else RAMP_SECONDS
+## walls (its origin the middle of the cabin's 4 x 4 m, its axes the walls'); `swell_seconds` is the swell's length (seconds; 0 or less: `RAMP_SECONDS`).
+func begin(at: Vector3, cabin_floor_y: float, delay: float, sequence: Node, cabin: Node3D = null, swell_seconds: float = 0.0) -> void:
+	ramp_seconds = swell_seconds if swell_seconds > 0.0 else RAMP_SECONDS
 	ensure_bus()
 	global_position = at
 	floor_y = cabin_floor_y

@@ -4,6 +4,16 @@
 [ext_resource type="Script" path="res://scripts/levels/trail_far_shutter.gd" id="2_shutter"]
 [ext_resource type="Script" path="res://scripts/levels/trail_tree_groan.gd" id="3_groan"]
 [ext_resource type="Script" path="res://scripts/levels/forest_director.gd" id="4_director"]
+[ext_resource type="Script" path="res://scripts/levels/trail_animal_crossing.gd" id="5_animal"]
+[ext_resource type="Script" path="res://scripts/levels/trail_backpack.gd" id="6_backpack"]
+[ext_resource type="PackedScene" uid="uid://cjkk68a68rvy1" path="res://assets/models/trees/custom_tree/tree_test.glb" id="7_tree"]
+[ext_resource type="PackedScene" uid="uid://d381k85kk5m32" path="res://assets/models/foliage/medium_foliage_01/medium_foliage_01.glb" id="8_fern_a"]
+[ext_resource type="PackedScene" uid="uid://cc3lcbf670moa" path="res://assets/models/foliage/medium_foliage_02/medium_foliage_02.glb" id="9_fern_b"]
+[ext_resource type="Texture2D" uid="uid://dopstn0br302o" path="res://assets/textures/photos/photo_trail_backpack.png" id="10_photo"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_trunk"]
+height = 4.0
+radius = 0.58
 
 [node name="TrailEncounters" type="Node3D"]
 
@@ -18,8 +28,35 @@ directed = true
 [node name="TreeGroan" type="Node3D" parent="."]
 script = ExtResource("3_groan")
 
-[node name="ForestDirector" type="Node" parent="." node_paths=PackedStringArray("follow_steps", "far_shutter", "tree_groan")]
+[node name="AnimalCrossing" type="Node3D" parent="."]
+script = ExtResource("5_animal")
+directed = true
+corridor = 4.0
+
+[node name="ForestDirector" type="Node" parent="." node_paths=PackedStringArray("follow_steps", "far_shutter", "tree_groan", "animal_crossing")]
 script = ExtResource("4_director")
 follow_steps = NodePath("../FollowSteps")
 far_shutter = NodePath("../FarShutter")
 tree_groan = NodePath("../TreeGroan")
+animal_crossing = NodePath("../AnimalCrossing")
+
+[node name="Backpack" type="Node3D" parent="."]
+transform = Transform3D(-0.86555, 0.03299, -0.49982, 0.05706, 0.99783, -0.03292, 0.49757, -0.05699, -0.8657, 136.8, -19.2585, 18.25)
+script = ExtResource("6_backpack")
+photo_texture = ExtResource("10_photo")
+
+[node name="LandmarkTree" parent="." instance=ExtResource("7_tree")]
+transform = Transform3D(0.804346, 0, 0.674927, 0, 1.05, 0, -0.674927, 0, 0.804346, 126.6, -19.5907, 11.95)
+
+[node name="LandmarkTrunk" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 126.6, -19.5907, 11.95)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LandmarkTrunk"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+shape = SubResource("CylinderShape3D_trunk")
+
+[node name="LandmarkFernA" parent="." instance=ExtResource("8_fern_a")]
+transform = Transform3D(0.704769, 0, 0.256515, 0, 0.75, 0, -0.256515, 0, 0.704769, 126.45, -19.5478, 12.6)
+
+[node name="LandmarkFernB" parent="." instance=ExtResource("9_fern_b")]
+transform = Transform3D(-0.222313, 0, 0.6108, 0, 0.65, 0, -0.6108, 0, -0.222313, 127, -19.6098, 12.5)

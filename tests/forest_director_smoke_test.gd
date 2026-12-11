@@ -8,7 +8,10 @@ extends Node
 ## her (each of the player's holds, an item in her hands, the cinematic camera) or while a caption is up, and it begins once the caption has gone; a spot reached too soon or too near after a
 ## moment, or past the game's share, is let go for good, and enough time and walking let it play; walking back over a played spot and up it again plays nothing, nor does a stretch walked
 ## the wrong way; the groan, switched on for the test, sounds once from its place in the woods and is gone, and switched off it never plays; nothing is left behind; a look at her costs a
-## few microseconds. Run it as a scene (it needs a renderer: not `--headless`); it quits by itself with a non-zero exit code on failure.
+## few microseconds. The animal: drawn only for a game with a quiet trail of its spot's, near its chance among those, never on a trail with a moment of its own; its crossings within
+## reach of its stretch and clear of the fixed scenes. The backpack: the same for a seed, by the trail near its chance, closing itself only where it is there, near its chance. A save from
+## before the animal keeps its seed, its plan and what it had played (the animal at nought). Run it as a scene (it needs a renderer: not `--headless`); it quits by itself with a non-zero
+## exit code on failure.
 
 const DREAM_INTRO: String = "res://scenes/cinematics/dream_intro.tscn"
 const TEST_SAVE_DIRECTORY: String = "res://.godot/codex_forest_director_smoke"
@@ -67,10 +70,13 @@ func _plans() -> void:
 	var same: bool = true
 	var signatures: Dictionary = {}
 	var drawn: Dictionary = {}
+	var possible: Dictionary = {}
 	var fewest_quiet: int = 99
 	var most_quiet: int = 0
 	var groans_off: int = 0
 	var flash_elsewhere: int = 0
+	var animal_elsewhere: int = 0
+	var animal_on_busy: int = 0
 	for seed_value: int in range(1, count + 1):
 		var plan: Dictionary = ForestDirector.plan_for(seed_value, false)
 		if str(plan) != str(ForestDirector.plan_for(seed_value, false)):
@@ -78,6 +84,8 @@ func _plans() -> void:
 		var quiet: int = 0
 		var signature: String = ""
 		for entry: Array in ForestDirector.SEGMENTS:
+			if _can_draw(plan, entry[0]):
+				possible[entry[0]] = int(possible.get(entry[0], 0)) + 1
 			var step: Dictionary = plan[entry[0]]
 			if step.is_empty():
 				quiet += 1
@@ -89,18 +97,49 @@ func _plans() -> void:
 				groans_off += 1
 			if String(step["kind"]) == ForestDirector.FLASH and String(step["spot"]) != "north_tower_rise":
 				flash_elsewhere += 1
+			if (String(step["kind"]) == ForestDirector.ANIMAL) != (String(entry[0]) == "animal"):
+				animal_elsewhere += 1
+			var quiet_trail: String = String(_spot_data(String(step["spot"])).get("quiet", ""))
+			if quiet_trail != "" and not (plan[quiet_trail] as Dictionary).is_empty():
+				animal_on_busy += 1
 		signatures[signature] = true
 		fewest_quiet = mini(fewest_quiet, quiet)
 		most_quiet = maxi(most_quiet, quiet)
 	_expect(same, "the same seed gives the same plan, every time (%d seeds)" % count)
 	_expect(signatures.size() > 150, "different seeds give different walks: %d different plans of %d" % [signatures.size(), count])
 	for entry: Array in ForestDirector.SEGMENTS:
-		var share: float = float(drawn.get(entry[0], 0)) / count
-		_expect(absf(share - float(entry[1])) < 0.07, "%s draws a moment %.0f%% of the time (its chance %.0f%%)" % [entry[0], share * 100.0, float(entry[1]) * 100.0])
-	_expect(fewest_quiet >= 1, "every plan leaves a segment quiet (the fewest quiet: %d of 8)" % fewest_quiet)
-	_expect(most_quiet >= 6, "some leave most of them quiet (the most: %d of 8)" % most_quiet)
+		# (A segment whose spots each need a quiet trail draws its chance only in the games that have one.)
+		var share: float = float(drawn.get(entry[0], 0)) / maxf(float(possible.get(entry[0], 0)), 1.0)
+		_expect(absf(share - float(entry[1])) < 0.07, "%s draws a moment %.0f%% of the time it can (its chance %.0f%%; it can in %d of %d plans)" % [entry[0], share * 100.0,
+			float(entry[1]) * 100.0, int(possible.get(entry[0], 0)), count])
+	var segments: int = ForestDirector.SEGMENTS.size()
+	_expect(fewest_quiet >= 1, "every plan leaves a segment quiet (the fewest quiet: %d of %d)" % [fewest_quiet, segments])
+	_expect(most_quiet >= 6, "some leave most of them quiet (the most: %d of %d)" % [most_quiet, segments])
 	_expect(groans_off == 0, "with the groan off, no plan draws it")
 	_expect(flash_elsewhere == 0, "the Polaroid is only ever drawn where its camera stands (the rise toward the tower)")
+	_expect(animal_elsewhere == 0, "the animal is drawn only in its own segment, and only the animal there")
+	_expect(animal_on_busy == 0, "never on a trail that has a moment of its own")
+	_expect(int(possible.get("animal", 0)) < count and int(possible.get("animal", 0)) > count * 0.5, "a game without a quiet trail for it has no animal (%d of %d have one)" % [int(possible.get("animal", 0)), count])
+
+	# The backpack: its own draws, the same for a seed.
+	var games: int = 2000
+	var bag_same: bool = true
+	var present: int = 0
+	var recloses: int = 0
+	var recloses_absent: int = 0
+	for seed_value: int in range(1, games + 1):
+		var bag: Dictionary = ForestDirector.backpack_for(seed_value)
+		if str(bag) != str(ForestDirector.backpack_for(seed_value)):
+			bag_same = false
+		present += 1 if bool(bag["present"]) else 0
+		if bool(bag["recloses"]):
+			recloses += 1
+			recloses_absent += 0 if bool(bag["present"]) else 1
+	_expect(bag_same, "the same seed gives the same backpack, every time (%d seeds)" % games)
+	_expect(absf(float(present) / games - ForestDirector.BACKPACK_CHANCE) < 0.05, "the backpack is by the trail in %.0f%% of games (its chance %.0f%%)" % [100.0 * present / games,
+		ForestDirector.BACKPACK_CHANCE * 100.0])
+	_expect(recloses_absent == 0 and absf(float(recloses) / maxf(present, 1) - ForestDirector.BACKPACK_RECLOSE_CHANCE) < 0.06, "it closes itself only where it is there: %.0f%% of those (its chance %.0f%%)"
+		% [100.0 * recloses / maxf(present, 1), ForestDirector.BACKPACK_RECLOSE_CHANCE * 100.0])
 	var groans_on: int = 0
 	for seed_value: int in range(1, count + 1):
 		for step: Dictionary in ForestDirector.plan_for(seed_value, true).values():
@@ -109,10 +148,25 @@ func _plans() -> void:
 	_expect(groans_on > 200, "switched on, the groan is drawn too (%d times in %d plans)" % [groans_on, count])
 
 
+## Whether the plan leaves the segment a spot it may draw (one without a quiet trail to keep, or whose quiet trail drew nothing).
+func _can_draw(plan: Dictionary, segment: String) -> bool:
+	for data: Dictionary in ForestDirector.spots_of(segment):
+		if not data.has("quiet") or (plan.get(String(data["quiet"]), {}) as Dictionary).is_empty():
+			return true
+	return false
+
+
+func _spot_data(spot_id: String) -> Dictionary:
+	for data: Dictionary in ForestDirector.SPOTS:
+		if String(data["id"]) == spot_id:
+			return data
+	return {}
+
+
 func _spots() -> void:
 	var routes: Dictionary = {"walk": TrailEncounter.walk_route(0.0, INF)}
-	for name: String in ForestDirector.ROUTES:
-		routes[name] = PackedVector2Array(ForestDirector.ROUTES[name] as Array)
+	for route_name: String in ForestDirector.ROUTES:
+		routes[route_name] = PackedVector2Array(ForestDirector.ROUTES[route_name] as Array)
 	for entry: Array in ForestDirector.SEGMENTS:
 		_expect(not ForestDirector.spots_of(entry[0]).is_empty(), "%s has a place for a moment" % entry[0])
 	for data: Dictionary in ForestDirector.SPOTS:
@@ -132,15 +186,50 @@ func _spots() -> void:
 					nearest = String(scene[0])
 			arc += 0.5
 		_expect(worst >= 0.0, "%s: every metre clear of the fixed scenes (the nearest, %s: %.1f m beyond its reach)" % [data["id"], nearest, worst])
-		var source: Vector2 = data["groan"]
-		var off: float = _distance_to(line, source)
-		var from_any: float = INF
-		for other: PackedVector2Array in routes.values():
-			from_any = minf(from_any, _distance_to(other, source))
-		_expect(off >= 15.0 and off <= 30.0 and from_any >= 10.0, "%s: a groan would come from %.0f m into the woods (%.0f m from any trail)" % [data["id"], off, from_any])
+		if data.has("groan"):
+			var source: Vector2 = data["groan"]
+			var off: float = _distance_to(line, source)
+			var from_any: float = INF
+			for other: PackedVector2Array in routes.values():
+				from_any = minf(from_any, _distance_to(other, source))
+			_expect(off >= 15.0 and off <= 30.0 and from_any >= 10.0, "%s: a groan would come from %.0f m into the woods (%.0f m from any trail)" % [data["id"], off, from_any])
+		if (data["kinds"] as Dictionary).has(ForestDirector.ANIMAL):
+			_animal_spot(data, line, from, to)
 	var exit: Dictionary = ForestDirector.spots_of("a_b")[0]
 	var end_from_a: float = _point_on(routes["walk"], float(exit["to"])).distance_to(A_CENTER)
 	_expect(end_from_a < ClearingSites.SWITCH_MIN_FROM_A - 2.0, "A to B's stretch ends %.1f m from A: before the camp can move (%.0f m)" % [end_from_a, ClearingSites.SWITCH_MIN_FROM_A])
+
+
+## An animal's spot: a trail of its own kept quiet (drawn before it); its crossings within reach of the stretch (a running lead past its end at most), each reaching 0.8 to 4 m into the
+## cover either side, and its whole run (out of the near cover, across and on into the far one) clear of the fixed scenes.
+func _animal_spot(data: Dictionary, line: PackedVector2Array, from: float, to: float) -> void:
+	var id: String = String(data["id"])
+	var names: Array[String] = []
+	for entry: Array in ForestDirector.SEGMENTS:
+		names.append(String(entry[0]))
+	var quiet_trail: String = String(data.get("quiet", ""))
+	_expect(names.has(quiet_trail) and names.find(quiet_trail) < names.find(String(data["segment"])), "%s keeps the %s trail quiet (a segment drawn before its own)" % [id, quiet_trail])
+	var animal: TrailAnimalCrossing = TrailAnimalCrossing.new()
+	var depth: float = animal.exit_depth
+	var lead: float = animal.lead_run.y
+	animal.free()
+	var crossings: Array = data.get("cross", [])
+	_expect(crossings.size() >= 3, "%s: %d crossings" % [id, crossings.size()])
+	for crossing: Vector3 in crossings:
+		var reach: bool = crossing.y >= 0.8 and crossing.y <= 4.0 and crossing.z >= 0.8 and crossing.z <= 4.0
+		var within: bool = crossing.x >= from and crossing.x <= to + lead
+		var middle: Vector2 = _point_on(line, crossing.x)
+		var tangent: Vector2 = (_point_on(line, crossing.x + 1.0) - _point_on(line, crossing.x - 1.0)).normalized()
+		var right: Vector2 = Vector2(-tangent.y, tangent.x)
+		var near: String = ""
+		var s: float = -(crossing.z + depth)
+		while s <= crossing.y + depth + 0.001:
+			var scene: String = ForestDirector.near_scene(middle + right * s)
+			if scene != "":
+				near = scene
+			s += 0.25
+		_expect(reach and within and near == "", "%s: the crossing %.0f m along (%.1f m right, %.1f m left) is within reach of its stretch and its run clear of the fixed scenes%s"
+			% [id, crossing.x, crossing.y, crossing.z, "" if near == "" else " (it reaches %s)" % near])
 
 
 func _point_on(line: PackedVector2Array, arc: float) -> Vector2:
@@ -191,7 +280,9 @@ func _run() -> void:
 	await _the_groan()
 	_cost()
 	await _wait(1.5)
-	_expect(follow.get_child_count() == 0 and shutter.get_child_count() == 0 and groan.get_child_count() == 0, "nothing is left behind (%d, %d, %d)" % [follow.get_child_count(), shutter.get_child_count(), groan.get_child_count()])
+	var animal: TrailAnimalCrossing = director.animal_crossing
+	_expect(follow.get_child_count() == 0 and shutter.get_child_count() == 0 and groan.get_child_count() == 0 and animal != null and animal.get_child_count() == 0,
+		"nothing is left behind (%d, %d, %d, %d)" % [follow.get_child_count(), shutter.get_child_count(), groan.get_child_count(), animal.get_child_count() if animal != null else -1])
 	var flashes: int = 0
 	for node: Node in get_tree().root.find_children("FlashBehind", "", true, false):
 		flashes += 1
@@ -248,6 +339,23 @@ func _old_saves() -> void:
 	SaveManager.set_state_value(&"puzzles", TrailFarShutter.KEY_DONE, false)
 	director.reload()
 	_expect((director.record["spots"] as Dictionary).is_empty() and int(director.record["played"]) == 0, "an older save without them: nothing spent")
+
+	# A save from before the animal: its record has no count for it.
+	director.restart(SEED)
+	var older: Dictionary = director.record.duplicate(true)
+	(older["kinds"] as Dictionary).erase(ForestDirector.ANIMAL)
+	(older["kinds"] as Dictionary)[ForestDirector.FOOTSTEPS] = 1
+	(older["spots"] as Dictionary)["house_trail_upper"] = "played:footsteps"
+	older["played"] = 1
+	var plan_then: String = str(director.plan)
+	SaveManager.set_state_value(&"puzzles", ForestDirector.KEY_STATE, older)
+	_expect(SaveManager.save_active_game() == OK, "a save from before the animal is written (no count for it)")
+	SaveManager.load_slot(1)
+	await _wait(0.2)
+	var counted: Dictionary = director.record["kinds"]
+	_expect(director.plan_seed() == SEED and str(director.plan) == plan_then and director.outcome("house_trail_upper") == "played:footsteps" and int(director.record["played"]) == 1
+		and int(counted.get(ForestDirector.ANIMAL, -1)) == 0, "loaded: the same seed and plan, what it had played kept, the animal at nought (%s)" % str(counted))
+	_expect(str(director.backpack()) == str(ForestDirector.backpack_for(SEED)), "and its backpack is its seed's (%s)" % str(director.backpack()))
 
 
 ## The story each North Trail spot needs (pure state, no walking): Train to A only on the first walk to A; A to B only leaving A with its photograph read and the tower's key, before the
@@ -431,10 +539,12 @@ func _the_groan() -> void:
 
 
 func _cost() -> void:
-	# Every segment's first spot open, her on one of the routes: the director's look, timed.
+	# Every segment's first spot open (with a moment of its own kinds), her on one of the routes: the director's look, timed.
 	director.restart(SEED)
 	for entry: Array in ForestDirector.SEGMENTS:
-		director.force(String(ForestDirector.spots_of(entry[0])[0]["id"]), ForestDirector.FOOTSTEPS)
+		var first: Dictionary = ForestDirector.spots_of(entry[0])[0]
+		var kinds: Dictionary = first["kinds"]
+		director.force(String(first["id"]), ForestDirector.FOOTSTEPS if kinds.has(ForestDirector.FOOTSTEPS) else String(kinds.keys()[0]))
 	var looks: int = 2000
 	var started: int = Time.get_ticks_usec()
 	for i: int in looks:

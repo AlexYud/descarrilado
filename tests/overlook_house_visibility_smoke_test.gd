@@ -59,7 +59,7 @@ func _ready() -> void:
 func _run() -> void:
 	# --- Low: the start, the cabin and the Overlook, by teleport, the walk in.
 	_stage = "low"
-	_expect(house != null and house.get_parent() == tower, "the house is the tower's (%s)" % (house.get_path() if house != null else "none"))
+	_expect(house != null and house.get_parent() == tower, "the house is the tower's (%s)" % (str(house.get_path()) if house != null else "none"))
 	_expect(not house.visible and not _eyes_in_cabin(0.0), "where the dream intro starts the house is not shown")
 	await _teleport(_cabin(), &"now")
 	_expect(house.visible, "teleported into the cabin, it is shown at once")

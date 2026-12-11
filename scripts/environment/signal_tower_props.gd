@@ -158,6 +158,7 @@ static func _draw_logbook_page(right: bool) -> ImageTexture:
 	rng.seed = 2109 if right else 1909
 
 	# The paper: drawn small and enlarged smooth. Yellowed toward the head, the foot and the fore edge (the gutter's side kept its colour), mottled.
+	@warning_ignore("integer_division")
 	var small: Image = Image.create(size.x / 5, size.y / 5, false, Image.FORMAT_RGB8)
 	var noise: FastNoiseLite = FastNoiseLite.new()
 	noise.seed = rng.randi()
@@ -202,6 +203,7 @@ static func _draw_logbook_page(right: bool) -> ImageTexture:
 	for title: Vector2i in [Vector2i(20, 24), Vector2i(150, 60), Vector2i(size.x - 38, 26)]:
 		image.fill_rect(Rect2i(title.x, 26, title.y, 5), print_ink.lerp(fresh, 0.35))
 	var row_top: int = head + 18
+	@warning_ignore("integer_division")
 	var rows: int = (size.y - 24 - row_top) / LOGBOOK_ROW + 1
 	for row: int in rows:
 		var y: int = row_top + row * LOGBOOK_ROW
@@ -246,6 +248,7 @@ static func _draw_logbook_page(right: bool) -> ImageTexture:
 static func _rule(image: Image, from: Vector2i, to: Vector2i, color: Color, alpha: float) -> void:
 	var length: int = maxi(absi(to.x - from.x), absi(to.y - from.y))
 	for i: int in length + 1:
+		@warning_ignore("integer_division")
 		var at: Vector2i = from + (to - from) * i / maxi(length, 1)
 		image.set_pixelv(at, image.get_pixelv(at).lerp(color, alpha))
 

@@ -159,16 +159,16 @@ static func first_walk_to_a() -> bool:
 	return not bool(SaveManager.get_state_value(&"collectibles", ClearingSites.KEY_ITEM_ID, false))
 
 
-func _on_poll(position: Vector3, at: Vector2) -> void:
+func _on_poll(player_at: Vector3, at: Vector2) -> void:
 	if _a_center == Vector2.INF:
 		_a_center = _find_a_center()
-	if Vector2(position.x, position.z).distance_to(_a_center) <= a_reached_radius:
+	if Vector2(player_at.x, player_at.z).distance_to(_a_center) <= a_reached_radius:
 		# She has reached A: the first walk toward it is over, whatever happened on the way.
 		mark_done()
 		state = State.OVER
 		return
 	if at.y <= corridor:
-		_record(position)
+		_record(player_at)
 	else:
 		_crumbs.clear()
 
@@ -221,9 +221,9 @@ func _tick(delta: float) -> void:
 	_clock += delta
 	var player: CharacterBody3D = find_player() as CharacterBody3D
 	var free: bool = player != null and player_is_free(player)
-	var position: Vector3 = player.global_position if player != null else _last_position
-	var jumped: bool = player != null and position.distance_to(_last_position) > TELEPORT_SLACK + TELEPORT_SPEED * delta
-	_last_position = position
+	var player_at: Vector3 = player.global_position if player != null else _last_position
+	var jumped: bool = player != null and player_at.distance_to(_last_position) > TELEPORT_SLACK + TELEPORT_SPEED * delta
+	_last_position = player_at
 
 	if state == State.ARMED:
 		if player == null or jumped:
@@ -233,8 +233,8 @@ func _tick(delta: float) -> void:
 			# (A map, a dialogue, a cinematic: no stop of hers while it lasts; still armed after it, unless it has taken her off the stretch.)
 			_still_for = 0.0
 			return
-		_record(position)
-		var at: Vector2 = project(Vector2(position.x, position.z))
+		_record(player_at)
+		var at: Vector2 = project(Vector2(player_at.x, player_at.z))
 		if at.x >= _end_arc or at.x < trigger_arc - disarm_back or at.y > corridor + 3.0:
 			_disarm(&"passed")
 			return
@@ -326,8 +326,8 @@ func _on_ground(point: Vector2, body_y: float) -> Vector3:
 	return Vector3(point.x, ground_at(point, body_y - FEET_BELOW) + STEP_ABOVE_GROUND, point.y)
 
 
-func _record(position: Vector3) -> void:
-	var flat: Vector2 = Vector2(position.x, position.z)
+func _record(player_at: Vector3) -> void:
+	var flat: Vector2 = Vector2(player_at.x, player_at.z)
 	if not _crumbs.is_empty():
 		var last: Vector3 = _crumbs[_crumbs.size() - 1]
 		var gap: float = flat.distance_to(Vector2(last.x, last.z))
@@ -335,7 +335,7 @@ func _record(position: Vector3) -> void:
 			return
 		if gap > CRUMB_BREAK:
 			_crumbs.clear()
-	_crumbs.append(_on_ground(flat, position.y))
+	_crumbs.append(_on_ground(flat, player_at.y))
 	if _crumbs.size() > MAX_CRUMBS:
 		_crumbs.remove_at(0)
 

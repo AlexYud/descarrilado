@@ -134,13 +134,13 @@ func _ready() -> void:
 	controls.add_child(bar)
 
 
-func _label(text: String, variation: String = "", wrap: bool = false) -> Label:
+func _label(text: String, variation: String = "", wrapped: bool = false) -> Label:
 	var label: Label = Label.new()
 	label.text = text
 	if variation != "":
 		label.theme_type_variation = StringName(variation)
 
-	if wrap:
+	if wrapped:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(500, 0)
 

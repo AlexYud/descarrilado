@@ -272,7 +272,6 @@ var _plan_kind: int = 0
 var _knob_curve: GestureCurve = null
 var _knob_turned: bool = false
 var _push_scale: float = 1.0
-var _look_target: Vector3 = Vector3.ZERO
 var _knobs: Dictionary = {}
 var _rest: Dictionary = {}
 var _disturbed: bool = false

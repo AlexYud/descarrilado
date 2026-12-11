@@ -8,7 +8,9 @@ extends Node
 ## of her steps; one click and one flash from 4 to 6 units behind her, a spot pointed on past her that casts only her stand-in's shadow (the stand-in drawn for shadows only, on its own
 ## layer, at her feet; every other light's caster mask without that layer for the flash and given back exactly after); nothing left behind; the tower untouched. The moments are directed
 ## (no line and no key of their own, idle between turns), none starts on a teleport into its place, none starts again on walking back, and what became of each stays through a save and a
-## load. Run it as a scene (it needs a renderer: not `--headless`); it quits by itself with a non-zero exit code on failure.
+## load. The scene also holds the animal crossing the trail (`TrailAnimalCrossing`) and the backpack with the tree of its photograph (`TrailBackpack`): each has a test of its own; here,
+## only that they are the scene's only other things, that the animal is directed and idle like the rest, and that the moments themselves add no body and nothing to see. Run it as a
+## scene (it needs a renderer: not `--headless`); it quits by itself with a non-zero exit code on failure.
 
 const DREAM_INTRO: String = "res://scenes/cinematics/dream_intro.tscn"
 const ENCOUNTERS: String = "res://scenes/levels/trail_encounters.tscn"
@@ -72,14 +74,30 @@ func _run() -> void:
 	shutter = root.get_node("FarShutter") as TrailFarShutter
 	groan = root.get_node("TreeGroan") as TrailTreeGroan
 	director = root.get_node("ForestDirector") as ForestDirector
-	_expect(follow != null and shutter != null and groan != null and director != null, "the three moments and their director are there")
-	if follow == null or shutter == null or groan == null or director == null:
+	var animal: TrailAnimalCrossing = root.get_node_or_null("AnimalCrossing") as TrailAnimalCrossing
+	var backpack: Node3D = root.get_node_or_null("Backpack") as Node3D
+	_expect(follow != null and shutter != null and groan != null and animal != null and director != null, "the four moments and their director are there")
+	if follow == null or shutter == null or groan == null or animal == null or director == null:
 		return
-	_expect(root.get_child_count() == 4 and root.get_node_or_null("BenchCreak") == null, "and nothing else: no bench (%d children)" % root.get_child_count())
-	_expect(root.find_children("*", "StaticBody3D", true, false).is_empty() and root.find_children("*", "MeshInstance3D", true, false).is_empty(), "the encounters add no body and nothing to see")
-	_expect(follow.directed and shutter.directed and groan.directed, "all three are directed (no line and no key of their own)")
-	_expect(not follow.is_processing() and not shutter.is_processing() and not groan.is_processing(), "idle between turns: none of them looks for a line")
-	_expect(director.follow_steps == follow and director.far_shutter == shutter and director.tree_groan == groan, "the director plays the scene's own three")
+	var names: Array[String] = []
+	for child: Node in root.get_children():
+		names.append(String(child.name))
+	names.sort()
+	var expected: Array[String] = ["AnimalCrossing", "Backpack", "FarShutter", "FollowSteps", "ForestDirector", "LandmarkFernA", "LandmarkFernB", "LandmarkTree", "LandmarkTrunk", "TreeGroan"]
+	_expect(names == expected and root.get_node_or_null("BenchCreak") == null, "and nothing else: the backpack and the tree of its photograph, no bench (%s)" % ", ".join(names))
+	var bare: bool = true
+	for moment: Node in [follow, shutter, groan, animal]:
+		if not moment.find_children("*", "CollisionObject3D", true, false).is_empty() or not moment.find_children("*", "GeometryInstance3D", true, false).is_empty():
+			bare = false
+	_expect(bare, "the moments add no body and nothing to see while they wait")
+	var strays: Array[String] = []
+	for body: Node in root.find_children("*", "StaticBody3D", true, false):
+		if not (backpack != null and backpack.is_ancestor_of(body)) and String(body.name) != "LandmarkTrunk":
+			strays.append(String(body.get_path()))
+	_expect(strays.is_empty(), "the only bodies are the backpack's and the landmark tree's trunk %s" % str(strays))
+	_expect(follow.directed and shutter.directed and groan.directed and animal.directed, "all four are directed (no line and no key of their own)")
+	_expect(not follow.is_processing() and not shutter.is_processing() and not groan.is_processing() and not animal.is_processing(), "idle between turns: none of them looks for a line")
+	_expect(director.follow_steps == follow and director.far_shutter == shutter and director.tree_groan == groan and director.animal_crossing == animal, "the director plays the scene's own four")
 	_expect(not director.groan_enabled, "the groan is off (its recording reads as furniture)")
 	movement.footstep.connect(func(_sprint: bool, _strength: float) -> void: _her_steps.append(_now()))
 	follow.began.connect(func() -> void: _began.append(_now()))
@@ -360,8 +378,8 @@ func _persistence() -> void:
 	again.name = "TrailEncountersReloaded"
 	level.get_node("Scenery").add_child(again)
 	await _wait(0.3)
-	for name: String in ["FollowSteps", "FarShutter", "TreeGroan"]:
-		_expect(not again.get_node(name).is_processing(), "after a load, %s waits for nothing" % name)
+	for node_name: String in ["FollowSteps", "FarShutter", "TreeGroan", "AnimalCrossing"]:
+		_expect(not again.get_node(node_name).is_processing(), "after a load, %s waits for nothing" % node_name)
 	var other: ForestDirector = again.get_node("ForestDirector") as ForestDirector
 	_expect(other.plan_seed() == seed_before and other.outcome("north_tower_rise") == "played:flash", "a director made after the load reads the same record")
 	again.queue_free()

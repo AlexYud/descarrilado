@@ -151,12 +151,12 @@ func _look(elapsed: float) -> void:
 		_return_from = -1.0
 		return
 
-	var position: Vector3 = player.global_position
-	var jumped: bool = _has_last and position.distance_to(_last_position) > TELEPORT_SLACK + TELEPORT_SPEED * elapsed
-	_last_position = position
+	var player_at: Vector3 = player.global_position
+	var jumped: bool = _has_last and player_at.distance_to(_last_position) > TELEPORT_SLACK + TELEPORT_SPEED * elapsed
+	_last_position = player_at
 	_has_last = true
-	var at: Vector2 = project(Vector2(position.x, position.z))
-	_on_poll(position, at)
+	var at: Vector2 = project(Vector2(player_at.x, player_at.z))
+	_on_poll(player_at, at)
 	if is_done():
 		set_process(false)
 		return
