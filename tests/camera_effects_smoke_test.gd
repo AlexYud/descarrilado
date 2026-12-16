@@ -90,6 +90,35 @@ func _check_motion(player: CharacterBody3D) -> void:
 		await get_tree().process_frame
 	_expect(not blur.visible, "a slow turn stays sharp")
 
+	# A cut: the view jumps 35 degrees in one frame (as the payphone's cut to the town does). Untold, the blur takes it for a very fast turn and
+	# smears the frames after it; told (`notify_cut`), the first frame and those after it are sharp.
+	var camera: Camera3D = player.get_node("Head/Camera3D")
+	await _wait(0.4)
+	var before: Vector3 = -camera.global_basis.z
+	player.rotation.y += deg_to_rad(35.0)
+	var jump: float = blur._screen_shift(camera, before).length()
+	_expect(jump > 0.1 and jump < blur.cut_threshold, "a 35-degree jump in one frame is under the blur's own cut threshold (%.2f of the screen, threshold %.2f)" % [jump, blur.cut_threshold])
+	var untold: Vector2 = await _largest_blur(blur, 4)
+	_expect(untold.x > 0.0 and untold.y > 0.01, "untold, the jump is smeared like a very fast turn (%.3f)" % untold.y)
+	await _wait(0.4)
+	_expect(not blur.visible, "and the smear clears")
+
+	player.rotation.y += deg_to_rad(35.0)
+	blur.notify_cut()
+	var told: Vector2 = await _largest_blur(blur, 8)
+	_expect(told.x == 0.0 and told.y < 0.0004, "told it is a cut, the first frame after it and the next ones are sharp (largest smear %.4f)" % told.y)
+
+	# Turns after the cut are as they were: a slow one stays sharp, a quick one is smeared.
+	for i in 30:
+		player.rotation.y += deg_to_rad(0.1)
+		await get_tree().process_frame
+	_expect(not blur.visible, "after the cut a slow turn still stays sharp")
+	for i in 12:
+		player.rotation.y += deg_to_rad(4.0)
+		await get_tree().process_frame
+	_expect(blur.visible, "and a quick turn is still blurred")
+	await _wait(0.4)
+
 	GameSettings.set_motion_blur_enabled(false, false)
 	for i in 12:
 		player.rotation.y += deg_to_rad(4.0)
@@ -115,6 +144,17 @@ func _check_options_panel() -> void:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+
+
+## Over the next `frames` frames: whether the blur was drawn on any of them (x: 1 or 0) and the largest smear it held (y, screen fractions).
+func _largest_blur(blur: MotionBlurController, frames: int) -> Vector2:
+	var shown: float = 0.0
+	var smear: float = 0.0
+	for i in frames:
+		await get_tree().process_frame
+		shown = maxf(shown, 1.0 if blur.visible else 0.0)
+		smear = maxf(smear, blur._smoothed.length())
+	return Vector2(shown, smear)
 
 
 func _expect(condition: bool, message: String) -> void:

@@ -10,6 +10,10 @@ class_name OrelhaoModel
 ##
 ## The model's file frame to ours (see `file_to_model`): the booth faces +X in the file, so it is turned a quarter round about Y; the unit's front
 ## (file x 0.355) is put at z -0.294 and the unit's middle (file y 1.378) is at the height it has in the file.
+##
+## The unit stands on a mount of its own (`unit_mount`, see `UNIT_SCALE`), a little larger than the model has it and a little nearer the shell's open
+## side, so that it reads from where the player stands to use it. Everything that belongs to it rides on the mount, so the positions below are in the
+## mount's frame: the model's frame, as the unit was in it.
 
 const BOOTH_SCENE: PackedScene = preload("res://assets/models/interactables/miscellaneous/big_ear/big_ear.glb")
 const HANDSET_SCENE: PackedScene = preload("res://assets/models/interactables/miscellaneous/big_ear/big_ear_phone.glb")
@@ -19,24 +23,38 @@ const FILE_SHIFT: Vector3 = Vector3(0.0, 0.0, -0.649)
 ## The handset's cord port in the file frame: the bottom end of the handset, as it hangs on its hook (the file has the handset in place).
 const HANDSET_PORT_IN_FILE: Vector3 = Vector3(0.372, 1.267, 0.074)
 
-## The unit's front, in this model's space: its middle (file x 0.355, y 1.378, z 0.009).
+## The surfaces of the booth's model that make the unit (its case, display strip, keypad, cradle and details): they are lifted off the booth's mesh
+## onto the mount (`_lift_unit`); the post and the shell stay.
+const UNIT_SURFACES: Array[String] = ["big_ear_phone_holder", "big_ear_phone_case", "big_ear_phone_case_display", "big_ear_phone_case_detail", "dials"]
+## The mount: the unit (with its handset, coin slot and cord) this much larger than the model has it, about the middle of its back (`UNIT_PIVOT`, on
+## the shell's inner wall), then moved `UNIT_LIFT` toward the shell's open side. Seen from the close-up camera the handset is about a fifth of the
+## picture's height instead of a sixth, with the camera, the lens and the shell as they were. The model has the unit's top corners a few
+## centimetres inside the shell; on the mount they just meet its inner wall, and the rest of its back stands off the wall where the wall curves away.
+const UNIT_SCALE: float = 1.15
+const UNIT_PIVOT: Vector3 = Vector3(-0.009, 1.378, -0.38)
+const UNIT_LIFT: Vector3 = Vector3(0.0, 0.0, 0.05)
+
+## The unit's front (mount frame): its middle (file x 0.355, y 1.378, z 0.009).
 const PLATE_CENTER: Vector3 = Vector3(-0.009, 1.378, -0.294)
 ## The plate is the frame the coin slot is drawn in, scaled so that the token (its inventory model) is the size it was.
 const PLATE_SCALE: float = 0.74
-## Where the receiver's cord port hangs when it is off its hook, in the model's space, directly below where the cord leaves the unit.
+## Where the receiver's cord port hangs when it is off its hook, below where the cord leaves the unit. Unlike the others this is in the model's
+## frame, not the mount's: the handset hangs where it always has in the shell (`get_receiver_home`).
 const RECEIVER_HOME: Vector3 = Vector3(-0.074, 1.03, -0.33)
-## Where it sits on its hook: the earpiece in the fork at the top of the unit's left side and the cord port (at the bottom) just above the
-## cord outlet. The handset is turned upside down against its hanging pose.
+## Where it sits on its hook (mount frame): the earpiece in the fork at the top of the unit's left side and the cord port (at the bottom) just
+## above the cord outlet. The handset is turned upside down against its hanging pose.
 const HOOK_POSITION: Vector3 = Vector3(-0.074, 1.267, -0.277)
-## Where the cord leaves the unit: its underside, under the handset.
+## Where the cord leaves the unit (mount frame): its underside, under the handset.
 const CORD_OUTLET: Vector3 = Vector3(-0.074, 1.229, -0.33)
 ## The coin slot's housing (in plate space), standing on the unit's top over the keypad column, and the top of its slit.
 const SLOT_POSITION: Vector3 = Vector3(0.066, 0.24, 0.0)
 const SLOT_TOP_Y: float = 0.275
-## The unit's display strip in the model's space, and the material name it has in the model.
+## The unit's display strip (mount frame), and the material name it has in the model.
 const DISPLAY_POSITION: Vector3 = Vector3(0.047, 1.478, -0.27)
 const DISPLAY_MATERIAL: String = "big_ear_phone_case_display"
 
+## The unit's mount (`UNIT_SCALE`): the unit's model, the plate, the receiver, the cord's outlet and the indicator are on it.
+var unit_mount: Node3D = null
 var plate: Node3D = null
 ## Pivots at the receiver's cord port; the handset hangs below it.
 var receiver: Node3D = null
@@ -91,7 +109,13 @@ func _build() -> void:
 	booth.name = "Booth"
 	booth.transform = Transform3D(Basis(Vector3.UP, -PI * 0.5), FILE_SHIFT)
 	add_child(booth)
-	_make_display_indicator(booth)
+
+	unit_mount = Node3D.new()
+	unit_mount.name = "Unit"
+	unit_mount.transform = Transform3D(Basis.from_scale(Vector3.ONE * UNIT_SCALE), UNIT_PIVOT + UNIT_LIFT - UNIT_PIVOT * UNIT_SCALE)
+	add_child(unit_mount)
+	_lift_unit(booth)
+	_make_display_indicator()
 
 	_build_plate()
 	_build_receiver()
@@ -108,15 +132,58 @@ func _build() -> void:
 	add_child(fill)
 
 
+## Moves the unit's surfaces (`UNIT_SURFACES`) off the booth's mesh onto the mount: the booth keeps a copy of its mesh without them (the post and the
+## shell) and a copy with only them goes on the mount, where the unit was in the booth (the model's own mesh, shared by every booth, is untouched).
+func _lift_unit(booth: Node3D) -> void:
+	for node: Node in booth.find_children("*", "MeshInstance3D", true, false):
+		var instance: MeshInstance3D = node as MeshInstance3D
+		var source: ArrayMesh = instance.mesh as ArrayMesh
+		if source == null:
+			continue
+
+		var kept: ArrayMesh = ArrayMesh.new()
+		var lifted: ArrayMesh = ArrayMesh.new()
+		for surface: int in source.get_surface_count():
+			var material: Material = source.surface_get_material(surface)
+			var into: ArrayMesh = lifted if material != null and UNIT_SURFACES.has(material.resource_name) else kept
+			into.add_surface_from_arrays(source.surface_get_primitive_type(surface), source.surface_get_arrays(surface))
+			into.surface_set_material(into.get_surface_count() - 1, material)
+			into.surface_set_name(into.get_surface_count() - 1, source.surface_get_name(surface))
+
+		if lifted.get_surface_count() == 0:
+			continue
+
+		instance.mesh = kept
+		var unit_model: MeshInstance3D = MeshInstance3D.new()
+		unit_model.name = "UnitModel"
+		unit_model.mesh = lifted
+		unit_model.cast_shadow = instance.cast_shadow
+		unit_model.layers = instance.layers
+		unit_model.gi_mode = instance.gi_mode
+		unit_model.transform = booth.transform * _transform_below(booth, instance)
+		unit_mount.add_child(unit_model)
+
+
+## `node`'s transform in the frame of `root`, one of its ancestors.
+static func _transform_below(root: Node3D, node: Node3D) -> Transform3D:
+	var result: Transform3D = Transform3D.IDENTITY
+	var current: Node3D = node
+	while current != null and current != root:
+		result = current.transform * result
+		current = current.get_parent() as Node3D
+
+	return result
+
+
 ## The unit's display strip is the indicator: its material is replaced by one that glows red (and green after).
-func _make_display_indicator(booth: Node3D) -> void:
+func _make_display_indicator() -> void:
 	_indicator_material = StandardMaterial3D.new()
 	_indicator_material.albedo_color = Color(0.5, 0.02, 0.02)
 	_indicator_material.emission_enabled = true
 	_indicator_material.emission = Color(0.95, 0.05, 0.04)
 	_indicator_material.emission_energy_multiplier = 1.6
 	_indicator_material.roughness = 0.2
-	for node: Node in booth.find_children("*", "MeshInstance3D", true, false):
+	for node: Node in unit_mount.find_children("*", "MeshInstance3D", true, false):
 		var instance: MeshInstance3D = node as MeshInstance3D
 		for surface: int in instance.mesh.get_surface_count():
 			var material: Material = instance.mesh.surface_get_material(surface)
@@ -129,7 +196,7 @@ func _make_display_indicator(booth: Node3D) -> void:
 	indicator_light.light_color = Color(1.0, 0.1, 0.06)
 	indicator_light.light_energy = 0.4
 	indicator_light.omni_range = 0.35
-	add_child(indicator_light)
+	unit_mount.add_child(indicator_light)
 
 
 ## The frame of the coin slot (on the unit's front, in plate units), the slot's housing with its slit and the flap behind it, and the cord's outlet.
@@ -138,7 +205,7 @@ func _build_plate() -> void:
 	plate.name = "Plate"
 	plate.position = PLATE_CENTER
 	plate.scale = Vector3.ONE * PLATE_SCALE
-	add_child(plate)
+	unit_mount.add_child(plate)
 
 	var black: StandardMaterial3D = HouseProps.material(Color(0.02, 0.02, 0.025), 0.8)
 	var housing: StandardMaterial3D = HouseProps.material(Color(0.1, 0.1, 0.11), 0.5, 0.6)
@@ -158,7 +225,7 @@ func _build_plate() -> void:
 	cord_anchor = Node3D.new()
 	cord_anchor.name = "CordAnchor"
 	cord_anchor.position = CORD_OUTLET
-	add_child(cord_anchor)
+	unit_mount.add_child(cord_anchor)
 
 
 ## The handset, hanging by its cord from the port at its bottom end (as it sits on its hook, turned upside down): the model with its port at the
@@ -167,7 +234,7 @@ func _build_receiver() -> void:
 	receiver = Node3D.new()
 	receiver.name = "Receiver"
 	receiver.transform = get_hook_pose()
-	add_child(receiver)
+	unit_mount.add_child(receiver)
 
 	# In the receiver's own frame the port is the origin and the handset hangs below it (the hanging pose is the identity); the model has it on
 	# its hook, so it is turned over (half a round about X) after the quarter turn of the whole booth.
@@ -177,12 +244,13 @@ func _build_receiver() -> void:
 	handset.transform = Transform3D(turn, -(turn * HANDSET_PORT_IN_FILE))
 	receiver.add_child(handset)
 
+	# The cord is built in the world's units (it is top level), so it is given the mount's size by hand.
 	cord = CoiledCord.new()
 	cord.name = "Cord"
-	cord.rest_length = 0.34
+	cord.rest_length = 0.34 * UNIT_SCALE
 	cord.turns = 24.0
-	cord.coil_radius = 0.0125
-	cord.wire_radius = 0.0048
+	cord.coil_radius = 0.0125 * UNIT_SCALE
+	cord.wire_radius = 0.0048 * UNIT_SCALE
 	cord.color = Color(0.62, 0.63, 0.66)
 	add_child(cord)
 	# The cord's far end is the receiver's port (the pivot itself).
@@ -209,7 +277,7 @@ func set_fill_scale(lamp_level: float) -> void:
 		face_fill.light_energy = 0.55 * lerpf(0.0, 1.0, clampf(lamp_level, 0.0, 1.0))
 
 
-## The receiver's pose on its hook, in this model's space: upside down (a half turn about X,
+## The receiver's pose on its hook, in the mount's frame: upside down (a half turn about X,
 ## so its back faces out).
 func get_hook_pose() -> Transform3D:
 	return Transform3D(Basis(Vector3.RIGHT, PI), HOOK_POSITION)
@@ -229,9 +297,12 @@ func let_hang() -> void:
 	sway_enabled = true
 
 
-## The receiver's hanging pose, in this model's space (off the hook, by its cord).
+## The receiver's hanging pose, in the mount's frame (off the hook, by its cord): its port where it has always hung in the shell (`RECEIVER_HOME`, in
+## the model's frame), a little behind the cord's outlet on the mount. The bottom of the shell takes the lower end of the hanging handset in as it
+## always has; hung from under the outlet instead (nearer the shell's lip) its earpiece would show through the lip as it swings.
 func get_receiver_home() -> Transform3D:
-	return Transform3D(Basis.IDENTITY, RECEIVER_HOME)
+	var mount: Transform3D = unit_mount.transform if unit_mount != null else Transform3D.IDENTITY
+	return Transform3D(Basis.IDENTITY, mount.affine_inverse() * RECEIVER_HOME)
 
 
 ## Sets the indicator red (false) or green (true). With `animate` it blinks once

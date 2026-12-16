@@ -633,6 +633,11 @@ func pick_up_receiver() -> void:
 
 	_view_camera.global_transform = _call_base
 	_view_camera.fov = shot_fov
+	# A cut, not a turn: the motion blur would take the jump (35 degrees in one frame, under its own cut threshold) for a very fast turn
+	# and smear the first frames of the town.
+	var motion_blur: MotionBlurController = _player.get("motion_blur") as MotionBlurController if _player != null else null
+	if motion_blur != null:
+		motion_blur.notify_cut()
 	_in_call_view = true
 	call_view_started.emit()
 	_start_zoom()

@@ -1310,42 +1310,29 @@ func move_cup_to_seat() -> void:
 	cup.rotation_degrees = Vector3(0.0, 31.0, 0.0)
 
 
-## A hurricane lantern on the memory table (the table with the recorder and the album), lit: a glass with a flame in it and a warm light of its own, so
-## that the table can be seen from the trail like the fire can. It stays lit when the fire goes out at the end of the memory.
+## A hurricane lantern on the memory table (the table with the recorder and the album), lit: the lantern model (`HouseProps.add_oil_lamp`) with its
+## globe glowing, a flame in it and a warm light of its own, so that the table can be seen from the trail like the fire can. It stays lit when the fire
+## goes out at the end of the memory.
 func _build_camp_lantern() -> void:
 	var table: Node3D = get_parent().get_node_or_null("Scenery/CampTable") as Node3D if get_parent() != null else null
 	if table == null:
 		return
 
-	var iron: StandardMaterial3D = HouseProps.material(Color(0.08, 0.08, 0.09), 0.5, 0.6)
 	lantern = Node3D.new()
 	lantern.name = "CampLantern"
 	lantern.position = LANTERN_ON_MEMORY_TABLE
 	table.add_child(lantern)
-	HouseProps.add_cylinder(lantern, "Base", 0.058, 0.02, Vector3(0.0, 0.01, 0.0), iron)
-	HouseProps.add_cylinder(lantern, "Fuel", 0.04, 0.03, Vector3(0.0, 0.035, 0.0), HouseProps.material(Color(0.55, 0.5, 0.35), 0.5, 0.6))
-	var glass: StandardMaterial3D = HouseProps.material(Color(1.0, 0.8, 0.5), 0.3)
-	glass.emission_enabled = true
-	glass.emission = Color(1.0, 0.68, 0.32)
-	glass.emission_energy_multiplier = LANTERN_GLASS_GLOW
-	lantern_glass_material = glass
-	HouseProps.add_cylinder(lantern, "Glass", 0.046, 0.13, Vector3(0.0, 0.115, 0.0), glass)
-	for rib: int in 4:
-		var around: float = deg_to_rad(45.0 + 90.0 * float(rib))
-		HouseProps.add_cylinder(lantern, "Rib", 0.004, 0.14, Vector3(sin(around) * 0.049, 0.115, cos(around) * 0.049), iron)
-
-	HouseProps.add_cylinder(lantern, "Top", 0.062, 0.022, Vector3(0.0, 0.192, 0.0), iron)
-	HouseProps.add_cylinder(lantern, "Chimney", 0.02, 0.035, Vector3(0.0, 0.22, 0.0), iron)
-	HouseProps.add_ring(lantern, "Bail", 0.052, 0.058, Vector3(0.0, 0.225, 0.0), iron)
+	lantern_glass_material = HouseProps.lantern_globe_material(LANTERN_GLASS_GLOW)
+	HouseProps.add_oil_lamp(lantern, lantern_glass_material, 35.0)
 	var flame: StandardMaterial3D = HouseProps.material(Color(1.0, 0.95, 0.7), 0.3)
 	flame.emission_enabled = true
 	flame.emission = Color(1.0, 0.85, 0.5)
 	flame.emission_energy_multiplier = 4.0
-	lantern_flame = HouseProps.add_cylinder(lantern, "Flame", 0.01, 0.045, Vector3(0.0, 0.09, 0.0), flame)
+	lantern_flame = HouseProps.add_cylinder(lantern, "Flame", 0.01, 0.045, Vector3(0.0, HouseProps.OIL_LAMP_GLOBE_Y - 0.018, 0.0), flame)
 
 	lantern_light = OmniLight3D.new()
 	lantern_light.name = "Light"
-	lantern_light.position = Vector3(0.0, 0.12, 0.0)
+	lantern_light.position = Vector3(0.0, HouseProps.OIL_LAMP_GLOBE_Y, 0.0)
 	lantern_light.light_color = Color(1.0, 0.7, 0.4)
 	lantern_light.light_energy = LANTERN_LIGHT_ENERGY
 	lantern_light.light_specular = 0.25
@@ -1353,7 +1340,6 @@ func _build_camp_lantern() -> void:
 	lantern_light.omni_attenuation = 1.3
 	lantern_light.shadow_enabled = false
 	lantern.add_child(lantern_light)
-	_merge_by_material(lantern, [&"Glass", &"Flame"], false)
 
 
 ## Puts every light of the camp that is not the fire out at once (the fire does it itself): the lantern (its light, glass and flame), They stay out. (The camp's own ending no longer calls it: only the fire goes out there.)

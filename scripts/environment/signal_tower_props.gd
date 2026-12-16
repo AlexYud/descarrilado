@@ -778,36 +778,23 @@ func _build_cabin_lighting(cabin: Node3D) -> void:
 	_build_camera_traces(cabin)
 
 
-## A hurricane lantern on the desk, turned down low, as someone left it: the same design as the camp's (`FigClearingProps`), a smaller light. It is what the room is lit by when the player comes in: a warm pool on the desk
-## and the log book, the telegraph catching it, and the window's end of the room just reached.
+## A hurricane lantern on the desk, turned down low, as someone left it: the same lantern model as the camp's (`HouseProps.add_oil_lamp`), a smaller light. It is what the room is lit by when the player comes in: a warm pool on
+## the desk and the log book, the telegraph catching it, and the window's end of the room just reached.
 func _build_desk_lantern(cabin: Node3D) -> void:
 	var lantern: Node3D = Node3D.new()
 	lantern.name = "DeskLantern"
 	lantern.position = LANTERN_AT
 	cabin.add_child(lantern)
-	var iron: StandardMaterial3D = HouseProps.material(Color(0.08, 0.08, 0.09), 0.5, 0.6)
-	HouseProps.add_cylinder(lantern, "Base", 0.058, 0.02, Vector3(0.0, 0.01, 0.0), iron)
-	HouseProps.add_cylinder(lantern, "Fuel", 0.04, 0.03, Vector3(0.0, 0.035, 0.0), HouseProps.material(Color(0.55, 0.5, 0.35), 0.5, 0.6))
-	var glass: StandardMaterial3D = HouseProps.material(Color(1.0, 0.8, 0.5), 0.3)
-	glass.emission_enabled = true
-	glass.emission = Color(1.0, 0.66, 0.3)
-	glass.emission_energy_multiplier = 1.5
-	HouseProps.add_cylinder(lantern, "Glass", 0.046, 0.13, Vector3(0.0, 0.115, 0.0), glass)
-	for rib: int in 4:
-		var around: float = deg_to_rad(45.0 + 90.0 * float(rib))
-		HouseProps.add_cylinder(lantern, "Rib", 0.004, 0.14, Vector3(sin(around) * 0.049, 0.115, cos(around) * 0.049), iron)
-	HouseProps.add_cylinder(lantern, "Top", 0.062, 0.022, Vector3(0.0, 0.192, 0.0), iron)
-	HouseProps.add_cylinder(lantern, "Chimney", 0.02, 0.035, Vector3(0.0, 0.22, 0.0), iron)
-	HouseProps.add_ring(lantern, "Bail", 0.052, 0.058, Vector3(0.0, 0.225, 0.0), iron)
+	HouseProps.add_oil_lamp(lantern, HouseProps.lantern_globe_material(2.2, Color(1.0, 0.66, 0.3)), -70.0)
 	var flame: StandardMaterial3D = HouseProps.material(Color(1.0, 0.9, 0.6), 0.3)
 	flame.emission_enabled = true
 	flame.emission = Color(1.0, 0.8, 0.45)
 	flame.emission_energy_multiplier = 2.2
-	HouseProps.add_cylinder(lantern, "Flame", 0.008, 0.03, Vector3(0.0, 0.075, 0.0), flame)
-	HouseProps.add_solid(lantern, "Solid", Vector3(0.12, 0.2, 0.12), Vector3(0.0, 0.1, 0.0))
+	HouseProps.add_cylinder(lantern, "Flame", 0.008, 0.03, Vector3(0.0, HouseProps.OIL_LAMP_GLOBE_Y - 0.02, 0.0), flame)
+	HouseProps.add_solid(lantern, "Solid", Vector3(0.13, 0.29, 0.13), Vector3(0.0, 0.145, 0.0))
 	lantern_light = OmniLight3D.new()
 	lantern_light.name = "Light"
-	lantern_light.position = Vector3(0.0, 0.12, 0.0)
+	lantern_light.position = Vector3(0.0, HouseProps.OIL_LAMP_GLOBE_Y, 0.0)
 	lantern_light.light_color = Color(1.0, 0.68, 0.38)
 	lantern_light.light_energy = LANTERN_ENERGY
 	# No specular: the floorboards are glossy, and seen from the floor (the fall shot, Juliana on her back) the lantern on the desk under the window made a soft bright blob on them that slid across the floor as the camera moved

@@ -7,7 +7,8 @@ extends Node
 ## whisper behind the head, the crying stops, Juliana turns round scared, the girl is gone when she turns
 ## back, she searches with the flashlight and turns to the exit), the walk to the black corridor door (the player's own), the head that swings in, the fall, the crawl, the struggle that cannot
 ## be won, the hands and the title card and the save. Run it as a scene; it quits by itself with a non-zero exit code on failure.
-## Then it checks the finale is wired into the real dream intro scene, and (there) where the cutscene begins when the player looks at the girl and when not.
+## Then it checks the finale is wired into the real dream intro scene (the wagon has Sophia's letter and the 0412 ticket at the start of the dream and
+## not in the finale), and (there) where the cutscene begins when the player looks at the girl and when not.
 ## The door's end keeps to the riser's clock (`FinaleDoorScene.scare_clock`): the struggle, the black and the title come on it whatever keys are pressed.
 
 const TEST_SAVE_DIRECTORY: String = "res://.godot/codex_dream_finale_smoke"
@@ -571,6 +572,20 @@ func _check_real_scene() -> void:
 	_expect(finale.wagon.get_node_or_null("Lights") != null, "the wagon has its lights")
 	_expect(finale.night.get("blackout") != null, "and the night environment can lose its light")
 
+	# The wagon at the start of the dream (the finale's wagon is the same one): Sophia's letter and the 0412 ticket lie in it, each a working
+	# thing to read, its interaction area answering the ray as the player's would.
+	var opening_props: Dictionary = {}
+	for prop_name: String in ["SophiaLetter", "WagonTicket"]:
+		var prop: Inspectable = finale.wagon.get_node_or_null(prop_name) as Inspectable
+		var shape: Node3D = prop.get_node_or_null("InteractArea/CollisionShape3D") as Node3D if prop != null else null
+		_expect(prop != null and shape != null and prop.is_visible_in_tree() and prop.is_in_group(Interactable.GROUP) and prop.can_interact(null), "the opening's wagon has the %s, to be read" % prop_name)
+		if prop == null or shape == null:
+			continue
+		_expect(_interactable_at(shape.global_position) == prop, "  and the interaction ray finds it where it lies")
+		opening_props[prop_name] = [prop, finale.wagon.to_local(shape.global_position)]
+	var ticket_reaction: Node = finale.wagon.get_node_or_null("WagonTicket/Reaction")
+	_expect(ticket_reaction is InspectReaction, "the ticket has its caption reaction")
+
 	var glow: MultiMeshInstance3D = finale.town.find_child("NightGlow", true, false) as MultiMeshInstance3D
 	_expect(glow != null and glow.multimesh != null and glow.multimesh.instance_count > 100, "the town has its halos (%d)" % (glow.multimesh.instance_count if glow != null and glow.multimesh != null else 0))
 	var cached: MultiMesh = glow.multimesh
@@ -595,6 +610,20 @@ func _check_real_scene() -> void:
 	await _until(func() -> bool: return finale.stage == DreamFinale.Stage.APPROACH, "the player moved into the real wagon", 6.0)
 	var wagon_spot: Vector3 = finale.wagon.to_global(finale.wagon_start_local)
 	_expect(player.global_position.distance_to(wagon_spot) < 0.6, "at the wagon start (%.2f m off)" % player.global_position.distance_to(wagon_spot))
+
+	# The wagon she wakes in at the end: the letter and the ticket are gone (out of the tree and freed, their areas and the ticket's reaction
+	# with them), and nothing to read answers the ray, or stands, where they lay.
+	await get_tree().physics_frame
+	for prop_name: String in opening_props:
+		var entry: Array = opening_props[prop_name]
+		var lay: Vector3 = finale.wagon.to_global(entry[1])
+		var near: Array[String] = []
+		for node: Node in get_tree().get_nodes_in_group(Interactable.GROUP):
+			if node is Node3D and (node as Node3D).global_position.distance_to(lay) < 0.3:
+				near.append(String(node.name))
+		_expect(finale.wagon.get_node_or_null(prop_name) == null and not is_instance_valid(entry[0]), "in the finale's wagon the %s is gone" % prop_name)
+		_expect(_interactable_at(lay) == null and near.is_empty(), "  and nothing to read is left where it lay (%s)" % str(near))
+	_expect(not is_instance_valid(ticket_reaction), "the ticket's reaction went with it")
 
 	# The developer console's shortcuts work in the real scene.
 	DevConsole.scene_override = level
@@ -659,6 +688,18 @@ func _check_early_jump() -> void:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+
+
+## What an interaction ray (areas too, like the player's) finds coming down onto `at` from just above it: the thing to use it belongs to, or null.
+func _interactable_at(at: Vector3) -> Interactable:
+	var space: PhysicsDirectSpaceState3D = get_viewport().world_3d.direct_space_state
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 0.05)
+	query.collide_with_areas = true
+	var hit: Dictionary = space.intersect_ray(query)
+	var node: Node = hit.get("collider") as Node if not hit.is_empty() else null
+	while node != null and not node is Interactable:
+		node = node.get_parent()
+	return node as Interactable
 
 
 func _until(condition: Callable, what: String, timeout_seconds: float = 10.0) -> void:

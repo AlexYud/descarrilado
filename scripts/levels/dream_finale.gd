@@ -74,6 +74,9 @@ const STUTTER_SPAN: float = 0.05
 ## In the shot of her back the beam is on her shoulders, this far under the top of her neck (her head bone, where the view goes): the light is on
 ## her head and shoulders and falls off below them.
 const REVEAL_BEAM_BELOW_HEAD: float = 0.1
+## What lies in the wagon at the start of the dream (Sophia's letter, the 0412 ticket) and is not in it at the end: the finale's wagon is that
+## same wagon (`dream_intro.tscn`), so they are taken out when the finale takes it over (`_clear_opening_props`), never from the scene.
+const OPENING_PROPS: Array[StringName] = [&"SophiaLetter", &"WagonTicket"]
 
 const WINDOW_SHADER: String = "shader_type spatial;
 uniform float out_progress = 0.0;
@@ -856,6 +859,7 @@ func _fade_in_from_black() -> void:
 ## The wagon is nearly black (the ceiling lights only stutter), and a girl sits crying at the far end, lit by the
 ## nearest ceiling light and a pale glow of her own so that she can be seen from the far end of the aisle.
 func _prepare_wagon() -> void:
+	_clear_opening_props()
 	_wagon_lights.clear()
 	var lights: Node = wagon.get_node_or_null("Lights")
 	if lights != null:
@@ -897,6 +901,19 @@ func _prepare_wagon() -> void:
 	_sophia.position = Vector3(girl_x + room.get_center().x, sophia_local.y, girl_end_wall_z + girl_wall_gap + room.end.y)
 	wagon.add_child(_sophia)
 	_start_crying()
+
+
+## Takes Sophia's letter and the 0412 ticket out of the wagon (`OPENING_PROPS`): out of the tree at once, so that their interaction areas leave the
+## physics space and they leave the interactables before the next frame (nothing to read, no prompt, no mark), then freed with what they carry (the
+## ticket's caption reaction). Their scenes, texts and clues elsewhere are untouched, and a fresh dream intro has them where they were.
+func _clear_opening_props() -> void:
+	for prop_name: StringName in OPENING_PROPS:
+		var prop: Node = wagon.get_node_or_null(NodePath(prop_name))
+		if prop == null:
+			continue
+
+		prop.get_parent().remove_child(prop)
+		prop.queue_free()
 
 
 ## The girl: the rigged basic model squatting with her hands over her face (`CryingGirl`). Built facing +Z (`_prepare_wagon` turns her to

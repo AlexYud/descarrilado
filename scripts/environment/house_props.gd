@@ -233,6 +233,46 @@ static func add_solid(
 	return body
 
 
+## The hurricane lantern model (`oil_lamp.glb`: rusted iron, a glass globe, a bail to carry it by), about 29 cm tall.
+const OIL_LAMP_PATH: String = "res://assets/models/interactables/miscellaneous/oil_lamp/oil_lamp.glb"
+## Its file's origin is at its middle: its base is this far under it.
+const OIL_LAMP_BASE_BELOW: float = 0.1417
+## How far over its base the middle of its globe is (the flame and the light go there), and the globe's height.
+const OIL_LAMP_GLOBE_Y: float = 0.146
+const OIL_LAMP_GLOBE_HEIGHT: float = 0.102
+
+
+## The lantern model standing on `parent`'s origin (its base there), turned `yaw_degrees` about Y (its frame's two bars are on the file's ±Z sides: its
+## ±X sides show the globe whole, so turn one of them to where it is seen from); its globe given `globe` (a lit lantern's
+## glass glows; null keeps the model's own clear glass). Returns the model.
+static func add_oil_lamp(parent: Node3D, globe: Material = null, yaw_degrees: float = 0.0) -> Node3D:
+	var model: Node3D = (load(OIL_LAMP_PATH) as PackedScene).instantiate() as Node3D
+	model.name = "OilLamp"
+	model.position = Vector3(0.0, OIL_LAMP_BASE_BELOW, 0.0)
+	model.rotation_degrees = Vector3(0.0, yaw_degrees, 0.0)
+	parent.add_child(model)
+	if globe != null:
+		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+			var part: MeshInstance3D = node as MeshInstance3D
+			for surface: int in part.mesh.get_surface_count():
+				var own: Material = part.mesh.surface_get_material(surface)
+				if own != null and own.resource_name == "glass":
+					part.set_surface_override_material(surface, globe)
+	return model
+
+
+## The glass of a lit lantern's globe: warm, partly clear, glowing `glow` (its emission's energy; a lantern turned down or out lowers it).
+static func lantern_globe_material(glow: float, emission: Color = Color(1.0, 0.68, 0.32)) -> StandardMaterial3D:
+	var glass: StandardMaterial3D = StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(1.0, 0.82, 0.55, 0.72)
+	glass.roughness = 0.2
+	glass.emission_enabled = true
+	glass.emission = emission
+	glass.emission_energy_multiplier = glow
+	return glass
+
+
 static func _add_mesh(
 	parent: Node,
 	node_name: String,

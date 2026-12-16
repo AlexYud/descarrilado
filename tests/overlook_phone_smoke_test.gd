@@ -137,7 +137,7 @@ func _check_layout() -> void:
 	_expect(_stage(OverlookPhoneSequence.Stage.IDLE), "the puzzle starts idle")
 
 	_expect(model.on_hook, "the receiver starts on its hook")
-	var hook_world: Vector3 = model.to_global(OrelhaoModel.HOOK_POSITION)
+	var hook_world: Vector3 = model.unit_mount.to_global(OrelhaoModel.HOOK_POSITION)
 	_expect(model.receiver.global_position.distance_to(hook_world) < 0.01, "at the hook, not hanging")
 	_expect(model.receiver.global_basis.y.normalized().y < -0.99, "upside down, as it sits in the cradle")
 	_expect(not model.sway_enabled, "so it does not sway")
@@ -374,6 +374,13 @@ func _check_call() -> void:
 	)
 	lamp.flicker_finished.connect(func(_kind: StringName) -> void: active_kind[0] = "")
 
+	# The cut is a cut: with the motion blur on (as it is by default) the first frames of the town are not smeared as after a fast turn (that
+	# smear starts at the blur's most, 0.05 of the screen).
+	var blur_was_on: bool = GameSettings.get_motion_blur_enabled()
+	GameSettings.set_motion_blur_enabled(true, false)
+	var frames_after_cut: Array[int] = [0]
+	var smear_after_cut: Array[float] = [0.0]
+
 	# [E] hammered at the booth: the call starts once.
 	for press: int in 6:
 		phone.interactable.interact(player)
@@ -416,6 +423,10 @@ func _check_call() -> void:
 			if phone._in_call_view and cut_at[0] < 0.0:
 				cut_at[0] = Time.get_ticks_msec() / 1000.0
 
+			if phone._in_call_view and frames_after_cut[0] < 8:
+				frames_after_cut[0] += 1
+				smear_after_cut[0] = maxf(smear_after_cut[0], player.motion_blur._smoothed.length())
+
 			if phone._in_call_view and not model.receiver.global_transform.is_equal_approx(on_hook_pose):
 				receiver_moved[0] = true
 
@@ -445,6 +456,8 @@ func _check_call() -> void:
 	_expect(pick_count[0] == 1, "the receiver was picked up once, however often [E] was pressed (%d)" % pick_count[0])
 	_expect(hint_alpha_in_call[0] < 0.01, "and no hint stayed on screen over the call (%.2f)" % hint_alpha_in_call[0])
 	_expect(cut_at[0] >= 0.0 and cut_at[0] - picked_at[0] < 0.3, "the picture cuts to the shot at once, no handset animation (%.2f s)" % (cut_at[0] - picked_at[0]))
+	_expect(frames_after_cut[0] == 8 and smear_after_cut[0] < 0.002, "and the cut is clean: no smear on the first frames of the town (largest %.4f of the screen)" % smear_after_cut[0])
+	GameSettings.set_motion_blur_enabled(blur_was_on, false)
 	_expect(ending_left[0] > 5.0 and (call_ended_at[0] - ending_at[0]) * Engine.time_scale > 5.0 and (call_ended_at[0] - ending_at[0]) * Engine.time_scale < 12.0, "the end of the call is announced ahead of time, for the town's lights (%.1f s left, %.1f game seconds before it finished)" % [ending_left[0], (call_ended_at[0] - ending_at[0]) * Engine.time_scale])
 	_expect(not receiver_moved[0], "the receiver is not shown being picked up")
 	_expect(saw_listening[0], "the picture became a cutscene of the town (about 40 degrees to the left of the booth, centred on the town), without letterbox bars")
