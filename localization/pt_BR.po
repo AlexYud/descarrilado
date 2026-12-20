@@ -86,6 +86,9 @@ msgstr "Não foi possível excluir este jogo salvo."
 msgid "SAVE_LOCATION_DREAM_INTRO"
 msgstr "O Sonho"
 
+msgid "SAVE_LOCATION_JULIANAS_HOUSE"
+msgstr "Casa da Juliana"
+
 msgid "SAVE_LOCATION_UNKNOWN"
 msgstr "Local Desconhecido"
 
@@ -1069,9 +1072,6 @@ msgstr "Você não deveria estar aqui."
 
 msgid "CAPTION_WAGON_SWEAR"
 msgstr "Que porra é essa?"
-
-msgid "STRUGGLE_PROMPT"
-msgstr "Aperte %s várias vezes para se soltar!"
 
 msgid "TITLE_CARD_TEXT"
 msgstr "UNRAILED"

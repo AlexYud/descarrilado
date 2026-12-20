@@ -82,6 +82,9 @@ msgstr ""
 msgid "SAVE_LOCATION_DREAM_INTRO"
 msgstr ""
 
+msgid "SAVE_LOCATION_JULIANAS_HOUSE"
+msgstr ""
+
 msgid "SAVE_LOCATION_UNKNOWN"
 msgstr ""
 
@@ -928,9 +931,6 @@ msgid "CAPTION_PHONE_12"
 msgstr ""
 
 msgid "CAPTION_WAGON_SWEAR"
-msgstr ""
-
-msgid "STRUGGLE_PROMPT"
 msgstr ""
 
 # The overlook payphone

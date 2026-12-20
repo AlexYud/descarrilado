@@ -86,6 +86,9 @@ msgstr "This saved game could not be deleted."
 msgid "SAVE_LOCATION_DREAM_INTRO"
 msgstr "The Dream"
 
+msgid "SAVE_LOCATION_JULIANAS_HOUSE"
+msgstr "Juliana's House"
+
 msgid "SAVE_LOCATION_UNKNOWN"
 msgstr "Unknown Location"
 
@@ -1069,9 +1072,6 @@ msgstr "You're not supposed to be here."
 
 msgid "CAPTION_WAGON_SWEAR"
 msgstr "What the fuck?"
-
-msgid "STRUGGLE_PROMPT"
-msgstr "Press %s again and again to break free!"
 
 msgid "TITLE_CARD_TEXT"
 msgstr "UNRAILED"

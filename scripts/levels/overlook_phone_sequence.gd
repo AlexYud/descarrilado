@@ -21,6 +21,12 @@ class_name OverlookPhoneSequence
 ##   never stretched. Her head turns back, the receiver is lowered and left hanging on
 ##   its cord, and the view returns to the player, who may look but not walk until
 ##   `release_player()` (the next event) or `release_player_after_call_seconds` pass.
+## - The call is made once: then the booth has nothing more to offer, and the call is saved
+##   (`orelhao_call_done`). A game loaded later finds the booth used up only if the demo was
+##   finished after the call (`demo_complete`, the demo's last save, in Juliana's bedroom):
+##   a player who left for the main menu during the ending, before that save, finds the
+##   booth as it was before the call (its fichas still in the slot) and can play the
+##   ending again (`is_call_spent`).
 ##
 ## The model (`OrelhaoModel`) and the cord (`CoiledCord`) only animate; every decision
 ## is here.
@@ -50,6 +56,8 @@ enum Stage {
 const STATE_SECTION: StringName = &"puzzles"
 const KEY_FICHAS: StringName = &"orelhao_fichas"
 const KEY_CALL_DONE: StringName = &"orelhao_call_done"
+## Set by the demo's last save (`Chapter01Town.save_checkpoint`), in the same section.
+const KEY_DEMO_COMPLETE: StringName = &"demo_complete"
 
 const LINE_NEED_FICHAS: String = "CAPTION_JULIANA_NEED_FICHAS"
 
@@ -124,6 +132,8 @@ const STEP_AWAY_GRACE_SECONDS: float = 0.7
 
 var stage: int = Stage.IDLE
 
+## The call has been made since the scene started (the booth is done with for the rest of it).
+var _call_made: bool = false
 var _player: Node = null
 var _view_camera: Camera3D = null
 var _player_camera: Camera3D = null
@@ -190,8 +200,18 @@ func _load_state() -> void:
 			if id in FICHA_IDS and id not in _inserted:
 				_inserted.append(id)
 
-	if bool(SaveManager.get_state_value(STATE_SECTION, KEY_CALL_DONE, false)):
+	if is_call_spent():
 		stage = Stage.DONE
+
+
+## Whether the active game has used the booth up: the call was made and the demo was finished after it. The call alone is not enough: a
+## game left for the main menu during the ending (after the call is saved, before the demo's last save) gets the booth back, so the ending
+## can be played again. Games from before the bedroom ending had the call unmade at their end, so for them the booth was there again anyway.
+static func is_call_spent() -> bool:
+	return (
+		bool(SaveManager.get_state_value(STATE_SECTION, KEY_CALL_DONE, false))
+		and bool(SaveManager.get_state_value(STATE_SECTION, KEY_DEMO_COMPLETE, false))
+	)
 
 
 func _save_fichas() -> void:
@@ -422,7 +442,8 @@ func _enter_view() -> void:
 
 ## Gives the view back to the player. Await it.
 func _exit_view() -> void:
-	var finished_call: bool = _call_done()
+	# (The call made here, not the saved flag: a booth given back after an unfinished ending has the flag set but is still to be used.)
+	var finished_call: bool = _call_made
 	stage = Stage.BUSY
 
 	await _fly_camera(_player_camera.global_transform, _player_camera.fov, camera_seconds)
@@ -435,8 +456,12 @@ func _exit_view() -> void:
 	stage = Stage.DONE if finished_call else Stage.IDLE
 
 
-func _call_done() -> bool:
-	return bool(SaveManager.get_state_value(STATE_SECTION, KEY_CALL_DONE, false))
+## The call has been made: it is saved, and the booth has nothing more to offer.
+func _mark_call_made() -> void:
+	_call_made = true
+	SaveManager.set_state_value(STATE_SECTION, KEY_CALL_DONE, true)
+	if interactable != null:
+		interactable.enabled = false
 
 
 ## Flies the view camera to `target` (leaning `roll_degrees` to the left). Await it.
@@ -654,10 +679,7 @@ func pick_up_receiver() -> void:
 
 	if finale_takes_over:
 		# The shot stays, still pushing in, while the lights go out: the finale takes it from here.
-		SaveManager.set_state_value(STATE_SECTION, KEY_CALL_DONE, true)
-		if interactable != null:
-			interactable.enabled = false
-
+		_mark_call_made()
 		call_finished.emit()
 		line_cut.emit()
 		return
@@ -672,10 +694,7 @@ func pick_up_receiver() -> void:
 	model.swing_receiver()
 	await get_tree().create_timer(1.1).timeout
 
-	SaveManager.set_state_value(STATE_SECTION, KEY_CALL_DONE, true)
-	if interactable != null:
-		interactable.enabled = false
-
+	_mark_call_made()
 	call_finished.emit()
 	_muffle_outside(false)
 	await _exit_view()

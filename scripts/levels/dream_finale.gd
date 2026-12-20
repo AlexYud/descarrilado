@@ -22,21 +22,23 @@ class_name DreamFinale
 ## 4. **The door** (`FinaleDoorScene`). The player walks the aisle themselves, slowly, to the wagon's black
 ##    corridor door. When they are near and looking at it a pale head swings in over it; the frame after its face is clear in the
 ##    doorway come the horror hit and the ending riser (besides their footsteps, the only sounds of the scene), Juliana jumps and falls
-##    twisting away onto all fours, crawls, something takes her foot, and she fights it by pressing the interact key (she cannot win);
-##    then two hands close on her face. From the hit on, all of it keeps to the riser's own playback (`FinaleDoorScene.scare_clock`).
-## 5. **The end.** The picture goes black as the hands close (5.5 s on the riser's clock), with the riser at its loudest, and on its hard
-##    cut (6.0 s, `FinaleDoorScene.TITLE_AT`) the UNRAILED title card is there at once, in the palette, plain like the menu's, the riser's
-##    tail under it; then back to the main menu. The save is marked `demo_complete` and keeps the player at the overlook
-##    with the three fichas in the slot, so Continue lets them make the call again.
+##    twisting away onto all fours, crawls, something takes her foot and drags her back towards the door in three hauls while she claws
+##    at the floor (a cinematic: no key changes it); then two hands close on her face. From the hit on, all of it keeps to the riser's own
+##    playback (`FinaleDoorScene.scare_clock`).
+## 5. **The end.** The picture goes black as the hands close (5.5 s on the riser's clock), with the riser at its loudest, and stays black
+##    through the riser's hard cut (6.0 s) and its tail, heard out under the black until it has faded out by itself (7.6 s,
+##    `FinaleDoorScene.TAIL_END_AT`); after half a second of silence (8.1 s, `FinaleDoorScene.HANDOVER_AT`) the game goes on in Juliana's
+##    bedroom (`next_scene_path`: the town, `chapter_01_town.tscn`), black from its first frame, where she wakes. That scene has been
+##    loading in the background since the wagon began (`_request_next_scene`). No title here and nothing saved: the UNRAILED title card
+##    and the demo's last save come once she has woken (`Chapter01Town`).
 ##
 ## Everything is placeholder art (the girl, the head and the hands are made in code). The girl's crying (`placeholder_crying_woman`)
 ## loops from her own place, in 3D, so it grows as the player nears her and stops when she is gone; besides it the rain and the whisper
 ## are text only, and the other sounds are the player's footsteps and, at the door, the horror hit and the ending riser (the signal tower's, `HorrorHitSound`
 ## and `EndingRiserSound`) with the breath of a whisper.
 
-## The title card has been shown and the game is about to return to the menu.
+## The end is over (8.1 s into the riser, under the black): the game is about to go on in the bedroom (`next_scene_path`).
 signal finished
-signal title_shown
 ## The player is on their feet and has the controls (after the wake-up animation).
 signal player_released
 ## The cutscene at the girl's place is over and the player has the controls back, facing the exit.
@@ -50,13 +52,14 @@ enum Stage {
 	LEAVING,
 	DOOR,
 	GRABBED,
-	TITLE,
 	DONE,
 }
 
 const STATE_SECTION: StringName = &"puzzles"
 const KEY_DEMO_COMPLETE: StringName = &"demo_complete"
 const KEY_CALL_DONE: StringName = &"orelhao_call_done"
+## Where the game goes if the next scene cannot be loaded.
+const MAIN_MENU_PATH: String = "res://scenes/menu/main_menu.tscn"
 const LINE_WHISPER: String = "CAPTION_WAGON_WHISPER"
 ## The girl's crying, looped, from where she sits (3D: louder the nearer the player is).
 ## How long the last light takes to stutter out (five steps of 0.09 s).
@@ -113,11 +116,11 @@ void fragment() {
 @export var wagon: Node3D
 ## Set when the player is not the node found by group "player".
 @export var player: Node3D
-@export_file("*.tscn") var main_menu_path: String = "res://scenes/menu/main_menu.tscn"
+## Where the game goes on at the end: Juliana's town, where she wakes in her bedroom. It is loaded in the background from the moment the
+## wagon begins (`_request_next_scene`); if it cannot be loaded the game goes back to the main menu instead.
+@export_file("*.tscn") var next_scene_path: String = "res://scenes/levels/chapter_01_town.tscn"
 ## Off, the finale ends with `finished` and stays where it is (for tests).
 @export var change_scene_at_end: bool = true
-## The scene the saved snapshot belongs to; empty is the running scene.
-@export var save_scene_path: String = ""
 
 @export_category("Blackout")
 ## How long the lights take to go out when the finale is started by hand (`start`); with the call it is the time
@@ -195,18 +198,14 @@ void fragment() {
 @export var wagon_player_radius: float = 0.12
 
 @export_category("The end")
-## The black before the title card keeps to the door scene's riser clock (from the hands, `FinaleDoorScene.CAUGHT_AT`, to its cut, `FinaleDoorScene.TITLE_AT`: half a
-## second); only without that clock (no door scene) is it held this long. The title is there at once (`title_fade_in_seconds` 0: no fade in).
-@export var black_hold_seconds: float = 0.5
-@export var title_fade_in_seconds: float = 0.0
-@export var title_hold_seconds: float = 3.2
-@export var title_fade_out_seconds: float = 1.0
+## The black before the game goes on keeps to the door scene's riser clock (from the hands, `FinaleDoorScene.CAUGHT_AT`, to the hand-over,
+## `FinaleDoorScene.HANDOVER_AT`: 2.6 s, the riser's tail heard out under it); only without that clock (no door scene) is it held this long.
+@export var handover_hold_seconds: float = FinaleDoorScene.HANDOVER_AT - FinaleDoorScene.CAUGHT_AT
 
 var stage: Stage = Stage.IDLE
 var _cry: AudioStreamPlayer3D = null
 
 var _player: Node3D = null
-var _snapshot: Dictionary = {}
 var _master_db: float = 0.0
 var _master_saved: bool = false
 var _sophia: Node3D = null
@@ -244,6 +243,11 @@ var _black_layer: CanvasLayer = null
 var _black_rect: ColorRect = null
 var _lights_tween: Tween = null
 var _lights_out_started: bool = false
+## The next scene's background load (`_request_next_scene`): when it was asked for and when it was ready (`Time.get_ticks_msec`; 0, not yet).
+var next_scene_requested_msec: int = 0
+var next_scene_ready_msec: int = 0
+var _next_scene: PackedScene = null
+var _next_scene_failed: bool = false
 
 # The city going out.
 var _glow: MultiMeshInstance3D = null
@@ -314,9 +318,6 @@ func begin_lights_out(seconds: float, fit_to_transition: bool = true) -> void:
 	_lights_out_msec = Time.get_ticks_msec()
 	stage = Stage.BLACKOUT
 	_player = _get_player()
-	if _player != null and _player.has_method("get_manual_save_state"):
-		_snapshot = _player.call("get_manual_save_state")
-
 	_cancel_the_opening()
 	_set_saving_blocked(true)
 	_cut_flashlight(false)
@@ -392,9 +393,6 @@ func start_in_wagon() -> void:
 
 	_cancel_the_opening()
 	_player = _get_player()
-	if _player != null and _player.has_method("get_manual_save_state"):
-		_snapshot = _player.call("get_manual_save_state")
-
 	_set_saving_blocked(true)
 	_set_blackout_progress(1.0)
 	_make_black(1.0)
@@ -691,6 +689,8 @@ func _enter_wagon() -> void:
 	if wagon == null or _player == null:
 		return
 
+	# The bedroom, from now: it is ready long before the end.
+	_request_next_scene()
 	if phone != null:
 		phone.end_view_in_the_dark()
 
@@ -1478,8 +1478,8 @@ func _end_cutscene(yaw: float) -> void:
 		_door_scene.begin()
 
 
-## The hands are on her face: the picture snaps to black (the riser at its loudest, the struggle's prompt gone with the picture) and on the riser's hard cut the
-## title, at once; the key is the struggle's until then, and the view and the body stay the scene's under the black and the title until the end.
+## The hands are on her face: the picture snaps to black (the riser at its loudest) and stays black through the riser's cut and its tail to the
+## hand-over (`FinaleDoorScene.HANDOVER_AT`); the view and the body stay the scene's under it until the end.
 func _on_captured() -> void:
 	stage = Stage.GRABBED
 	var movement: Node = _player.get("movement_controller") as Node
@@ -1493,14 +1493,10 @@ func _on_captured() -> void:
 	_make_black(1.0)
 	var door_clock: bool = _door_scene != null and is_instance_valid(_door_scene) and _door_scene.scare_clock() >= 0.0
 	if door_clock:
-		await _door_scene.until(FinaleDoorScene.TITLE_AT)
+		await _door_scene.until(FinaleDoorScene.HANDOVER_AT)
 	else:
-		await _wait(black_hold_seconds)
+		await _wait(handover_hold_seconds)
 
-	if _door_scene != null and is_instance_valid(_door_scene):
-		_door_scene.end_struggle()
-
-	await _show_title()
 	_finish()
 
 
@@ -1520,80 +1516,84 @@ func _make_black(alpha: float) -> void:
 	_black_rect.modulate.a = alpha
 
 
-## The UNRAILED title card over the black: the word alone, as on the main menu (its theme variation, so
-## the same font and palette colour; no glow, no rules).
-func _show_title() -> void:
-	stage = Stage.TITLE
-	var layer: CanvasLayer = CanvasLayer.new()
-	layer.name = "TitleCard"
-	layer.layer = 120
-	add_child(layer)
-
-	var card: Control = Control.new()
-	card.set_anchors_preset(Control.PRESET_FULL_RECT)
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.modulate.a = 0.0
-	layer.add_child(card)
-
-	var screen: Vector2 = get_viewport().get_visible_rect().size
-	var title: Label = Label.new()
-	title.name = "Title"
-	title.theme_type_variation = &"TitleLabel"
-	title.text = tr("TITLE_CARD_TEXT")
-	title.add_theme_font_size_override(&"font_size", int(screen.y * 0.15))
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	title.set_anchors_preset(Control.PRESET_FULL_RECT)
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(title)
-
-	if title_fade_in_seconds > 0.0:
-		var fade_in: Tween = create_tween()
-		fade_in.tween_property(card, "modulate:a", 1.0, title_fade_in_seconds)
-		await fade_in.finished
-	else:
-		card.modulate.a = 1.0
-
-	title_shown.emit()
-	await _wait(title_hold_seconds)
-	var fade_out: Tween = create_tween()
-	fade_out.tween_property(card, "modulate:a", 0.0, title_fade_out_seconds)
-	await fade_out.finished
-
-
-## The end: the save is marked finished, and keeps the player at the overlook with the fichas in the
-## slot and the call still to make; then the main menu.
+## The end: the door scene and everything the finale changed are put back (the master volume, the filter, the torch, the player's shape), and
+## the game goes on in the next scene (`_change_to_next_scene`). Going on, the night's own sounds stay silenced: they go with the dream, and
+## nothing of it is heard while the next scene may still be loading. Nothing is saved here: the demo's last save is made in the bedroom,
+## once she has woken (`Chapter01Town`), and the call stays made.
 func _finish() -> void:
 	stage = Stage.DONE
 	if _door_scene != null and is_instance_valid(_door_scene):
 		_door_scene.cleanup()
 
-	SaveManager.set_state_value(STATE_SECTION, KEY_DEMO_COMPLETE, true)
-	# So that Continue lets the player make the call again.
-	SaveManager.set_state_value(STATE_SECTION, KEY_CALL_DONE, false)
-	if SaveManager.has_active_game() and not _snapshot.is_empty():
-		var scene_path: String = save_scene_path
-		if scene_path.is_empty() and get_tree().current_scene != null:
-			scene_path = get_tree().current_scene.scene_file_path
-
-		if not scene_path.is_empty():
-			SaveManager.save_manual_game(scene_path, _snapshot)
-
 	_set_filter_darkness(0.0)
 	_restore_master()
-	_silence_outside(false)
+	if not change_scene_at_end:
+		_silence_outside(false)
+
 	_restore_flashlight()
 	_restore_player_shape()
 	finished.emit()
-	if not change_scene_at_end:
+	if change_scene_at_end:
+		_change_to_next_scene()
+
+
+# ============================================================
+# THE NEXT SCENE
+# ============================================================
+
+## Starts loading the next scene (`next_scene_path`) and its resources on the loader's threads (as the wagon begins), and keeps it once it is
+## loaded (`next_scene_ready_msec`). Its town is built only when it is put in (`_change_to_next_scene`), under its black.
+func _request_next_scene() -> void:
+	if next_scene_requested_msec != 0 or next_scene_path.is_empty():
 		return
 
-	GameSettings.save_settings()
-	SaveManager.suspend_session()
+	next_scene_requested_msec = Time.get_ticks_msec()
+	if not ResourceLoader.exists(next_scene_path, "PackedScene") or ResourceLoader.load_threaded_request(next_scene_path, "PackedScene", true) != OK:
+		_next_scene_failed = true
+		return
+
+	while is_inside_tree():
+		var status: int = ResourceLoader.load_threaded_get_status(next_scene_path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_next_scene = ResourceLoader.load_threaded_get(next_scene_path) as PackedScene
+			next_scene_ready_msec = Time.get_ticks_msec()
+			_next_scene_failed = _next_scene == null
+			return
+
+		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_next_scene_failed = true
+			return
+
+		await get_tree().process_frame
+
+
+## Whether the next scene is loaded and can be put in at once.
+func is_next_scene_ready() -> bool:
+	return _next_scene != null
+
+
+## Puts the next scene in, under the black (the riser's tail is over): waits for its load first if it is not ready yet (the black holds),
+## then changes to it; it is black from its first frame (its own cover). If it cannot be loaded, back to the main menu, as the demo used to end.
+func _change_to_next_scene() -> void:
+	_request_next_scene()
+	while _next_scene == null and not _next_scene_failed and is_inside_tree():
+		await get_tree().process_frame
+
+	if not is_inside_tree():
+		return
+
+	var tree: SceneTree = get_tree()
 	Engine.time_scale = 1.0
-	get_tree().paused = false
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	get_tree().change_scene_to_file(main_menu_path)
+	tree.paused = false
+	if _next_scene == null:
+		push_warning("DreamFinale: '%s' could not be loaded; back to the main menu" % next_scene_path)
+		GameSettings.save_settings()
+		SaveManager.suspend_session()
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		tree.change_scene_to_file(MAIN_MENU_PATH)
+		return
+
+	tree.change_scene_to_packed(_next_scene)
 
 
 # ============================================================

@@ -20,6 +20,9 @@ extends Node3D
 ## Colour code: RED key buildings, BEIGE (or green timber) ordinary houses, GREEN forest,
 ## yellow Orelhao. North is -Z, east +X.
 
+## The town is complete (`build`; with `build_over_frames`, its last stage is done).
+signal built
+
 # Ground levels.
 const LEVEL_UPPER: float = 7.0
 const LEVEL_TERRACE: float = 11.2
@@ -90,6 +93,9 @@ const RASTER_Z0: float = -80.0
 const RASTER_X1: float = 64.0
 const RASTER_Z1: float = 86.0
 const HASH_CELL: float = 4.0
+## A tree part's triangle has no area below this (its corners' cross product, twice its area, in the mesh's square metres;
+## `lean_tree_mesh`): a sphere's pole triangles are 0 or 1e-16 (the sine of pi), its other triangles far larger.
+const TREE_ZERO_AREA: float = 1e-6
 
 const TRACK_CONTROLS: Array[Vector2] = [
 	Vector2(-54.0, -2.0), Vector2(-38.0, -5.0), Vector2(-22.0, -7.0), Vector2(-6.0, -5.5),
@@ -127,12 +133,31 @@ var vista_tree_spots: Array[Dictionary] = []
 ## faster while working on the playable streets.
 @export var build_scenery: bool = true
 
+@export_category("Level")
+## Landmark houses (their names in `landmarks`, e.g. "JulianasHouse") left out of this town, for a level that stands the real building in
+## their place (`chapter_01_town.tscn`: Juliana's house scene). The town is built exactly as usual (the same draws, the same houses round
+## them); at the end the landmark's blockout is freed and its footprint is cut out of the ground's mesh and collision (`_cut_ground`),
+## `omitted_ground_inset` inside its outer walls, so that no ground shows inside the building and none is missing round it.
+@export var omitted_landmarks: PackedStringArray = PackedStringArray()
+@export var omitted_ground_inset: float = 0.1
+## On, the town is built over a few frames (`build`'s `over_frames`: the same stages, in the same order, a frame between them) instead of in
+## one, so that a level that hides the work behind a black screen keeps drawing it and answering the system (`chapter_01_town.tscn`: the
+## whole build takes about 5-10 s there, its longest stage, the outer roads, about 1.5-3 s, on the development machine). Complete at `built`
+## (`is_built`). The editor builds it at once.
+@export var build_over_frames: bool = false
+
 var markers: Dictionary = {}
 ## Where the key buildings stand: name -> {base, theta, size, door} (door = the sidewalk
 ## point in front of the door).
 var landmarks: Dictionary = {}
 ## The playable area (x, z), found from the lanes, plazas and yards.
 var playable_bounds: Rect2 = Rect2()
+## The town has been built (or was there already: a baked one).
+var is_built: bool = false
+## A static bake of this town (`TownPlayableBaker`: `scenes/environment/town_playable.scn`) keeps here what the town's API reads and its nodes
+## do not hold (`make_baked_data`): the landmarks (with the path of each one's anchor), where the lanes run, the ground's heights and the
+## playable raster with its bounds. Read back as the baked town becomes ready (`_restore_baked_data`); empty on a town the generator builds.
+@export_storage var baked_data: Dictionary = {}
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _materials: Dictionary = {}
@@ -162,13 +187,17 @@ var _wires: TownMeshBuilder = TownMeshBuilder.new()
 var _walk_noise: FastNoiseLite = FastNoiseLite.new()
 var _pole_count: int = 0
 var _scenery: TownScenery = null
+## A baked town's lanes (`baked_data`): lane id -> its centre line.
+var _baked_lanes: Dictionary = {}
 
 
 func _ready() -> void:
 	if get_child_count() > 0:
+		is_built = true
+		_restore_baked_data()
 		return
 
-	build()
+	build(build_over_frames and not Engine.is_editor_hint())
 
 
 ## Where the marker `marker_name` stands (world position), or the origin.
@@ -180,11 +209,14 @@ func get_marker_position(marker_name: String) -> Vector3:
 ## The centre line of a lane (a point every metre), for routes and tests.
 func get_lane_points(lane_id: String) -> PackedVector3Array:
 	var lane: TownLane = _lane_by_id.get(lane_id) as TownLane
-	return lane.points if lane != null else PackedVector3Array()
+	if lane == null:
+		return _baked_lanes.get(lane_id, PackedVector3Array())
+
+	return lane.points
 
 
 func get_lane_ids() -> Array:
-	return _lane_by_id.keys()
+	return _lane_by_id.keys() if not _lane_by_id.is_empty() else _baked_lanes.keys()
 
 
 ## True where the player may stand: inside a lane, plaza or yard, and not inside a house
@@ -199,7 +231,63 @@ func ground_height(x: float, z: float) -> float:
 	return _ground_height(x, z)
 
 
-func build() -> void:
+## What a static bake keeps of this built town for its API (`baked_data`): the landmarks (each with the path, from this node, of the node that
+## stands for it, or an empty path), the lanes' centre lines, the playable bounds, the ground's heightfield and the playable raster.
+func make_baked_data() -> Dictionary:
+	var kept_landmarks: Dictionary = {}
+	for landmark: String in landmarks:
+		var record: Dictionary = (landmarks[landmark] as Dictionary).duplicate()
+		var node: Node = record.get("node") as Node
+		record.erase("node")
+		record["path"] = get_path_to(node) if node != null and is_instance_valid(node) and is_ancestor_of(node) else NodePath()
+		kept_landmarks[landmark] = record
+
+	var lanes: Dictionary = {}
+	for lane: TownLane in _lanes:
+		lanes[lane.id] = lane.points
+
+	return {
+		"landmarks": kept_landmarks, "lanes": lanes, "playable_bounds": playable_bounds,
+		"terrain_size": Vector2i(_terrain_w, _terrain_h), "heights": _heights,
+		"raster_size": Vector2i(_raster_w, _raster_h), "allowed": _allowed, "solid": _solid,
+	}
+
+
+## A baked town (children already there): puts back what `make_baked_data` kept, so that `landmarks`, `markers`, the lanes, `is_playable`,
+## `ground_height` and `playable_bounds` answer as they do on the built town. Nothing to do without `baked_data` (the overlook's vista).
+func _restore_baked_data() -> void:
+	if baked_data.is_empty():
+		return
+
+	var marker_root: Node = get_node_or_null(^"MapRoot/Markers")
+	for marker: Node in marker_root.get_children() if marker_root != null else []:
+		if marker is Marker3D:
+			markers[String(marker.name)] = marker
+
+	var kept_landmarks: Dictionary = baked_data.get("landmarks", {})
+	for landmark: String in kept_landmarks:
+		var record: Dictionary = (kept_landmarks[landmark] as Dictionary).duplicate()
+		var path: NodePath = record.get("path", NodePath())
+		record.erase("path")
+		record["node"] = get_node_or_null(path) if not path.is_empty() else null
+		landmarks[landmark] = record
+
+	_baked_lanes = baked_data.get("lanes", {})
+	playable_bounds = baked_data.get("playable_bounds", Rect2())
+	var terrain_size: Vector2i = baked_data.get("terrain_size", Vector2i.ZERO)
+	_terrain_w = terrain_size.x
+	_terrain_h = terrain_size.y
+	_heights = baked_data.get("heights", PackedFloat32Array())
+	var raster_size: Vector2i = baked_data.get("raster_size", Vector2i.ZERO)
+	_raster_w = raster_size.x
+	_raster_h = raster_size.y
+	_allowed = baked_data.get("allowed", PackedByteArray())
+	_solid = baked_data.get("solid", PackedByteArray())
+
+
+## Builds the town (seed `seed_value`). With `over_frames` (a coroutine) a frame passes between its stages; the stages, their order and the
+## town they make are the same either way. Emits `built` at the end.
+func build(over_frames: bool = false) -> void:
 	_rng.seed = seed_value
 	_walk_noise.seed = seed_value
 	_walk_noise.frequency = 0.22
@@ -217,11 +305,15 @@ func build() -> void:
 	_scenery = TownScenery.new(self)
 	_scenery.shape()
 	_index_lanes()
+	await _stage_done(over_frames)
 	_build_terrain(map_root)
+	await _stage_done(over_frames)
 	_build_lane_surfaces()
 	_build_railway()
 	_place_points_of_interest()
+	await _stage_done(over_frames)
 	_fill_houses()
+	await _stage_done(over_frames)
 	_build_frontage()
 	_build_points_of_interest_props()
 	_build_poles()
@@ -231,7 +323,9 @@ func build() -> void:
 		_light_the_vista()
 
 	if build_scenery:
-		_scenery.build(map_root)
+		await _stage_done(over_frames)
+		await _scenery.build(map_root, over_frames)
+		await _stage_done(over_frames)
 
 	if not vista_mode:
 		_build_hill_trees(map_root)
@@ -243,6 +337,16 @@ func build() -> void:
 
 	if build_street_lamps and not vista_mode:
 		_build_street_lamps(_group(map_root, "StreetLamps"))
+
+	_omit_landmarks()
+	is_built = true
+	built.emit()
+
+
+## One stage of `build` is done: with `over_frames`, the next waits for the next frame (the engine draws and answers the system in between).
+func _stage_done(over_frames: bool) -> void:
+	if over_frames:
+		await get_tree().process_frame
 
 
 # ============================================================
@@ -1929,6 +2033,175 @@ func _vertex_material() -> StandardMaterial3D:
 	return _materials["details"]
 
 
+# ============================================================
+# LANDMARKS LEFT OUT (A LEVEL'S OWN BUILDING STANDS THERE)
+# ============================================================
+
+## Frees the blockout of each of `omitted_landmarks` and cuts its footprint out of the ground (see `omitted_landmarks`). Its record in
+## `landmarks` stays (where it stands, its door), without the node.
+func _omit_landmarks() -> void:
+	for landmark: String in omitted_landmarks:
+		var record: Dictionary = landmarks.get(landmark, {})
+		var house: Node3D = record.get("node") as Node3D
+		if house == null or not is_instance_valid(house):
+			push_warning("TownBlockout: no landmark '%s' to leave out" % landmark)
+			continue
+
+		var footprint: Transform3D = _frame_in_town(house)
+		var size: Vector2 = record["size"]
+		house.free()
+		record["node"] = null
+		_cut_ground(footprint, size * 0.5 - Vector2.ONE * omitted_ground_inset)
+
+
+## A node's transform in this town's own frame (the build may run outside the tree).
+func _frame_in_town(node: Node3D) -> Transform3D:
+	var frame: Transform3D = Transform3D.IDENTITY
+	var current: Node = node
+	while current != null and current != self:
+		if current is Node3D:
+			frame = (current as Node3D).transform * frame
+		current = current.get_parent()
+
+	return frame
+
+
+## Cuts a rectangle out of the ground's mesh and its collision: `half` its half width and depth, about `footprint` (its middle and its turn
+## about Y, in this town's frame). Each ground triangle the rectangle touches is clipped against its four sides (what lies beyond each side,
+## Sutherland-Hodgman), so the ground ends exactly on the rectangle's edges, its heights, normals, colours and UVs carried on along the cut;
+## the triangles inside are dropped and the rest of the ground is left as it was.
+func _cut_ground(footprint: Transform3D, half: Vector2) -> void:
+	var ground: MeshInstance3D = get_node_or_null(^"MapRoot/Terrain/Ground") as MeshInstance3D
+	if ground == null or ground.mesh == null or half.x <= 0.0 or half.y <= 0.0:
+		return
+
+	var arrays: Array = ground.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var to_rect: Transform3D = (_frame_in_town(ground).affine_inverse() * footprint).affine_inverse()
+
+	# The grid cells under the rectangle (with a cell to spare): only their triangles can change. Cell (gx, gz) is indices 6 (gz (w - 1) + gx).
+	var corners: Array[Vector3] = []
+	for corner: Vector2 in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(1.0, 1.0), Vector2(-1.0, 1.0)]:
+		corners.append(to_rect.affine_inverse() * Vector3(corner.x * half.x, 0.0, corner.y * half.y))
+	var x_min: float = INF
+	var x_max: float = -INF
+	var z_min: float = INF
+	var z_max: float = -INF
+	for corner: Vector3 in corners:
+		x_min = minf(x_min, corner.x)
+		x_max = maxf(x_max, corner.x)
+		z_min = minf(z_min, corner.z)
+		z_max = maxf(z_max, corner.z)
+	var cells_w: int = _terrain_w - 1
+	var gx0: int = clampi(int(floor(x_min - TERRAIN_X0)) - 1, 0, cells_w - 1)
+	var gx1: int = clampi(int(floor(x_max - TERRAIN_X0)) + 1, 0, cells_w - 1)
+	var gz0: int = clampi(int(floor(z_min - TERRAIN_Z0)) - 1, 0, _terrain_h - 2)
+	var gz1: int = clampi(int(floor(z_max - TERRAIN_Z0)) + 1, 0, _terrain_h - 2)
+
+	var kept: PackedInt32Array = PackedInt32Array()
+	var cut: PackedInt32Array = PackedInt32Array()
+	var from: int = 0
+	for gz: int in range(gz0, gz1 + 1):
+		var row_start: int = 6 * (gz * cells_w + gx0)
+		var row_end: int = 6 * (gz * cells_w + gx1 + 1)
+		kept.append_array(indices.slice(from, row_start))
+		from = row_end
+		for at: int in range(row_start, row_end, 3):
+			var corner_ids: Array[int] = [indices[at], indices[at + 1], indices[at + 2]]
+			var flat: Array[Vector2] = []
+			for id: int in corner_ids:
+				var local: Vector3 = to_rect * vertices[id]
+				flat.append(Vector2(local.x, local.z))
+			if _beyond_rect(flat, half):
+				cut.append_array(PackedInt32Array(corner_ids))
+				continue
+			if _inside_rect(flat, half):
+				continue
+
+			# What is left of it: the parts beyond each side in turn (left, right, then the front and back between them).
+			for planes: Array in [[Vector3(-1.0, 0.0, -half.x)], [Vector3(1.0, 0.0, -half.x)],
+					[Vector3(1.0, 0.0, half.x), Vector3(-1.0, 0.0, half.x), Vector3(0.0, -1.0, -half.y)],
+					[Vector3(1.0, 0.0, half.x), Vector3(-1.0, 0.0, half.x), Vector3(0.0, 1.0, -half.y)]]:
+				var polygon: Array[Dictionary] = []
+				for k: int in 3:
+					var id: int = corner_ids[k]
+					polygon.append({"p": flat[k], "v": vertices[id], "n": normals[id], "c": colors[id], "uv": uvs[id]})
+				for plane: Vector3 in planes:
+					polygon = _clip_polygon(polygon, plane)
+					if polygon.size() < 3:
+						break
+				if polygon.size() < 3:
+					continue
+
+				var first: int = vertices.size()
+				for point: Dictionary in polygon:
+					vertices.append(point["v"])
+					normals.append((point["n"] as Vector3).normalized())
+					colors.append(point["c"])
+					uvs.append(point["uv"])
+				for k: int in range(1, polygon.size() - 1):
+					cut.append_array(PackedInt32Array([first, first + k, first + k + 1]))
+
+	kept.append_array(indices.slice(from))
+	kept.append_array(cut)
+	# The same arrays as `_build_terrain` gives it (the ones the engine adds itself, the tangents, are left to it again).
+	var carved: Array = []
+	carved.resize(Mesh.ARRAY_MAX)
+	carved[Mesh.ARRAY_VERTEX] = vertices
+	carved[Mesh.ARRAY_NORMAL] = normals
+	carved[Mesh.ARRAY_COLOR] = colors
+	carved[Mesh.ARRAY_TEX_UV] = uvs
+	carved[Mesh.ARRAY_INDEX] = kept
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, carved)
+	ground.mesh = mesh
+	# Its collision (`_solid_mesh`: the body's one shape, named by the engine) is made again from the cut mesh.
+	var body: Node = ground.get_node_or_null(^"Body")
+	for child: Node in body.get_children() if body != null else []:
+		if child is CollisionShape3D:
+			var concave: ConcavePolygonShape3D = mesh.create_trimesh_shape()
+			concave.backface_collision = true
+			(child as CollisionShape3D).shape = concave
+
+
+## Whether a triangle (in the rectangle's frame) lies wholly beyond one of the rectangle's sides (it keeps all of itself), or wholly inside it.
+func _beyond_rect(flat: Array[Vector2], half: Vector2) -> bool:
+	return (maxf(maxf(flat[0].x, flat[1].x), flat[2].x) <= -half.x or minf(minf(flat[0].x, flat[1].x), flat[2].x) >= half.x
+		or maxf(maxf(flat[0].y, flat[1].y), flat[2].y) <= -half.y or minf(minf(flat[0].y, flat[1].y), flat[2].y) >= half.y)
+
+
+func _inside_rect(flat: Array[Vector2], half: Vector2) -> bool:
+	for point: Vector2 in flat:
+		if absf(point.x) > half.x or absf(point.y) > half.y:
+			return false
+	return true
+
+
+## Keeps what of a convex polygon lies where `plane.x * p.x + plane.y * p.y + plane.z >= 0` (`p` the corner's place in the rectangle's
+## frame), its corners' mesh data carried along the edges it cuts.
+func _clip_polygon(polygon: Array[Dictionary], plane: Vector3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var count: int = polygon.size()
+	for k: int in count:
+		var a: Dictionary = polygon[k]
+		var b: Dictionary = polygon[(k + 1) % count]
+		var fa: float = plane.x * (a["p"] as Vector2).x + plane.y * (a["p"] as Vector2).y + plane.z
+		var fb: float = plane.x * (b["p"] as Vector2).x + plane.y * (b["p"] as Vector2).y + plane.z
+		if fa >= 0.0:
+			out.append(a)
+		if (fa >= 0.0) != (fb >= 0.0):
+			var t: float = fa / (fa - fb)
+			out.append({
+				"p": (a["p"] as Vector2).lerp(b["p"], t), "v": (a["v"] as Vector3).lerp(b["v"], t), "n": (a["n"] as Vector3).lerp(b["n"], t),
+				"c": (a["c"] as Color).lerp(b["c"], t), "uv": (a["uv"] as Vector2).lerp(b["uv"], t),
+			})
+	return out
+
+
 ## A mesh with a trimesh collider (both sides), for everything built as a surface.
 func _solid_mesh(parent: Node3D, node_name: String, mesh: ArrayMesh, material: Material, collide: bool = true) -> MeshInstance3D:
 	var instance: MeshInstance3D = MeshInstance3D.new()
@@ -2326,11 +2599,11 @@ func _build_hill_trees(parent: Node3D) -> void:
 	canopy_mesh.rings = 3
 	var trunks: MultiMesh = MultiMesh.new()
 	trunks.transform_format = MultiMesh.TRANSFORM_3D
-	trunks.mesh = trunk_mesh
+	trunks.mesh = lean_tree_mesh(trunk_mesh, true)
 	trunks.instance_count = spots.size()
 	var canopies: MultiMesh = MultiMesh.new()
 	canopies.transform_format = MultiMesh.TRANSFORM_3D
-	canopies.mesh = canopy_mesh
+	canopies.mesh = lean_tree_mesh(canopy_mesh)
 	canopies.instance_count = spots.size()
 	for i: int in spots.size():
 		var tree_scale: float = _rng.randf_range(0.8, 1.5)
@@ -2350,6 +2623,65 @@ func _build_hill_trees(parent: Node3D) -> void:
 	canopy_instance.multimesh = canopies
 	canopy_instance.material_override = _mat(FOREST)
 	group.add_child(canopy_instance)
+
+
+## A tree part's mesh (the hill trees', the forest's, the eucalyptus') without the triangles that are never seen. Lossless: what is seen is
+## drawn as the generator's primitive draws it, and that primitive stays on the mesh as its `source_primitive` (the reference the bake's
+## checks compare it with). From a sphere, the triangles of zero area that close it at its poles (where a ring is a single point): its
+## vertex data, its other triangles and their order are kept byte for byte. From a cylinder, the ring halfway up its side (the side is flat
+## between its two ends: the ring only cut it in two), and with `top_hidden` its top cap: a trunk's top is inside its crown. A trunk keeps
+## the cap at its foot: on a slope, seen from below, it shows between its rim and the ground.
+static func lean_tree_mesh(source: PrimitiveMesh, top_hidden: bool = false) -> Mesh:
+	var lean: Mesh = source
+	if source is CylinderMesh:
+		var cylinder: CylinderMesh = source.duplicate() as CylinderMesh
+		cylinder.rings = 0
+		if top_hidden:
+			cylinder.cap_top = false
+		lean = cylinder
+	elif source is SphereMesh:
+		lean = _without_zero_area_triangles(source)
+	if lean != source:
+		lean.set_meta(&"source_primitive", source)
+	return lean
+
+
+## `mesh` (one surface) as an ArrayMesh without its triangles of zero area (`TREE_ZERO_AREA`), or `mesh` itself when its surface cannot be
+## copied. The surface is copied as the renderer holds it with only its triangle list changed: rebuilt from its arrays, its normals and
+## tangents would be rounded a second time.
+static func _without_zero_area_triangles(mesh: PrimitiveMesh) -> Mesh:
+	var arrays: Array = mesh.get_mesh_arrays()
+	var surface: Dictionary = RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+	if arrays.is_empty() or surface.is_empty():
+		push_warning("lean_tree_mesh: no surface to copy, the primitive is drawn whole")
+		return mesh
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var index_bytes: int = (surface.get("index_data", PackedByteArray()) as PackedByteArray).size()
+	var stride: int = 2 if index_bytes == indices.size() * 2 else (4 if index_bytes == indices.size() * 4 else 0)
+	if stride == 0 or int(surface.get("index_count", -1)) != indices.size():
+		push_warning("lean_tree_mesh: an index list it cannot read, the primitive is drawn whole")
+		return mesh
+	var kept: PackedInt32Array = PackedInt32Array()
+	for corner: int in range(0, indices.size(), 3):
+		var a: Vector3 = points[indices[corner]]
+		if (points[indices[corner + 1]] - a).cross(points[indices[corner + 2]] - a).length() >= TREE_ZERO_AREA:
+			kept.append(indices[corner])
+			kept.append(indices[corner + 1])
+			kept.append(indices[corner + 2])
+	var data: PackedByteArray = PackedByteArray()
+	data.resize(kept.size() * stride)
+	for i: int in kept.size():
+		if stride == 2:
+			data.encode_u16(i * 2, kept[i])
+		else:
+			data.encode_u32(i * 4, kept[i])
+	surface["index_data"] = data
+	surface["index_count"] = kept.size()
+	surface.erase("lods")
+	var lean: ArrayMesh = ArrayMesh.new()
+	lean.set("_surfaces", [surface])
+	return lean
 
 
 ## Night, fog and moonlight: depth fog clear to `fog_start_meters` and a wall at

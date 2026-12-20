@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/juliana_house/lime_plaster.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/models/buildings/unfinished_house/unfinished_house_Plaster007_1K-JPG_NormalGL.jpg" id="2_normal"]
+[ext_resource type="Texture2D" path="res://assets/models/buildings/unfinished_house/unfinished_house_Plaster007_1K-JPG_Roughness.png" id="3_rough"]
+
+[resource]
+resource_name = "LimePlasterPainted"
+shader = ExtResource("1_shader")
+shader_parameter/paint_color = Color(0.7, 0.745, 0.69, 1)
+shader_parameter/plaster_normal = ExtResource("2_normal")
+shader_parameter/plaster_roughness = ExtResource("3_rough")
+shader_parameter/relief_scale = 0.55
+shader_parameter/relief_strength = 0.32
+shader_parameter/floor_y = 0.17
+shader_parameter/damp_height = 0.24

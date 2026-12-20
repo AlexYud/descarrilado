@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "BlanketWool"
+cull_mode = 2
+albedo_color = Color(0.6, 0.47, 0.27, 1)
+roughness = 1.0

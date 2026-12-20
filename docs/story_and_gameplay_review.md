@@ -44,9 +44,9 @@ Written for: you, the developer, to read the whole scripted story and the gamepl
               |
       lights of the town go out
               |
-      THE WAGON AGAIN -- the girl, the whisper, the door, the struggle
+      THE WAGON AGAIN -- the girl, the whisper, the door, the drag
               |
-      title card "UNRAILED" -- back to the main menu (demo complete)
+      JULIANA'S BEDROOM -- she wakes; title card "UNRAILED" -- back to the main menu (demo complete)
 ```
 
 **What exists and what does not.**
@@ -55,7 +55,7 @@ Written for: you, the developer, to read the whole scripted story and the gamepl
 |---|---|
 | Everything above, start to finish, in English and Portuguese. | Voice acting: every voice, the girl's crying, the creature's sounds and the music are placeholder or absent. The story is carried by captions. |
 | Captions on by default; their language is separate from the interface language. | Real art for the photographs (they are labelled cards), and several stand-in 3D models. |
-| Saving and Continue (see section 2). | The real world town (`town_blockout`, chapter 1 items such as the prescription and the badge) is a blockout, not reachable from New Game. |
+| Saving and Continue (see section 2). | The real world town (`town_blockout`, chapter 1 items such as the prescription and the badge) is a blockout; only Juliana's bedroom in it is reached, at the very end, and nothing of chapter 1 is played. |
 
 ---
 
@@ -78,7 +78,7 @@ Written for: you, the developer, to read the whole scripted story and the gamepl
 
 **Teaching.** Three short hints, each shown once and switchable off in the options: the flashlight (EN: “Press F to turn on the flashlight” · PT: “Pressione F para ligar a lanterna”), walking faster (shown a few steps past the gate) and the inventory (at the first pickup). The map has its own hint when it is first taken.
 
-**Saving.** Three slots. There are no automatic checkpoints: the player saves from the pause menu, which records the position, the inventory and the state of every puzzle. Saving is blocked during scripted scenes (the recording, the house trap, the call, the finale). Loading a manual save skips the wake-up. When the ending is reached the game stores "demo complete" and a snapshot of the overlook, so Continue puts the player back there with the three fichas in the payphone and the receiver still to pick up.
+**Saving.** Three slots. There are no automatic checkpoints: the player saves from the pause menu, which records the position, the inventory and the state of every puzzle. Saving is blocked during scripted scenes (the recording, the house trap, the call, the finale). Loading a manual save skips the wake-up. When the ending is over (Juliana awake in her bedroom, the title shown) the game stores "demo complete" and a checkpoint in her bedroom ("Juliana's House" / "Casa da Juliana"), so Continue seats her on the edge of her bed: no dream, no waking, no title. Saves made at the overlook by earlier versions of the ending still load there. A game left for the main menu during the ending, after the call but before that save, gets the payphone back when it is continued, so the ending can be played again; once the demo is complete the payphone stays used.
 
 **Atmosphere.** Night, dense fog, a camcorder style filter with a slight fisheye, and almost no light but the flashlight. The fog and the view stay closed through the forest and open up only in the last stretch to the overlook, so the town is first seen from the plaza.
 
@@ -718,13 +718,9 @@ She flinches, glances over her shoulder, turns all the way round; **the girl is 
 
 The head drops to the floor on a stretched neck and crawls after her legs. Two crawl pulls toward the light of the flashlight, then her foot is yanked back.
 
-**The struggle.** The player must press E again and again to break free:
+**The drag.** There is no prompt and no key to press: from her fall on, the scene is a cinematic, and nothing the player does changes it. It keeps to the ending riser's own clock (from the hit). At 2.5 s the thing starts dragging her back toward the door in three hauls: 0.55 m (2.6 to 3.1 s), 0.45 m (3.5 to 3.9 s) and 0.9 m (4.3 to 4.9 s). Between them she claws at the floor, faster after every haul, and each haul breaks her grip and throws her back. A last haul of 1.4 m begins at 5.03 s. Two hands slap onto her face at 5.19 s, one across the eyes, one over the mouth. The picture is black at 5.5 s, with the riser at its loudest. The black holds through its hard cut (6.0 s) and its tail, which fades out by 7.6 s; half a second of silence later (8.1 s) the game goes on in Juliana's bedroom.
 
-> Press E again and again to break free!
-
-The thing drags her to the door while a bar drains. **It cannot be won.** The bar holds for 2.25 seconds, then drains faster and faster, and nothing the player does gets it over 95 percent. When it empties she is pulled back toward the door and two hands slap onto her face, one across the eyes, one over the mouth. Black. Silence for a second and a half.
-
-**The title card.** The word "UNRAILED" fades in (1.4 s), holds (3.2 s) and fades out (1 s). The game saves "demo complete" and returns to the main menu.
+**Juliana's bedroom.** She wakes in her own bed, in her house in the real town, on a grey, foggy morning: black, the eyes opening heavily on the ceiling, the wardrobe and the closed door, the chair and the curtained window, then she sits up on the edge of the bed and the view is hers (16.5 s). Nothing is said. A second later the word "UNRAILED" is there at once over her room, holds (3.2 s) and fades out (1 s); the controls stay held under it. The game saves "demo complete" and her place on the edge of the bed, and returns to the main menu.
 
 ---
 

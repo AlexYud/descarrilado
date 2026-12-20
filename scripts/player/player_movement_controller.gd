@@ -584,6 +584,15 @@ func has_look_limits() -> bool:
 	return _look_limited
 
 
+## Stills the body's own motion at once (`view_motion_still` set, the sway, the breathing and the small unprompted movements already at nothing instead of
+## fading out over `VIEW_STILL_RATE`): for a scene whose own camera hands over to the player's eyes after holding the player frozen (`cutscene_frozen`
+## pauses this controller, so the motion would still be at its full weight in the first frame of the player's view). Letting go of `view_motion_still`
+## fades it back in as usual.
+func still_view_motion_now() -> void:
+	view_motion_still = true
+	_motion_weight = 0.0
+
+
 func _clamp_look() -> void:
 	if not _look_limited:
 		return

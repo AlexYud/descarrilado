@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/juliana_house/forro_ceiling.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/models/buildings/unfinished_house/unfinished_house_PaintedWood008B_1K-JPG_NormalGL.jpg" id="2_normal"]
+[ext_resource type="Texture2D" path="res://assets/models/buildings/unfinished_house/unfinished_house_PaintedWood008B_1K-JPG_Color.jpg" id="3_color"]
+
+[resource]
+resource_name = "ForroCeiling"
+shader = ExtResource("1_shader")
+shader_parameter/paint_color = Color(0.845, 0.835, 0.79, 1)
+shader_parameter/grain_normal = ExtResource("2_normal")
+shader_parameter/grain_color = ExtResource("3_color")
+shader_parameter/board_width = 0.1
+shader_parameter/stain_center = Vector2(3.55, 3.06)
+shader_parameter/stain_radius = 0.34

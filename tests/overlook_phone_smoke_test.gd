@@ -7,8 +7,11 @@ extends Node
 ## fichas staying (and saved) while she looks for the others, the indicator turning
 ## green, the receiver off its hook, the call as captions while she turns her head to
 ## the left in place, the receiver left hanging, and the view returning to the player,
-## who may look but not walk. Run it as a scene; it quits by itself with a non-zero exit
-## code on failure. Game time runs faster so the waits are short.
+## who may look but not walk. Then the booth as a game is loaded, by what its save holds:
+## used up only when the demo was finished after the call; a game left during the ending
+## (the call saved, the demo not) finds it as before the call and makes the same call
+## again, once; old games keep what they had. Run it as a scene; it quits by itself with a
+## non-zero exit code on failure. Game time runs faster so the waits are short.
 
 const TEST_SAVE_DIRECTORY: String = "res://.godot/codex_overlook_phone_smoke"
 const TEST_SCENE_PATH: String = "res://scenes/levels/overlook_phone_playtest.tscn"
@@ -50,6 +53,7 @@ func _ready() -> void:
 	await _check_first_ficha()
 	await _check_the_rest()
 	await _check_call()
+	await _check_saved_states()
 
 	Engine.time_scale = 1.0
 	SaveManager.delete_slot(1)
@@ -515,6 +519,73 @@ func _check_call() -> void:
 
 	phone.release_player()
 	_expect(Time.get_ticks_msec() >= player._movement_hold_until_msec, "the player is let go when the next event releases them")
+
+
+## The booth as a game is loaded, by what its save holds (`OverlookPhoneSequence.is_call_spent`): used up only when the demo was finished
+## after the call. A game left for the main menu during the ending (the call saved, the demo not finished) finds it as before the call, the
+## fichas still in the slot, the forest still quiet, and makes the same call again, once; old games keep what they had.
+func _check_saved_states() -> void:
+	print("-- the booth as a game is loaded")
+	_expect(not bool(SaveManager.get_state_value(&"puzzles", &"demo_complete", false)), "a first call leaves the demo unfinished (the bedroom's save finishes it)")
+	# The call made, the demo finished, the booth to be used, the game.
+	for case: Array in [
+		[false, false, true, "a game before the call"],
+		[true, true, false, "the demo finished after the call (the bedroom's save)"],
+		[false, true, true, "an old finished game (its ending unmade the call, so that Continue made it again)"],
+		[true, false, true, "a game left during the ending, after the call, before the demo's last save"],
+	]:
+		var call_done: bool = case[0]
+		var demo_complete: bool = case[1]
+		var usable: bool = case[2]
+		await _load_booth(call_done, demo_complete)
+		var stage_wanted: int = OverlookPhoneSequence.Stage.IDLE if usable else OverlookPhoneSequence.Stage.DONE
+		_expect(
+			phone.stage == stage_wanted and phone.interactable.enabled == usable and phone.model.on_hook == usable and OverlookPhoneSequence.is_call_spent() != usable,
+			"%s: the booth is %s (stage %d, %s, the receiver %s)" % [case[3], "there to be used" if usable else "used up", phone.stage, "offered" if phone.interactable.enabled else "not offered", "on its hook" if phone.model.on_hook else "hanging"]
+		)
+		_expect(bool(SaveManager.get_state_value(&"puzzles", &"orelhao_call_done", false)) == call_done and bool(SaveManager.get_state_value(&"puzzles", &"demo_complete", false)) == demo_complete, "  loading it changes neither flag")
+
+	# The last one, the ending left half way: what the player finds, and the call again.
+	_expect(phone.is_payment_complete() and phone.model._indicator_on and _prompt() == tr("PROMPT_PICK_UP_RECEIVER"), "  the fichas are still in the slot: the indicator green, the booth offers \"%s\"" % _prompt())
+	_expect(ForestDirector.story_over(), "  the forest's encounters stay over (ForestDirector.story_over)")
+	var picks: Array[int] = [0]
+	phone.receiver_picked_up.connect(func() -> void: picks[0] += 1)
+	var first_line: String = ""
+	await _face_booth()
+	phone.interactable.interact(player)
+	var waited: float = 0.0
+	while phone.stage != OverlookPhoneSequence.Stage.DONE and waited < 120.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+		if first_line.is_empty() and CaptionManager.panel.visible:
+			first_line = CaptionManager.label.text
+	_expect(picks[0] == 1 and first_line.begins_with("Sophia: Juli... Oh, thank God you called."), "  the receiver is picked up and the same call plays again (\"%s\")" % first_line)
+	_expect(phone.stage == OverlookPhoneSequence.Stage.DONE and not phone.interactable.enabled and not phone.model.on_hook, "  then the booth is used up for the rest of the scene, the receiver left hanging")
+	phone.interactable.interact(player)
+	await _wait(1.0)
+	_expect(picks[0] == 1 and phone.stage == OverlookPhoneSequence.Stage.DONE, "  once: the booth has nothing more to offer")
+	_expect(bool(SaveManager.get_state_value(&"puzzles", &"orelhao_call_done", false)) and not bool(SaveManager.get_state_value(&"puzzles", &"demo_complete", false)), "  the call still saved, the demo still unfinished (the bedroom's save finishes it)")
+	phone.release_player()
+
+
+## The playtest scene again, from a game whose save has the call made or not and the demo finished or not (the three fichas in the slot).
+func _load_booth(call_done: bool, demo_complete: bool) -> void:
+	if level != null and is_instance_valid(level):
+		level.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+	SaveManager.set_state_value(&"puzzles", &"orelhao_fichas", FICHAS.duplicate())
+	SaveManager.set_state_value(&"puzzles", &"orelhao_call_done", call_done)
+	SaveManager.set_state_value(&"puzzles", &"demo_complete", demo_complete)
+	level = (load(TEST_SCENE_PATH) as PackedScene).instantiate()
+	add_child(level)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	phone = level.get_node("OverlookPhone")
+	phone.release_player_after_call_seconds = 0.0
+	player = level.get_node("Player")
 
 
 ## The lamp burns steadily when nothing asks it to flicker.

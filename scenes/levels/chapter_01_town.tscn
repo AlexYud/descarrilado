@@ -1,0 +1,84 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/chapter_01_town.gd" id="1_level"]
+[ext_resource type="PackedScene" path="res://scenes/environment/town_playable.scn" id="2_town"]
+[ext_resource type="PackedScene" path="res://scenes/levels/chapter_01_juliana_house.tscn" id="3_house"]
+[ext_resource type="PackedScene" uid="uid://dajciuejb4dh2" path="res://scenes/player/player.tscn" id="4_player"]
+[ext_resource type="Script" path="res://scripts/levels/bedroom_awakening.gd" id="5_awakening"]
+[ext_resource type="Script" path="res://scripts/environment/house_shell_occluder.gd" id="6_occluder"]
+
+[sub_resource type="ProceduralSkyMaterial" id="Sky_overcast"]
+sky_top_color = Color(0.56, 0.6, 0.64, 1)
+sky_horizon_color = Color(0.71, 0.73, 0.74, 1)
+sky_curve = 0.12
+ground_bottom_color = Color(0.3, 0.31, 0.31, 1)
+ground_horizon_color = Color(0.68, 0.7, 0.71, 1)
+sun_angle_max = 0.0
+sun_curve = 0.0
+
+[sub_resource type="Sky" id="Sky_morning"]
+sky_material = SubResource("Sky_overcast")
+
+[sub_resource type="Environment" id="Environment_morning"]
+resource_name = "GreyFoggyMorning"
+background_mode = 2
+sky = SubResource("Sky_morning")
+ambient_light_source = 3
+ambient_light_energy = 0.85
+reflected_light_source = 2
+tonemap_mode = 4
+tonemap_exposure = 1.0
+tonemap_white = 6.0
+ssao_enabled = true
+ssao_radius = 0.6
+ssao_intensity = 1.3
+ssao_power = 1.4
+ssao_detail = 0.4
+fog_enabled = true
+fog_mode = 0
+fog_light_color = Color(0.71, 0.74, 0.76, 1)
+fog_light_energy = 1.0
+fog_density = 0.032
+fog_sky_affect = 0.55
+adjustment_enabled = true
+adjustment_saturation = 0.92
+
+[node name="Chapter01Town" type="Node3D" node_paths=PackedStringArray("town", "house", "awakening", "player", "cover")]
+script = ExtResource("1_level")
+town = NodePath("Town")
+house = NodePath("JulianaHouse")
+awakening = NodePath("BedroomAwakening")
+player = NodePath("Player")
+cover = NodePath("Cover")
+
+[node name="Cover" type="CanvasLayer" parent="."]
+layer = 4095
+
+[node name="Black" type="ColorRect" parent="Cover"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_morning")
+
+[node name="Town" parent="." instance=ExtResource("2_town")]
+
+[node name="JulianaHouse" parent="." instance=ExtResource("3_house")]
+transform = Transform3D(0.970590565, 0, -0.240736275, 0, 1, 0, 0.240736275, 0, 0.970590565, -18.274, 7.249, -38.806)
+
+[node name="ShellOccluder" type="OccluderInstance3D" parent="JulianaHouse"]
+script = ExtResource("6_occluder")
+surfaces = Array[NodePath]([NodePath("../Shell/Walls"), NodePath("../Shell/Floor"), NodePath("../Shell/Ceiling")])
+
+[node name="Player" parent="." instance=ExtResource("4_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.5126, 8.2423, -37.1703)
+
+[node name="BedroomAwakening" type="Node" parent="."]
+script = ExtResource("5_awakening")
+house_path = NodePath("../JulianaHouse")
+autostart = false

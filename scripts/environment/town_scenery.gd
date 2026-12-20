@@ -519,16 +519,20 @@ func _cut_river() -> void:
 # BUILDING IT
 # ============================================================
 
-func build(parent: Node3D) -> void:
+## Builds the outer town under `parent`. With `over_frames` (a coroutine, `TownBlockout.build`) a frame passes between its heavier stages.
+func build(parent: Node3D, over_frames: bool = false) -> void:
 	var root: Node3D = town._group(parent, "OuterTown")
 	_mark_occupancy()
 	if not town.vista_mode:
 		_build_ground(root)
 		_build_horizon(root)
 
+	await town._stage_done(over_frames)
 	_build_water(root)
 	_build_line(root)
+	await town._stage_done(over_frames)
 	_build_roads(root)
+	await town._stage_done(over_frames)
 	_build_landmarks(root)
 	_build_houses()
 	_build_farms(root)
@@ -1467,20 +1471,22 @@ func _build_forest(root: Node3D) -> void:
 	_forest_meshes(root, round_spots, pine_spots)
 
 
+## Each tree part is drawn by its primitive without the triangles that are never seen (`TownBlockout.lean_tree_mesh`): the poles' empty
+## triangles, the cylinders' middle ring and the trunks' top caps (inside the crowns).
 func _forest_meshes(root: Node3D, round_spots: Array[Transform3D], pine_spots: Array[Transform3D]) -> void:
 	var crown: SphereMesh = SphereMesh.new()
 	crown.radius = 2.6
 	crown.height = 4.2
 	crown.radial_segments = 7
 	crown.rings = 3
-	_multimesh(root, "ForestCrowns", crown, round_spots, Vector3(0.0, 6.5, 0.0), Color(0.12, 0.27, 0.11))
+	_multimesh(root, "ForestCrowns", TownBlockout.lean_tree_mesh(crown), round_spots, Vector3(0.0, 6.5, 0.0), Color(0.12, 0.27, 0.11))
 	var trunk: CylinderMesh = CylinderMesh.new()
 	trunk.top_radius = 0.2
 	trunk.bottom_radius = 0.3
 	trunk.height = 5.0
 	trunk.radial_segments = 5
 	trunk.rings = 1
-	_multimesh(root, "ForestTrunks", trunk, round_spots, Vector3(0.0, 2.5, 0.0), Color(0.22, 0.17, 0.12))
+	_multimesh(root, "ForestTrunks", TownBlockout.lean_tree_mesh(trunk, true), round_spots, Vector3(0.0, 2.5, 0.0), Color(0.22, 0.17, 0.12))
 	# Araucárias: a tall bare trunk and a flat crown.
 	var pine_trunk: CylinderMesh = CylinderMesh.new()
 	pine_trunk.top_radius = 0.18
@@ -1488,14 +1494,14 @@ func _forest_meshes(root: Node3D, round_spots: Array[Transform3D], pine_spots: A
 	pine_trunk.height = 13.0
 	pine_trunk.radial_segments = 5
 	pine_trunk.rings = 1
-	_multimesh(root, "AraucariaTrunks", pine_trunk, pine_spots, Vector3(0.0, 6.5, 0.0), Color(0.25, 0.18, 0.13))
+	_multimesh(root, "AraucariaTrunks", TownBlockout.lean_tree_mesh(pine_trunk, true), pine_spots, Vector3(0.0, 6.5, 0.0), Color(0.25, 0.18, 0.13))
 	var pine_crown: CylinderMesh = CylinderMesh.new()
 	pine_crown.top_radius = 3.0
 	pine_crown.bottom_radius = 1.0
 	pine_crown.height = 2.0
 	pine_crown.radial_segments = 8
 	pine_crown.rings = 1
-	_multimesh(root, "AraucariaCrowns", pine_crown, pine_spots, Vector3(0.0, 13.5, 0.0), Color(0.1, 0.22, 0.12))
+	_multimesh(root, "AraucariaCrowns", TownBlockout.lean_tree_mesh(pine_crown), pine_spots, Vector3(0.0, 13.5, 0.0), Color(0.1, 0.22, 0.12))
 	tree_count += round_spots.size() + pine_spots.size()
 
 
@@ -1512,13 +1518,13 @@ func _eucalyptus(root: Node3D, spots: Array[Transform3D]) -> void:
 	trunk.height = 16.0
 	trunk.radial_segments = 5
 	trunk.rings = 1
-	_multimesh(root, "EucalyptusTrunks", trunk, spots, Vector3(0.0, 8.0, 0.0), Color(0.34, 0.31, 0.26))
+	_multimesh(root, "EucalyptusTrunks", TownBlockout.lean_tree_mesh(trunk, true), spots, Vector3(0.0, 8.0, 0.0), Color(0.34, 0.31, 0.26))
 	var crown: SphereMesh = SphereMesh.new()
 	crown.radius = 1.7
 	crown.height = 9.0
 	crown.radial_segments = 6
 	crown.rings = 3
-	_multimesh(root, "EucalyptusCrowns", crown, spots, Vector3(0.0, 15.0, 0.0), Color(0.07, 0.14, 0.09))
+	_multimesh(root, "EucalyptusCrowns", TownBlockout.lean_tree_mesh(crown), spots, Vector3(0.0, 15.0, 0.0), Color(0.07, 0.14, 0.09))
 
 func _multimesh(root: Node3D, mesh_name: String, mesh: Mesh, spots: Array[Transform3D], offset: Vector3, color: Color) -> void:
 	if spots.is_empty():

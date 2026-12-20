@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/juliana_house/waxed_floor.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/models/buildings/unfinished_house/unfinished_house_Planks014_1K-JPG_Color.jpg" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://assets/models/buildings/unfinished_house/unfinished_house_Planks014_1K-JPG_NormalGL.jpg" id="3_normal"]
+[ext_resource type="Texture2D" path="res://assets/models/buildings/unfinished_house/unfinished_house_Planks014_1K-JPG_Roughness.png" id="4_rough"]
+
+[resource]
+resource_name = "WaxedFloorboards"
+shader = ExtResource("1_shader")
+shader_parameter/planks_albedo = ExtResource("2_albedo")
+shader_parameter/planks_normal = ExtResource("3_normal")
+shader_parameter/planks_roughness = ExtResource("4_rough")
+shader_parameter/tile_metres = 3.2

@@ -4,13 +4,14 @@ class_name FinaleDoorScene
 ## The last scene of the game, at the wagon's black corridor door (the end of `DreamFinale`): the player walks the aisle to it
 ## themselves, slowly; when they are close and looking at it a pale head swings in over the door, and Juliana is frightened out of
 ## her wits: she falls twisting away from it onto all fours, the flashlight flying out of her hand, and crawls away along the floor;
-## something takes her foot, and in the dark she has to press the interact key again and again against what drags her back (and cannot
-## win); then two hands close on her face. The host (`DreamFinale`) gets `captured` when they have, and does the black and the title.
+## something takes her foot, and in the dark it drags her back towards the door in three hauls while she claws at the floor; then two
+## hands close on her face. The host (`DreamFinale`) gets `captured` when they have, and does the black and the hand-over to the bedroom. From her fall on it
+## is a cinematic: the view is locked (which also keeps the interact key from the world) and no key changes any of it.
 ##
 ## The sounds are the player's own footsteps and, the frame after the head's face is clear in the doorway, the horror hit and the ending riser (the
 ## signal tower's, `HorrorHitSound` and `EndingRiserSound`) with a breath of a whisper. From the hit on, the scene keeps to the riser's own playback
-## (`scare_clock`), not to timers of its own: the struggle begins at `STRUGGLE_AT`, the hands close and the picture is black at `CAUGHT_AT`, and the title
-## comes on the riser's hard cut, `TITLE_AT`; pressing the key does not move any of it. Nothing here is a debug aid.
+## (`scare_clock`), not to timers of its own: the drag begins at `DRAG_AT` and its hauls come at `HAUL_FROM`, the hands close and the picture is black
+## at `CAUGHT_AT`, the riser's tail fades out under the black (`TAIL_END_AT`) and the host hands over at `HANDOVER_AT`. Nothing here is a debug aid.
 ##
 ## How the fall and the crawl are built (the body is never seen, so only the view moves, but it moves like the head of a body that
 ## does these things):
@@ -43,33 +44,54 @@ const EYE_CRAWLING: float = 0.6
 const CRAWL_SECONDS: Array[float] = [0.55, 0.45]
 const CRAWL_LENGTH: float = 0.4
 const GRAB_SECONDS: float = 0.26
-## The timeline from the hit, in seconds on the riser's clock (`scare_clock`; 0 is the hit, the frame after the face is clear): the struggle begins (the fall and the crawl
-## before it end a little sooner), the picture is black as the hands close, and the title comes on the riser's hard cut (`EndingRiserSound.CUT_AT`: the file's 6.48 s, played
-## from its 0.48 s). Back from the black: the hands hold a beat on her face, close in `GRAB_SECONDS`, and come a moment into the haul that follows the bar running out,
-## so the bar runs out at `FAIL_AT`, whatever the hands did (about 2.5 s of struggle).
-const STRUGGLE_AT: float = 2.5
+## The timeline from the hit, in seconds on the riser's clock (`scare_clock`; 0 is the hit, the frame after the face is clear): the drag begins (the fall and the crawl
+## before it end a little sooner), the picture is black as the hands close, and stays black through the riser's hard cut (`EndingRiserSound.CUT_AT`: the file's 6.48 s,
+## played from its 0.48 s) and its tail, to the hand-over (`HANDOVER_AT`). Back from the black: the hands hold a beat on her face, close in `GRAB_SECONDS`, and come a moment into the final haul (1.4 m, `_ending`), so the drag
+## ends and the final haul begins at `FINAL_HAUL_AT` (about 2.5 s of drag).
+const DRAG_AT: float = 2.5
 const CAUGHT_AT: float = 5.5
-const TITLE_AT: float = EndingRiserSound.CUT_AT
+## The riser's tail has faded out and freed itself (its hard cut at `EndingRiserSound.CUT_AT`, held, then faded: `EndingRiserSound`); half a second
+## of silence later the host hands over to the bedroom. This scene, and the riser with it (its child), is never freed before then.
+const TAIL_END_AT: float = EndingRiserSound.CUT_AT + EndingRiserSound.TAIL_HOLD + EndingRiserSound.TAIL_FADE
+const HANDOVER_AT: float = TAIL_END_AT + 0.5
 const GRAB_HOLD_SECONDS: float = 0.05
 const HAUL_LEAD_SECONDS: float = 0.16
 const GRAB_AT: float = CAUGHT_AT - GRAB_HOLD_SECONDS - GRAB_SECONDS
-const FAIL_AT: float = GRAB_AT - HAUL_LEAD_SECONDS
+const FINAL_HAUL_AT: float = GRAB_AT - HAUL_LEAD_SECONDS
 ## A picture is seen about a frame after the frame that makes it (at 60 frames a second), while the clock is what is being heard: every picture of the timeline is made this much
 ## before its time, so that it is seen on it.
 const DISPLAY_LEAD_SECONDS: float = 1.0 / 60.0
-## How far the thing drags her towards the door when the bar is empty.
-const DRAG_DISTANCE: float = 1.9
-## How fast she crawls while she fights it (strokes a second): slowly when she is only being hauled back, quickly while she is pressing.
-const STRUGGLE_SLOW_RATE: float = 0.55
-const STRUGGLE_FAST_RATE: float = 2.0
-## How far the view lunges with every stroke of the struggle, and how much the head turns and nods with each, against a crawl's 1.
-const STRUGGLE_REACH: float = 0.3
-const STRUGGLE_VIGOR: float = 0.6
+## The hauls of the drag, on the riser's clock: each pulls her back towards the door from `HAUL_FROM` to `HAUL_TO` (seconds), `HAUL_METRES` far
+## (1.9 m together), eased in and out (`drag_offset`); between them she holds her ground. The body is never moved faster than `DRAG_SPEED_CAP`
+## (metres a second; the fastest haul, the last, peaks at 2.25 in its middle, so the cap only guards against a late frame).
+const HAUL_FROM: Array[float] = [2.6, 3.5, 4.3]
+const HAUL_TO: Array[float] = [3.1, 3.9, 4.9]
+const HAUL_METRES: Array[float] = [0.55, 0.45, 0.9]
+const DRAG_SPEED_CAP: float = 2.4
+## The drag keeps to the riser's clock smoothly (`_drag_time`): its time runs on the game's frames and is drawn towards the clock, `DRAG_CLOCK_PULL`
+## of the gap a second (as a rate), because the clock, read off the sound, comes in uneven steps (a mix of the sound at a time; on 2026-12-16, at 60
+## frames a second, a step of about 7 ms every tenth frame or so and 16 to 19 ms otherwise), which would make the hauls judder. More than
+## `DRAG_CLOCK_SNAP` off the clock (a long hitch), it takes the clock's time at once.
+const DRAG_CLOCK_PULL: float = 4.0
+const DRAG_CLOCK_SNAP: float = 0.1
+## How fast she claws at the floor through the drag (strokes a second): `CLAW_SLOW_RATE` at no effort, `CLAW_FAST_RATE` at all she has. Her effort
+## is `CLAW_EFFORT[0]` until the first haul and climbs to the next value through the pause after each one (harder every time); while a haul
+## pulls her it loses up to `CLAW_FALTER` of itself (her hands lose the floor).
+const CLAW_SLOW_RATE: float = 0.55
+const CLAW_FAST_RATE: float = 2.0
+const CLAW_EFFORT: Array[float] = [0.35, 0.6, 0.85, 1.0]
+const CLAW_FALTER: float = 0.35
+## How far the view lunges with every stroke of the drag, and how much the head turns and nods with each, against a crawl's 1; a haul
+## shortens her strokes by up to `GRIP_FALTER` of that.
+const CLAW_REACH: float = 0.3
+const CLAW_VIGOR: float = 0.6
+const GRIP_FALTER: float = 0.5
+## How long her lean back against a haul outlasts it (seconds): the lean rises and falls over the haul and this long after it.
+const LEAN_LINGER: float = 0.2
 const POSE_FIELDS: Array[String] = ["yaw", "pitch", "roll", "x", "y", "z"]
 
 var wagon: Node3D = null
 var creature: FinaleCreature = null
-var struggle: FinaleStruggle = null
 
 var _player: Node3D = null
 var _movement: Node = null
@@ -81,7 +103,12 @@ var _clock: float = 0.0
 var _eye_height: float = 1.55
 var _fov_tween: Tween = null
 var _tweens: Array[Tween] = []
-var _struggling: bool = false
+var _dragging: bool = false
+# The drag's time (`_drag_time`) as of this frame, moved on once a frame, and how far it went on since the last: the body, the strokes and the lean all
+# keep to it. Whether it has had its first frame (which takes the clock as it is).
+var _drag_clock: float = 0.0
+var _drag_step: float = 0.0
+var _drag_settled: bool = false
 var _grabbing: bool = false
 var _fall_z: float = 0.0
 var _step_side: float = 1.0
@@ -105,7 +132,7 @@ var _pose_y: float = 0.0
 var _pose_z: float = 0.0
 var _crawling: bool = false
 var _crawl_phase: float = 0.0
-var _crawl_rate: float = STRUGGLE_SLOW_RATE
+var _crawl_rate: float = CLAW_SLOW_RATE
 var _crawl_side: float = 1.0
 var _effort: float = 0.0
 var _strain: float = 0.0
@@ -114,7 +141,6 @@ var _stroke_offset: Vector3 = Vector3.ZERO
 var _stroke_pitch: float = 0.0
 var _stroke_roll: float = 0.0
 var _stroke_yaw: float = 0.0
-var _strain_time: float = 0.0
 var _trauma: float = 0.0
 var _jolt: float = 0.0
 
@@ -129,10 +155,6 @@ func _process(delta: float) -> void:
 		_scare_game += delta
 		if not is_equal_approx(Engine.time_scale, 1.0):
 			_clock_scaled = true
-
-	# The struggle's bar runs out on the clock (before the struggle's own frame: it is a child).
-	if struggle != null and struggle.active and _scare_game >= 0.0:
-		struggle.time_left = maxf(FAIL_AT - DISPLAY_LEAD_SECONDS - scare_clock(), 0.0)
 
 	_drag(delta)
 	_rig_tick(delta)
@@ -151,18 +173,12 @@ func scare_clock() -> float:
 	return _scare_game
 
 
-## Waits until `scare_clock` is at `t` (see `DISPLAY_LEAD_SECONDS`), or the scene is stopped. For the host: the title, at `TITLE_AT`.
+## Waits until `scare_clock` is at `t` (see `DISPLAY_LEAD_SECONDS`), or the scene is stopped. For the host: the hand-over, at `HANDOVER_AT`.
 func until(t: float) -> void:
 	await _at(_run, t)
 
 
-## The struggle lets go of the key (the title is up).
-func end_struggle() -> void:
-	if struggle != null:
-		struggle.end()
-
-
-## Gives the scene the wagon and the player, and builds what it needs (the head and hands in the wagon, the prompt).
+## Gives the scene the wagon and the player, and builds what it needs (the head and hands in the wagon).
 func setup(wagon_node: Node3D, player_node: Node3D) -> void:
 	wagon = wagon_node
 	_player = player_node
@@ -171,8 +187,6 @@ func setup(wagon_node: Node3D, player_node: Node3D) -> void:
 	_camera = _player.get_node("Head/Camera3D") as Camera3D
 	creature = FinaleCreature.new()
 	wagon.add_child(creature)
-	struggle = FinaleStruggle.new()
-	add_child(struggle)
 
 
 ## The black of the corridor door (the vestibule behind it is pitch black).
@@ -193,15 +207,13 @@ func begin() -> void:
 	if not await _scare_and_crawl(generation):
 		return
 
-	if not await _run_struggle(generation):
+	if not await _run_drag(generation):
 		return
 
 	await _ending(generation)
 	if generation != _run:
 		return
 
-	# The picture goes black: the struggle's prompt goes with it (its key is still taken, until the title).
-	struggle.hide_prompt()
 	captured.emit()
 
 
@@ -220,9 +232,6 @@ func stop() -> void:
 	if creature != null:
 		creature.stop()
 
-	if struggle != null:
-		struggle.end()
-
 	_quiet_the_end()
 
 
@@ -230,7 +239,7 @@ func stop() -> void:
 func cleanup() -> void:
 	stop()
 	_grabbing = false
-	_struggling = false
+	_dragging = false
 	_rig_end()
 	_set_blur(false)
 	if _movement != null:
@@ -407,7 +416,7 @@ func _crawl_pull(generation: int, duration: float, distance: float, reach: float
 	return true
 
 
-## The view's part of one stroke of a crawl or of a struggle (`progress` 0 to 1; zero at both ends): the head comes forward and a
+## The view's part of one stroke of a crawl or of the drag (`progress` 0 to 1; zero at both ends): the head comes forward and a
 ## little up as the hand reaches, dips as it lands (the weight goes onto that arm: the head rolls towards it), and the shoulders
 ## sway the other way as the body is pulled past it. `side` is +1 for the right hand and -1 for the left.
 func _set_stroke(progress: float, side: float, reach: float, vigor: float = 1.0) -> void:
@@ -440,7 +449,7 @@ func _rig_begin() -> void:
 	_pose_z = 0.0
 	_crawling = false
 	_crawl_phase = 0.0
-	_crawl_rate = STRUGGLE_SLOW_RATE
+	_crawl_rate = CLAW_SLOW_RATE
 	_effort = 0.0
 	_strain = 0.0
 	_stroke_gain = 1.0
@@ -448,7 +457,9 @@ func _rig_begin() -> void:
 	_stroke_pitch = 0.0
 	_stroke_roll = 0.0
 	_stroke_yaw = 0.0
-	_strain_time = 0.0
+	_drag_clock = 0.0
+	_drag_step = 0.0
+	_drag_settled = false
 	_trauma = 0.0
 	_jolt = 0.0
 	_movement.set("look_pitch", 0.0)
@@ -466,26 +477,35 @@ func _rig_end() -> void:
 		_movement.set("gesture_roll_degrees", 0.0)
 
 
-## Called every frame: runs the crawl of the struggle and the strain, and writes the view.
-## The crawl never restarts: its strokes follow one another, hand after hand, and only their speed changes (smoothly), with how hard
-## she has been pressing lately; the view is never given a kick of its own by a press.
+## Called every frame: runs the clawing of the drag and the strain, and writes the view.
+## The clawing never restarts: its strokes follow one another, hand after hand, and only their speed and size change (smoothly). Through the
+## drag both, and her lean back against each haul, are read off the riser's clock (`drag_effort`, `drag_grip`, `drag_strain`), so the view is
+## the same whatever the player does; after it (the final haul) the clawing slackens by itself and the lean eases off.
 func _rig_tick(delta: float) -> void:
 	if not _rig_on:
 		return
 
 	_movement.set("look_pitch", 0.0)
-	if _struggling:
-		_strain_time += delta
+	if _dragging:
+		# The strokes advance on the drag's time too (from `DRAG_AT`; `_drag` has moved it on this frame), at the effort of the middle of the frame.
+		_effort = drag_effort(_drag_clock - _drag_step * 0.5)
+		_crawl_rate = lerpf(CLAW_SLOW_RATE, CLAW_FAST_RATE, _effort)
+		_crawl_phase += _drag_step * _crawl_rate
+		_stroke_gain = drag_grip(_drag_clock)
+		_strain = drag_strain(_drag_clock)
+	else:
+		_strain = lerpf(_strain, 0.0, 1.0 - exp(-delta * 2.5))
+		if _crawling:
+			_effort = maxf(_effort - delta * 0.8, 0.0)
+			var wanted_rate: float = lerpf(CLAW_SLOW_RATE, CLAW_FAST_RATE, clampf(_effort, 0.0, 1.0))
+			_crawl_rate = lerpf(_crawl_rate, wanted_rate, 1.0 - exp(-delta * 5.0))
+			_crawl_phase += delta * _crawl_rate
 
 	if _crawling:
-		_effort = maxf(_effort - delta * 0.8, 0.0)
-		var wanted_rate: float = lerpf(STRUGGLE_SLOW_RATE, STRUGGLE_FAST_RATE, clampf(_effort, 0.0, 1.0))
-		_crawl_rate = lerpf(_crawl_rate, wanted_rate, 1.0 - exp(-delta * 5.0))
-		_crawl_phase += delta * _crawl_rate
 		var cycle: float = floorf(_crawl_phase)
 		# The hand changes where a stroke is over, when the view is at rest: no jump.
 		_crawl_side = 1.0 if int(cycle) % 2 == 0 else -1.0
-		_set_stroke(_crawl_phase - cycle, _crawl_side, STRUGGLE_REACH * _stroke_gain, STRUGGLE_VIGOR * _stroke_gain)
+		_set_stroke(_crawl_phase - cycle, _crawl_side, CLAW_REACH * _stroke_gain, CLAW_VIGOR * _stroke_gain)
 
 	_trauma = maxf(_trauma - delta * 1.7, 0.0)
 	var shake: float = _trauma * _trauma
@@ -495,12 +515,7 @@ func _rig_tick(delta: float) -> void:
 	var noise_a: float = sin(_clock * 37.0) + sin(_clock * 61.0 + 1.3)
 	var noise_b: float = sin(_clock * 43.0 + 2.1) + sin(_clock * 71.0 + 0.4)
 	var noise_c: float = sin(_clock * 29.0 + 4.2) + sin(_clock * 53.0 + 3.1)
-	# Between her presses the thing hauls her back: a slow lean back and up against the pull, eased in and out, never stepped.
-	var hauled: float = 0.0
-	if _struggling:
-		hauled = clampf((_strain_time - 0.3) * 2.0, 0.0, 1.0)
-
-	_strain = lerpf(_strain, hauled, 1.0 - exp(-delta * 2.5))
+	# As the thing hauls her back she is thrown into a lean back and up against the pull (`_strain`), eased in and out, never stepped.
 	_movement.set("look_yaw", _rig_base_yaw + _pose_yaw + _stroke_yaw + (shake * 2.5 + jolt * 3.0) * noise_a)
 	_movement.set("gesture_pitch_degrees", _pose_pitch + _stroke_pitch + _strain * 5.0 + (shake * 2.2 + jolt * 2.5) * noise_b)
 	_movement.set("gesture_roll_degrees", _pose_roll + _stroke_roll + (shake * 2.5 + jolt * 3.0) * noise_c)
@@ -619,53 +634,122 @@ func _spawn_prop(from: Vector3) -> void:
 
 
 # ============================================================
-# The struggle and the hands
+# The drag and the hands
 # ============================================================
 
-## The struggle: the thing drags her towards the door as the bar drains. It cannot be won; it ends when the bar is empty, at `FAIL_AT` on the riser's clock
-## (the struggle's own time, `FinaleStruggle.time_left`, is kept from it in `_process`). It begins at `STRUGGLE_AT`, not whenever the crawl before it ends.
-func _run_struggle(generation: int) -> bool:
-	if not await _at(generation, STRUGGLE_AT):
+## The drag: from `DRAG_AT` until `FINAL_HAUL_AT` on the riser's clock the thing hauls her back towards the door in three hauls (`drag_offset`)
+## while she claws at the floor (`_rig_tick`). It begins at `DRAG_AT`, not whenever the crawl before it ends, and everything in it is read
+## off the drag's time (`_drag_time`: the clock, kept smooth), frame by frame: nothing the player presses changes it.
+func _run_drag(generation: int) -> bool:
+	if not await _at(generation, DRAG_AT):
 		return false
 
-	_struggling = true
-	_strain_time = 0.0
+	_dragging = true
+	_drag_clock = DRAG_AT
+	_drag_step = 0.0
+	_drag_settled = false
 	_crawling = true
 	_crawl_phase = 0.0
-	_crawl_rate = STRUGGLE_SLOW_RATE
-	if not struggle.pressed.is_connected(_on_struggle_pressed):
-		struggle.pressed.connect(_on_struggle_pressed)
-
-	struggle.time_left = maxf(FAIL_AT - DISPLAY_LEAD_SECONDS - scare_clock(), 0.0)
-	struggle.begin()
-	await struggle.failed
-	_struggling = false
-	return generation == _run
+	var reached: bool = await _at(generation, FINAL_HAUL_AT)
+	_dragging = false
+	return reached
 
 
-## Every press makes her crawl harder, and that is all: her crawl (see `_rig_tick`) speeds up smoothly, and between presses it slows
-## again as the thing hauls her back: slow pull, quick lunge, like a tug of war, without the view ever being kicked.
-func _on_struggle_pressed(_progress: float) -> void:
-	# Once the bar has run out she is taken: presses after it (the key is still the struggle's until the title) change nothing.
-	if not _struggling:
-		return
+## The drag's time a frame of `delta` on: the riser's clock as the picture now being made will be seen (`DISPLAY_LEAD_SECONDS` on, as every beat),
+## kept smooth (see `DRAG_CLOCK_PULL`) and never going back. Its first frame takes the clock as it is.
+func _drag_time(delta: float) -> float:
+	var heard: float = scare_clock() + DISPLAY_LEAD_SECONDS
+	var now: float = heard
+	if _drag_settled:
+		var smooth: float = _drag_clock + delta
+		var off: float = heard - smooth
+		if absf(off) < DRAG_CLOCK_SNAP:
+			now = smooth + off * (1.0 - exp(-delta * DRAG_CLOCK_PULL))
 
-	_effort = minf(_effort + 0.45, 1.5)
-	_strain_time = 0.0
+	_drag_settled = true
+	return maxf(now, _drag_clock)
 
 
-## While the struggle lasts she slides towards the black door as the bar drains, and back as it fills.
+## While the drag lasts she is hauled back towards the black door by `drag_offset` (from where the yank left her), never faster than `DRAG_SPEED_CAP`.
+## Moves the drag's time on first (once a frame, before `_rig_tick`).
 func _drag(delta: float) -> void:
-	if not _struggling:
+	if not _dragging:
 		return
 
-	var wanted: float = _fall_z + (1.0 - struggle.progress) * DRAG_DISTANCE
+	var now: float = _drag_time(delta)
+	_drag_step = now - _drag_clock
+	_drag_clock = now
+	var wanted: float = _fall_z + drag_offset(now)
 	var local: Vector3 = wagon.to_local(_player.global_position)
-	var next: float = move_toward(local.z, wanted, 2.4 * delta)
+	var next: float = move_toward(local.z, wanted, DRAG_SPEED_CAP * delta)
 	_player.global_position = wagon.to_global(Vector3(local.x, local.y, next))
 
 
-## The bar is empty: she is pulled BACK, towards the door, by the legs (the body goes back and the view is thrown back and up), and the
+## How far the drag has hauled her back towards the door `t` seconds into the riser (metres along the aisle): nothing before the first haul,
+## then each haul's `HAUL_METRES`, eased in and out over its own time (so the body never jumps), 1.9 m after the last.
+static func drag_offset(t: float) -> float:
+	var offset: float = 0.0
+	for haul: int in HAUL_METRES.size():
+		offset += HAUL_METRES[haul] * smoothstep(HAUL_FROM[haul], HAUL_TO[haul], t)
+
+	return offset
+
+
+## How fast the drag is hauling her at `t` (metres a second): the slope of `drag_offset`, nothing between the hauls.
+static func drag_speed(t: float) -> float:
+	var speed: float = 0.0
+	for haul: int in HAUL_METRES.size():
+		var length: float = HAUL_TO[haul] - HAUL_FROM[haul]
+		var through: float = (t - HAUL_FROM[haul]) / length
+		if through > 0.0 and through < 1.0:
+			speed += HAUL_METRES[haul] * 6.0 * through * (1.0 - through) / length
+
+	return speed
+
+
+## How hard the thing is pulling her at `t`: its speed against the fastest a haul gets (the middle of the last one, 1), nothing between the hauls.
+static func drag_pull(t: float) -> float:
+	return drag_speed(t) / _fastest_haul()
+
+
+## How hard she claws at `t` (0 to 1, see `CLAW_EFFORT`): harder through every pause, and less while a haul pulls her.
+static func drag_effort(t: float) -> float:
+	var effort: float = CLAW_EFFORT[0]
+	for haul: int in HAUL_METRES.size():
+		var pause_end: float = HAUL_FROM[haul + 1] if haul + 1 < HAUL_FROM.size() else FINAL_HAUL_AT
+		effort += (CLAW_EFFORT[haul + 1] - CLAW_EFFORT[haul]) * smoothstep(HAUL_TO[haul], pause_end, t)
+
+	return effort * (1.0 - CLAW_FALTER * drag_pull(t))
+
+
+## How much of each stroke she gets at `t` (1 is a whole one): a haul shortens them, the most where it pulls hardest.
+static func drag_grip(t: float) -> float:
+	return 1.0 - GRIP_FALTER * drag_pull(t)
+
+
+## How far she is thrown back against the pull at `t` (0 to 1): each haul's lean rises and falls over the haul and `LEAN_LINGER` after it,
+## so it comes a moment after the pull and outlasts it, as strong as the haul is against the fastest.
+static func drag_strain(t: float) -> float:
+	var strain: float = 0.0
+	for haul: int in HAUL_METRES.size():
+		var length: float = HAUL_TO[haul] - HAUL_FROM[haul]
+		var through: float = (t - HAUL_FROM[haul]) / (length + LEAN_LINGER)
+		if through > 0.0 and through < 1.0:
+			strain += 1.5 * HAUL_METRES[haul] / length / _fastest_haul() * pow(sin(PI * through), 2.0)
+
+	return strain
+
+
+## The fastest any haul takes her (metres a second): the middle of the one with the highest mean speed, 1.5 times that mean.
+static func _fastest_haul() -> float:
+	var fastest: float = 0.0
+	for haul: int in HAUL_METRES.size():
+		fastest = maxf(fastest, 1.5 * HAUL_METRES[haul] / (HAUL_TO[haul] - HAUL_FROM[haul]))
+
+	return fastest
+
+
+## The drag is over: the final haul pulls her BACK, towards the door, by the legs (the body goes back and the view is thrown back and up), and the
 ## hands are on her face before she has gone far; all in well under a second, so as not to break the rhythm of the scene. The hands come at `GRAB_AT`
 ## and the black at `CAUGHT_AT` on the riser's clock, whether or not the hands have quite shut by then (a frame that came late never holds it back).
 func _ending(generation: int) -> void:
@@ -707,7 +791,7 @@ func _set_blur(on: bool) -> void:
 
 
 ## The horror hit and the ending riser, flat (in her, not in the wagon), at once: from here the riser's playback is the scene's clock (`scare_clock`). Its tail goes on under
-## the title and fades out by itself.
+## the black and fades out by itself (`TAIL_END_AT`).
 func _start_the_end() -> void:
 	_quiet_the_end()
 	_output_latency = AudioServer.get_output_latency()

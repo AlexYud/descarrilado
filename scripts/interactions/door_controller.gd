@@ -47,6 +47,9 @@ const KEY_TURN_DEGREES: float = 90.0
 ## Using the key only unlocks the door: the key is brought to the lock and turned, and the door stays shut (a door that something else still holds shut, like the signal tower's barricaded one, which is then forced by its own scene).
 @export var unlock_only: bool = false
 @export var persistent_id: StringName = &""
+## Off, the door cannot be used at all: no prompt (not even a locked one) and no interaction, as if it were a wall (a door to rooms that
+## are not built yet). Its leaf still stands and collides as usual.
+@export var interaction_enabled: bool = true
 
 @export var closed_prompt_text: String = "PROMPT_OPEN"
 @export var opened_prompt_text: String = "PROMPT_CLOSE"
@@ -279,7 +282,7 @@ func _swing(delta: float) -> void:
 
 
 func is_usable() -> bool:
-	return hinge != null and door_root != null
+	return interaction_enabled and hinge != null and door_root != null
 
 
 ## True while the player's hands are on the door; it offers no prompt then.

@@ -26,6 +26,21 @@ validated and promoted.
   serialized; those systems restart in a stable scene-authored state.
 - Returning to the main menu saves accumulated playtime and closes the active
   save session.
+- **The end of the demo** (`Chapter01Town`): once Juliana has woken in her bedroom
+  and the UNRAILED title card has faded, the game marks `puzzles/demo_complete`,
+  saves a manual snapshot of her seated pose (`"pose": "bedroom_seated"` beside
+  the player's own data) and the checkpoint `julianas_bedroom_awake` at
+  `SAVE_LOCATION_JULIANAS_HOUSE` in `res://scenes/levels/chapter_01_town.tscn`,
+  then returns to the main menu. Loading it seats her on the edge of the bed at
+  once (no dream, no waking, no title). Saves made before this ending keep their
+  own scene and position.
+- **An ending left half way**: leaving for the main menu after the overlook call
+  (`puzzles/orelhao_call_done` is saved with the session) but before that last
+  save (`puzzles/demo_complete` is not) continues from the game's last save with
+  the payphone usable again, its fichas still in the slot, so the ending can be
+  played again. The payphone is used up only when both flags are set
+  (`OverlookPhoneSequence.is_call_spent`); neither flag is reset, and the save
+  format is unchanged.
 
 ## Safe manual saving
 

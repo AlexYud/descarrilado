@@ -5,11 +5,15 @@ extends Node
 ## but the footsteps; flickering dim lights, a weak flashlight, the girl crying (silently) at the far end of the aisle with her back to it,
 ## both in the middle of the aisle), the cutscene near her (the player loses control, walks on a second, the
 ## whisper behind the head, the crying stops, Juliana turns round scared, the girl is gone when she turns
-## back, she searches with the flashlight and turns to the exit), the walk to the black corridor door (the player's own), the head that swings in, the fall, the crawl, the struggle that cannot
-## be won, the hands and the title card and the save. Run it as a scene; it quits by itself with a non-zero exit code on failure.
+## back, she searches with the flashlight and turns to the exit), the walk to the black corridor door (the player's own), the head that swings in, the fall, the crawl, the drag
+## (three hauls back to the door: a cinematic, no prompt and no key), the hands, the black held through the riser's cut and its tail, and the hand-over
+## to the bedroom half a second after the tail (no title and no save in the dream: both are the bedroom's now, `Chapter01Town`). Run it as a scene;
+## it quits by itself with a non-zero exit code on failure.
+## Then the door scene alone, three times (no presses, then the interact key 6 and 12 times a second): the same beats, body and view each time, and the riser's tail heard out.
 ## Then it checks the finale is wired into the real dream intro scene (the wagon has Sophia's letter and the 0412 ticket at the start of the dream and
-## not in the finale), and (there) where the cutscene begins when the player looks at the girl and when not.
-## The door's end keeps to the riser's clock (`FinaleDoorScene.scare_clock`): the struggle, the black and the title come on it whatever keys are pressed.
+## not in the finale), and (there) where the cutscene begins when the player looks at the girl and when not; and, there too, that a game left
+## during the ending (the call saved, the demo not finished) gets the payphone back, and that calling again starts the finale.
+## The door's end keeps to the riser's clock (`FinaleDoorScene.scare_clock`): the drag and its hauls, the black and the hand-over come on it whatever keys are pressed.
 
 const TEST_SAVE_DIRECTORY: String = "res://.godot/codex_dream_finale_smoke"
 const TEST_SCENE_PATH: String = "res://tests/dream_finale_smoke_test.tscn"
@@ -18,6 +22,164 @@ const DREAM_INTRO: String = "res://scenes/cinematics/dream_intro.tscn"
 ## Stands in for the night environment: all the finale needs of it is a `blackout` it can set.
 class FakeNight extends Node:
 	var blackout: float = 0.0
+
+
+## Watches one play of the door scene after everything else in its frame (a late process priority), from the hit on: the beats on the riser's
+## clock, where the body is and the riser's level; through the drag, frame by frame on the drag's own time (`FinaleDoorScene._drag_clock`: the
+## riser's clock as each picture is seen), the body, what the scene sets on the view and the clawing; and after each physics step of the drag (once
+## the player has turned the camera) the camera itself. It presses the interact key `presses_per_second` times a second (each press held for a
+## frame) from the hit until it is done (`until_clock`, and the riser gone if that is past its tail).
+class DoorWatch extends Node:
+	const BEATS: Array[String] = ["locked", "drag", "final_haul", "grab", "captured", "cut", "riser_gone"]
+
+	var door: FinaleDoorScene = null
+	var wagon: Node3D = null
+	var player: Node3D = null
+	var movement: PlayerMovementController = null
+	var camera: Camera3D = null
+	var presses_per_second: float = 0.0
+	var until_clock: float = 6.0
+	## Called every frame: what of the old button-mash prompt is on the screen ("" for nothing).
+	var prompt_check: Callable = Callable()
+	var presses: int = 0
+	var prompt_seen: String = ""
+	var done: bool = false
+	## The riser's clock on the first frame of each beat (-1 if it never came).
+	var beats: Dictionary = {}
+	## Every frame from the hit: the clock and how far the body has gone along the aisle since the hit; where the yank left her (the same); and
+	## the riser's level (dB) against the clock from its cut on.
+	var clocks: PackedFloat32Array = PackedFloat32Array()
+	var travel: PackedFloat32Array = PackedFloat32Array()
+	var fall_travel: float = 0.0
+	var tail: PackedVector2Array = PackedVector2Array()
+	## Where she is (in the wagon) when the head comes, and the lowest and the highest the body is through the drag.
+	var start_at: Vector3 = Vector3.ZERO
+	var drag_lowest: float = INF
+	var drag_highest: float = -INF
+	## Every frame of the drag: its time, the riser's clock then, the game's own time since the hit, the body's travel from where the yank left her, the view the scene
+	## sets (yaw, pitch and roll in degrees; the head's offset) and the clawing (strokes a second, their size, the lean, the strokes so far).
+	var drag_times: PackedFloat32Array = PackedFloat32Array()
+	var drag_clocks: PackedFloat32Array = PackedFloat32Array()
+	var drag_ticks: PackedFloat32Array = PackedFloat32Array()
+	var drag_travel: PackedFloat32Array = PackedFloat32Array()
+	var drag_angles: PackedVector3Array = PackedVector3Array()
+	var drag_offsets: PackedVector3Array = PackedVector3Array()
+	var drag_rates: PackedFloat32Array = PackedFloat32Array()
+	var drag_gains: PackedFloat32Array = PackedFloat32Array()
+	var drag_strains: PackedFloat32Array = PackedFloat32Array()
+	var drag_phases: PackedFloat32Array = PackedFloat32Array()
+	## After every physics step of the drag: the drag's time then, and the camera's eye and the way it looks (in the wagon).
+	var camera_times: PackedFloat32Array = PackedFloat32Array()
+	var camera_eyes: PackedVector3Array = PackedVector3Array()
+	var camera_looks: PackedVector3Array = PackedVector3Array()
+	var _start_z: float = 0.0
+	var _started: bool = false
+	var _game_time: float = 0.0
+	var _until_press: float = 0.0
+	var _release: bool = false
+
+
+	func _ready() -> void:
+		process_priority = 1000
+		process_physics_priority = 1000
+		for beat: String in BEATS:
+			beats[beat] = -1.0
+
+		door.captured.connect(_on_captured)
+
+
+	func _on_captured() -> void:
+		beats["captured"] = door.scare_clock()
+
+
+	func _process(delta: float) -> void:
+		var clock: float = door.scare_clock()
+		if done or clock < 0.0:
+			return
+
+		var at: Vector3 = wagon.to_local(player.global_position)
+		if not _started:
+			_started = true
+			_start_z = at.z
+			start_at = at
+		else:
+			_game_time += delta
+
+		_press(delta)
+		if prompt_seen.is_empty() and prompt_check.is_valid():
+			prompt_seen = String(prompt_check.call())
+
+		var z: float = at.z - _start_z
+		clocks.append(clock)
+		travel.append(z)
+		_mark("locked", bool(player.get("view_locked")))
+		if door._dragging:
+			if float(beats["drag"]) < 0.0:
+				fall_travel = door._fall_z - _start_z
+
+			drag_lowest = minf(drag_lowest, at.y)
+			drag_highest = maxf(drag_highest, at.y)
+			drag_times.append(door._drag_clock)
+			drag_clocks.append(clock)
+			drag_ticks.append(_game_time)
+			drag_travel.append(z - fall_travel)
+			drag_angles.append(Vector3(movement.look_yaw, movement.gesture_pitch_degrees, movement.gesture_roll_degrees))
+			drag_offsets.append(movement.gesture_offset)
+			drag_rates.append(door._crawl_rate)
+			drag_gains.append(door._stroke_gain)
+			drag_strains.append(door._strain)
+			drag_phases.append(door._crawl_phase)
+
+		_mark("drag", door._dragging)
+		_mark("final_haul", float(beats["drag"]) >= 0.0 and not door._dragging)
+		_mark("grab", door._grabbing)
+		var riser: AudioStreamPlayer = door.get_node_or_null("EndingRiser") as AudioStreamPlayer
+		_mark("cut", clock >= EndingRiserSound.CUT_AT and riser != null and riser.playing)
+		if riser != null and clock >= EndingRiserSound.CUT_AT:
+			tail.append(Vector2(clock, riser.volume_db))
+
+		_mark("riser_gone", riser == null)
+		var tail_end: float = EndingRiserSound.CUT_AT + EndingRiserSound.TAIL_HOLD + EndingRiserSound.TAIL_FADE
+		done = clock >= until_clock and (until_clock < tail_end or float(beats["riser_gone"]) >= 0.0)
+
+
+	func _physics_process(_delta: float) -> void:
+		# (After the player's own step, which has turned the camera to what the scene set on the last frame, at that frame's drag time.)
+		if done or not _started or not door._dragging or float(beats["drag"]) < 0.0:
+			return
+
+		camera_times.append(door._drag_clock)
+		camera_eyes.append(wagon.to_local(camera.global_position))
+		camera_looks.append(wagon.global_basis.inverse() * -camera.global_basis.z)
+
+
+	func _mark(beat: String, now: bool) -> void:
+		if now and float(beats[beat]) < 0.0:
+			beats[beat] = clocks[clocks.size() - 1]
+
+
+	func _press(delta: float) -> void:
+		if _release:
+			_send(false)
+			_release = false
+
+		if presses_per_second <= 0.0:
+			return
+
+		_until_press -= delta
+		if _until_press <= 0.0:
+			_until_press += 1.0 / presses_per_second
+			_send(true)
+			_release = true
+			presses += 1
+
+
+	func _send(pressed: bool) -> void:
+		var event: InputEventAction = InputEventAction.new()
+		event.action = &"interact"
+		event.pressed = pressed
+		Input.parse_input_event(event)
+
 
 var test_failed: bool = false
 var _finale_under_test: DreamFinale = null
@@ -29,10 +191,14 @@ func _ready() -> void:
 	GameSettings.set_captions_enabled(true, false)
 	GameSettings.set_text_locale("en", false)
 
+	_check_no_struggle()
+	_check_end_unchanged()
 	await _scenario()
+	await _check_drag_ignores_input()
 	await _check_real_scene()
 	await _check_early_jump()
 	await _check_sight_trigger()
+	await _check_retry_call()
 
 	Engine.time_scale = 1.0
 	SaveManager.delete_slot(1)
@@ -93,11 +259,9 @@ func _scenario() -> void:
 	finale.town = town
 	finale.wagon = wagon
 	finale.dark_hold_seconds = 1.0
-	finale.title_hold_seconds = 0.4
-	finale.title_fade_out_seconds = 0.3
 	finale.wagon_fade_in_seconds = 0.8
+	# (It stays here at its end: the hand-over is checked by its moment; the bedroom itself by dream_to_bedroom_smoke_test.)
 	finale.change_scene_at_end = false
-	finale.save_scene_path = TEST_SCENE_PATH
 	root.add_child(finale)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -115,8 +279,6 @@ func _scenario() -> void:
 	var glow_alpha_before: float = multimesh.buffer[15] if has_buffer else 0.0
 	var finished_count: Array[int] = [0]
 	finale.finished.connect(func() -> void: finished_count[0] += 1)
-	var titled: Array[bool] = [false]
-	finale.title_shown.connect(func() -> void: titled[0] = true)
 
 	# ---- The lights go out, one by one, while the call ends.
 	finale.begin_lights_out(1.6)
@@ -415,11 +577,17 @@ func _scenario() -> void:
 	var hit_face_clear: bool = false
 	var view_locked_at: float = -1.0
 	var waited_door: float = 0.0
-	var peak_press_progress: float = 0.0
-	var struggle_clock: float = -1.0
-	var presses: int = 0
-	var press_wait: float = 0.0
-	var prompt_seen_after_fail: bool = false
+	# The drag, frame by frame (three times the speed, so on the game's own clock, where a frame is 0.05 s of the riser): when it begins and ends,
+	# how far the body and the clawing are from their curves, and whether anything of the old button-mash prompt ever comes on the screen.
+	var drag_clock: float = -1.0
+	var final_haul_clock: float = -1.0
+	var grab_clock: float = -1.0
+	var fall_z: float = 0.0
+	var drag_times: PackedFloat32Array = PackedFloat32Array()
+	var drag_travel: PackedFloat32Array = PackedFloat32Array()
+	var off_hauls: float = 0.0
+	var off_rig: float = 0.0
+	var prompt_seen: String = ""
 	while finale.stage == DreamFinale.Stage.DOOR and waited_door < 60.0:
 		await get_tree().process_frame
 		waited_door += get_process_delta_time()
@@ -434,91 +602,522 @@ func _scenario() -> void:
 			view_locked_at = waited_door
 			_expect(creature.face_angle > -1.7 and creature._face.visible, "the head is there when she jumps (%.2f)" % creature.face_angle)
 
-		if door_scene.struggle.active and struggle_clock < 0.0:
-			struggle_clock = door_scene.scare_clock()
+		if prompt_seen.is_empty():
+			prompt_seen = _qte_on_screen()
 
-		if door_scene.struggle.active and door_scene._struggling:
-			peak_press_progress = maxf(peak_press_progress, door_scene.struggle.progress)
-			# Pressing as fast as anyone could (eight a second) from the second half of the struggle: it does not hold the end back.
-			press_wait += get_process_delta_time()
-			if door_scene.scare_clock() > FinaleDoorScene.STRUGGLE_AT + 1.2 and press_wait >= 0.125:
-				press_wait = 0.0
-				presses += 1
-				var press: InputEventAction = InputEventAction.new()
-				press.action = &"interact"
-				press.pressed = true
-				Input.parse_input_event(press)
-				var release: InputEventAction = InputEventAction.new()
-				release.action = &"interact"
-				Input.parse_input_event(release)
+		# (Read before the scene's own frame: the body is where the last frame put it, on the clock it read then, which is this one. The drag
+		# keeps to the clock as its picture is seen, a frame on.)
+		var clock: float = door_scene.scare_clock()
+		var shown_at: float = clock + FinaleDoorScene.DISPLAY_LEAD_SECONDS
+		if door_scene._dragging:
+			if drag_clock < 0.0:
+				drag_clock = clock
+				fall_z = door_scene._fall_z
 
-		if door_scene.struggle.active and not door_scene._struggling and struggle_clock >= 0.0 and door_scene.struggle._root.visible:
-			prompt_seen_after_fail = true
+			var travel: float = wagon.to_local(player.global_position).z - fall_z
+			drag_times.append(shown_at)
+			drag_travel.append(travel)
+			off_hauls = maxf(off_hauls, absf(travel - FinaleDoorScene.drag_offset(shown_at)))
+			off_rig = maxf(off_rig, maxf(absf(door_scene._stroke_gain - FinaleDoorScene.drag_grip(shown_at)), absf(door_scene._strain - FinaleDoorScene.drag_strain(shown_at))))
+		elif drag_clock >= 0.0 and final_haul_clock < 0.0:
+			final_haul_clock = clock
+
+		if door_scene._grabbing and grab_clock < 0.0:
+			grab_clock = clock
 
 	var black_clock: float = door_scene.scare_clock()
+	var hauled: float = wagon.to_local(player.global_position).z - fall_z
 	Engine.time_scale = 1.0
 	_expect(hit_seen and riser_seen, "the head has the horror hit and the ending riser")
 	_expect(hit_face_clear, "the hit comes once its face is clear in the doorway")
 	_expect(view_locked_at > 0.0, "she falls and the view is the scene's own")
-	_expect(absf(struggle_clock - FinaleDoorScene.STRUGGLE_AT) < 0.08, "the struggle begins %.2f s into the riser" % struggle_clock)
-	_expect(peak_press_progress > 0.3 and presses > 5, "the struggle bar was up (%.2f), and pressed %d times it still drained: she is taken" % [peak_press_progress, presses])
-	_expect(prompt_seen_after_fail, "the key's prompt stays up, empty, while the hands come")
+	_expect(prompt_seen.is_empty(), "no prompt, key or bar comes on the screen (%s)" % ("none" if prompt_seen.is_empty() else prompt_seen))
+	_expect(not "struggle" in door_scene and door_scene.find_children("*", "CanvasLayer", true, false).is_empty(), "the door scene has no struggle, nor anything of its own on the screen")
+	_expect(absf(drag_clock - FinaleDoorScene.DRAG_AT) < 0.08, "the drag begins %.2f s into the riser" % drag_clock)
+	_expect(off_hauls < 0.002, "the body keeps to the three hauls, frame by frame (%.4f m off at most over %d frames)" % [off_hauls, drag_times.size()])
+	_expect(off_rig < 0.001, "and the clawing and the lean to theirs (%.4f off at most)" % off_rig)
+	_check_hauls(drag_times, drag_travel, 0.07)
+	_expect(absf(final_haul_clock - FinaleDoorScene.FINAL_HAUL_AT) < 0.08, "the drag ends and the final haul begins %.2f s into the riser" % final_haul_clock)
+	_expect(absf(grab_clock - FinaleDoorScene.GRAB_AT) < 0.08, "the hands come %.2f s into it" % grab_clock)
+	_expect(absf(hauled - 1.9 - 1.4) < 0.02, "hauled 1.9 m by the drag and 1.4 m more by the final haul (%.2f m from where the yank left her)" % hauled)
 	_expect(finale.stage == DreamFinale.Stage.GRABBED, "then the hands get her")
 	# (Read a frame or two after it, three times the speed: a frame is 0.05 s of it.)
-	_expect(black_clock > FinaleDoorScene.CAUGHT_AT - FinaleDoorScene.DISPLAY_LEAD_SECONDS - 0.01 and black_clock < FinaleDoorScene.CAUGHT_AT + 0.12, "and the picture is black %.2f s into the riser, whatever was pressed" % black_clock)
-	_expect(not door_scene.struggle._root.visible, "the key's prompt is off the screen with the picture")
-	_expect(door_scene.struggle.active, "(the key is the struggle's until the title)")
+	_expect(black_clock > FinaleDoorScene.CAUGHT_AT - FinaleDoorScene.DISPLAY_LEAD_SECONDS - 0.01 and black_clock < FinaleDoorScene.CAUGHT_AT + 0.12, "and the picture is black %.2f s into the riser" % black_clock)
 	_expect(not movement.is_corridor_locked(), "(the corridor lock is let go)")
 	var black: ColorRect = finale._black_rect
 	_expect(black != null and black.modulate.a > 0.99, "the picture snaps to black")
-	# Frame by frame through the black: nothing of the world is shown, the player is still held, and only the riser is heard (its climax).
+	_expect(finale.is_next_scene_ready() and finale.next_scene_ready_msec > 0, "the bedroom's scene was loaded before the black (in %.2f s from the wagon)" % ((finale.next_scene_ready_msec - finale.next_scene_requested_msec) / 1000.0))
+	# Frame by frame through the black to the hand-over: nothing of the world is shown, the player is still held, no title comes (not on the
+	# riser's cut, nor at all: it is the bedroom's now), and only the riser is heard: its climax, its cut and its tail, playing to the end of its
+	# fade, after which it is gone by itself. The finale lets go half a second after that, on the riser's clock.
 	var black_frames: int = 0
 	var opened: int = 0
 	var let_go: int = 0
 	var other_sounds: PackedStringArray = PackedStringArray()
-	while not titled[0] and black_frames < 400:
+	var prompt_in_black: String = ""
+	var title_seen_at: float = -1.0
+	var riser_gone_at: float = -1.0
+	var riser_last_db: float = 0.0
+	var tail_stopped_early: bool = false
+	var tail_top_db: float = -80.0
+	var last_clock: float = black_clock
+	while finished_count[0] == 0 and black_frames < 1500:
+		var tail_riser: AudioStreamPlayer = door_scene.get_node_or_null("EndingRiser") as AudioStreamPlayer
+		if tail_riser != null:
+			riser_last_db = tail_riser.volume_db
+			tail_stopped_early = tail_stopped_early or not tail_riser.playing
+			if last_clock > EndingRiserSound.CUT_AT + 0.05 and last_clock < EndingRiserSound.CUT_AT + EndingRiserSound.TAIL_HOLD:
+				tail_top_db = maxf(tail_top_db, tail_riser.volume_db)
+		elif riser_gone_at < 0.0:
+			riser_gone_at = last_clock
+
 		await get_tree().process_frame
+		if finished_count[0] > 0:
+			break
+
 		black_frames += 1
+		last_clock = door_scene.scare_clock()
 		if black.modulate.a < 0.99:
 			opened += 1
 		if not player.view_locked:
 			let_go += 1
+		if prompt_in_black.is_empty():
+			prompt_in_black = _qte_on_screen()
+		if title_seen_at < 0.0:
+			for layer: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
+				if layer is TitleCard:
+					title_seen_at = last_clock
 		for node: Node in finale.find_children("*", "AudioStreamPlayer", true, false) + wagon.find_children("*", "AudioStreamPlayer3D", true, false):
 			# (The whisper, 1.9 s, is heard in real time while the scene runs three times as fast: at its own speed it is over long before the black, see below.)
 			if bool(node.get("playing")) and node.name != &"EndingRiser" and node.name != &"Crying" and node.name != &"Whisper" and not other_sounds.has(String(node.name)):
 				other_sounds.append(String(node.name))
 
-	var title_clock: float = door_scene.scare_clock()
-	_expect(titled[0], "the title card")
-	_expect(opened == 0 and let_go == 0, "the black holds every frame to the title, the player still held (%d frames)" % black_frames)
+	_expect(finished_count[0] == 1, "the finale lets go (%d frames of black)" % black_frames)
+	_expect(opened == 0 and let_go == 0, "the black holds every frame to the hand-over, the player still held")
+	_expect(title_seen_at < 0.0, "no title card comes, on the riser's cut or after it (%s)" % ("none" if title_seen_at < 0.0 else "one %.2f s into the riser" % title_seen_at))
+	_expect(prompt_in_black.is_empty(), "with no prompt over the black (%s)" % ("none" if prompt_in_black.is_empty() else prompt_in_black))
 	_expect(other_sounds.is_empty(), "nothing but the riser is heard in the black (%s)" % ", ".join(other_sounds))
 	_expect(PlaceholderAudio.make_whisper().get_length() < FinaleDoorScene.CAUGHT_AT - 3.0, "(the whisper with the hit is over seconds before the black: %.1f s)" % PlaceholderAudio.make_whisper().get_length())
-	_expect(absf(title_clock - FinaleDoorScene.TITLE_AT) < 0.05 and absf(title_clock - black_clock - (FinaleDoorScene.TITLE_AT - FinaleDoorScene.CAUGHT_AT)) < 0.1, "on the riser's cut, %.2f s into it, half a second after the black (%.2f s)" % [title_clock, title_clock - black_clock])
-	var card: Control = finale.get_node("TitleCard").get_child(0) as Control
-	_expect(card.modulate.a > 0.99 and black.modulate.a > 0.99, "there at once (no fade in), over the black")
-	_expect(not door_scene.struggle.active, "and the key is let go with it")
-	var title: Label = finale.get_node("TitleCard").find_child("Title", true, false) as Label
-	_expect(title != null and title.text == "UNRAILED", "UNRAILED")
-	_expect(title.theme_type_variation == &"TitleLabel" and title.label_settings == null, "set in the menu's title style (its variation)")
-	_expect(title.get_theme_color(&"font_color").is_equal_approx(UIConfig.color_accent), "in the palette's accent colour")
-	_expect(title.get_theme_constant(&"outline_size") == 0 and title.get_theme_color(&"font_shadow_color").a < 0.01, "with no outline, glow or shadow")
-	_expect(finale.get_node("TitleCard").find_children("*", "ColorRect", true, false).is_empty(), "and no lines")
-	await _until(func() -> bool: return finished_count[0] == 1, "the finale ending", 6.0)
+	_expect(not tail_stopped_early and absf(tail_top_db - EndingRiserSound.VOLUME_DB) < 0.5, "the riser's tail is heard after the cut, at its level (%.1f dB), playing to the end of its fade" % tail_top_db)
+	_expect(absf(riser_gone_at - FinaleDoorScene.TAIL_END_AT) < 0.06 and riser_last_db < -50.0, "it faded out (%.0f dB) and was gone by itself %.2f s into the riser" % [riser_last_db, riser_gone_at])
+	_expect(last_clock < FinaleDoorScene.HANDOVER_AT and last_clock > FinaleDoorScene.HANDOVER_AT - 0.06, "the finale lets go %.2f s into the riser, half a second after the tail: never before it" % last_clock)
 	_expect(finale.stage == DreamFinale.Stage.DONE, "it is over")
-	_expect(bool(SaveManager.get_state_value(&"puzzles", &"demo_complete", false)), "the game is marked finished")
-	_expect(not bool(SaveManager.get_state_value(&"puzzles", &"orelhao_call_done", true)), "and the call is still to be made when they continue")
-	var snapshot: Dictionary = SaveManager.get_manual_player_state(TEST_SCENE_PATH)
-	_expect(not snapshot.is_empty(), "the save keeps where they were")
-	var saved_position: Variant = snapshot.get("position", null)
-	_expect(saved_position != null, "(a position is in it)")
-	if saved_position is Array and (saved_position as Array).size() == 3:
-		var at: Vector3 = Vector3(float((saved_position as Array)[0]), float((saved_position as Array)[1]), float((saved_position as Array)[2]))
-		_expect(at.distance_to(Vector3(170.0, 1.05, 30.0)) < 3.0, "at the overlook, not in the wagon (%s)" % str(at))
+	# Nothing is saved in the dream: the demo's last save (its end, the bedroom's checkpoint) is the bedroom's, and the call stays made.
+	_expect(not bool(SaveManager.get_state_value(&"puzzles", &"demo_complete", false)), "the finale does not mark the demo finished (the bedroom does, once she has woken)")
+	_expect(bool(SaveManager.get_state_value(&"puzzles", &"orelhao_call_done", false)), "and the call stays made")
+	_expect(SaveManager.get_manual_player_state(TEST_SCENE_PATH).is_empty() and SaveManager.get_active_checkpoint_id() == "finale_test_start", "and nothing is saved: no place to come back to in the dream (%s)" % SaveManager.get_active_checkpoint_id())
 	_expect(is_equal_approx(AudioServer.get_bus_volume_db(0), volume_before), "the master volume is back")
 
 	Input.action_release("up")
 	root.queue_free()
 	await get_tree().process_frame
+
+
+## The button-mash struggle is gone: its script, its prompt (in English, in Portuguese and in the template), and anything of it in the door scene.
+func _check_no_struggle() -> void:
+	print("-- no struggle left")
+	_expect(not FileAccess.file_exists("res://scripts/ui/finale_struggle.gd") and not FileAccess.file_exists("res://scripts/ui/finale_struggle.gd.uid"), "the struggle's script is gone")
+	for path: String in ["res://localization/en.po", "res://localization/pt_BR.po", "res://localization/messages.pot"]:
+		var catalogue: String = FileAccess.get_file_as_string(path)
+		_expect(not catalogue.is_empty() and not catalogue.contains("STRUGGLE_PROMPT"), "its prompt is not in %s" % path.get_file())
+
+	var door: FinaleDoorScene = FinaleDoorScene.new()
+	var leftovers: PackedStringArray = PackedStringArray()
+	for member: String in ["struggle", "_struggling", "_strain_time"]:
+		if member in door:
+			leftovers.append(member)
+
+	for method: String in ["end_struggle", "_run_struggle", "_on_struggle_pressed"]:
+		if door.has_method(method):
+			leftovers.append(method)
+
+	_expect(leftovers.is_empty(), "and the door scene keeps nothing of it (%s)" % ("nothing" if leftovers.is_empty() else ", ".join(leftovers)))
+	door.free()
+
+
+## The end goes on in the bedroom (`chapter_01_town.tscn`): the dream has no title card any more (it is the bedroom's, once she has woken), and
+## the finale does not leave the scene (which frees the door scene, and the riser with it) before the riser's tail has faded out by itself:
+## half a second after it, in the silence.
+func _check_end_unchanged() -> void:
+	print("-- the end goes on in the bedroom")
+	var fresh: DreamFinale = DreamFinale.new()
+	_expect(fresh.change_scene_at_end and fresh.next_scene_path == "res://scenes/levels/chapter_01_town.tscn", "the finale goes on in Juliana's town (her bedroom) at its end")
+	var leftovers: PackedStringArray = PackedStringArray()
+	for member: String in ["main_menu_path", "save_scene_path", "black_hold_seconds", "title_fade_in_seconds", "title_hold_seconds", "title_fade_out_seconds"]:
+		if member in fresh:
+			leftovers.append(member)
+	if fresh.has_signal(&"title_shown") or fresh.has_method(&"_show_title"):
+		leftovers.append("its title")
+	_expect(leftovers.is_empty(), "with no title card or save of its own (%s)" % ("nothing left" if leftovers.is_empty() else ", ".join(leftovers)))
+	var tail_gone_at: float = EndingRiserSound.CUT_AT + EndingRiserSound.TAIL_HOLD + EndingRiserSound.TAIL_FADE
+	_expect(is_equal_approx(FinaleDoorScene.TAIL_END_AT, tail_gone_at) and is_equal_approx(FinaleDoorScene.HANDOVER_AT, tail_gone_at + 0.5), "it leaves the scene %.2f s into the riser, half a second after the riser's tail has faded out by itself (%.2f s)" % [FinaleDoorScene.HANDOVER_AT, tail_gone_at])
+	_expect(is_equal_approx(fresh.handover_hold_seconds, FinaleDoorScene.HANDOVER_AT - FinaleDoorScene.CAUGHT_AT), "(and without the door scene's clock, the same %.1f s after the black)" % fresh.handover_hold_seconds)
+	fresh.free()
+
+
+## The drag is a cinematic: the door scene alone (the wagon and the player, nothing of the finale around it) is played three times from the same
+## spot, at the game's own speed and on the riser's own clock: with no presses, then with the interact key pressed 6 and 12 times a second from
+## the hit on. Each play must keep to the script (the drag's curves, at the drag's time) frame by frame, and so be the same as the others: every
+## beat, the body, the clawing, the view the scene sets and the camera itself. The first play is also heard out to the end of the riser's tail,
+## and its drag is measured haul by haul.
+func _check_drag_ignores_input() -> void:
+	print("-- the door scene alone: no presses, then 6 and 12 a second")
+	# (No save session: the scenario's would put every new player back where it was saved, at the overlook, to fall from there.)
+	SaveManager.suspend_session(false)
+	# (The player's own breathing and sway, on their own clock and not the riser's, would differ from one play to the next: off, not saved.)
+	var bob_before: bool = GameSettings.get_head_bob_enabled()
+	GameSettings.set_head_bob_enabled(false, false)
+	var tail_end: float = EndingRiserSound.CUT_AT + EndingRiserSound.TAIL_HOLD + EndingRiserSound.TAIL_FADE
+	var runs: Array[DoorWatch] = []
+	for rate: float in [0.0, 6.0, 12.0]:
+		runs.append(await _play_door(rate, tail_end + 0.3 if rate == 0.0 else FinaleDoorScene.CAUGHT_AT + 0.25))
+
+	GameSettings.set_head_bob_enabled(bob_before, false)
+	var strokes_table: PackedFloat32Array = _strokes_table()
+	for run: DoorWatch in runs:
+		var label: String = "no presses" if run.presses_per_second <= 0.0 else "%d presses a second (%d made)" % [int(run.presses_per_second), run.presses]
+		_expect(run.prompt_seen.is_empty(), label + ": no prompt, key or bar comes on the screen (%s)" % ("none" if run.prompt_seen.is_empty() else run.prompt_seen))
+		if run.presses_per_second > 0.0:
+			_expect(run.presses >= int(run.presses_per_second * FinaleDoorScene.CAUGHT_AT), "  pressed from the hit to past the black")
+
+		var spawn_off: float = Vector2(run.start_at.x, run.start_at.z - FinaleDoorScene.TRIGGER_Z - 0.5).length()
+		_expect(spawn_off < 0.01 and run.drag_highest - run.drag_lowest < 0.01, "  (she is where she was put when the head comes, %.3f m off, and on the floor all through the drag: %.3f m up or down)" % [spawn_off, run.drag_highest - run.drag_lowest])
+		# The script, frame by frame: the body, the size of her strokes and her lean are the drag's curves at the drag's time, and her strokes are
+		# the claw rate's, added up from `DRAG_AT`.
+		var off_body: float = 0.0
+		var off_rig: float = 0.0
+		var off_strokes: float = 0.0
+		for k: int in run.drag_times.size():
+			var t: float = run.drag_times[k]
+			off_body = maxf(off_body, absf(run.drag_travel[k] - FinaleDoorScene.drag_offset(t)))
+			off_rig = maxf(off_rig, maxf(absf(run.drag_gains[k] - FinaleDoorScene.drag_grip(t)), absf(run.drag_strains[k] - FinaleDoorScene.drag_strain(t))))
+			off_strokes = maxf(off_strokes, absf(run.drag_phases[k] - _strokes_at(strokes_table, t)))
+
+		_expect(run.drag_times.size() > 100 and off_body < 0.001 and off_rig < 0.0005 and off_strokes < 0.002, "  keeps to the script all through the drag (%d frames): the body to %.4f m, the size of her strokes and her lean to %.4f, her strokes to %.4f of one" % [run.drag_times.size(), off_body, off_rig, off_strokes])
+		# The drag's time: the riser's clock as it is seen (a frame on), within the clock's own unevenness (it is read off the sound, a mix at a
+		# time), moving on smoothly with the frames and never back.
+		var behind: float = 0.0
+		var uneven: float = 0.0
+		for k: int in run.drag_times.size():
+			behind = maxf(behind, absf(run.drag_times[k] - run.drag_clocks[k] - FinaleDoorScene.DISPLAY_LEAD_SECONDS))
+			if k >= 2:
+				var frame: float = run.drag_ticks[k] - run.drag_ticks[k - 1]
+				uneven = maxf(uneven, absf(run.drag_times[k] - run.drag_times[k - 1] - frame) / maxf(frame, 0.001))
+
+		_expect(behind < 0.02 and uneven < 0.1, "  on the riser's clock (%.4f s off it at most) and smooth: each frame moves the drag on by the frame's own time, %.1f%% off it at most" % [behind, uneven * 100.0])
+
+	# The play without presses, haul by haul (from where the yank left her), how she claws through it, its beats and the riser to the end.
+	var quiet: DoorWatch = runs[0]
+	_expect(absf(float(quiet.beats["drag"]) - FinaleDoorScene.DRAG_AT) < 0.03, "the drag begins %.3f s into the riser" % float(quiet.beats["drag"]))
+	_check_hauls(quiet.drag_times, quiet.drag_travel, 0.035, quiet.drag_ticks)
+	var rate_before: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var grip_low: PackedFloat32Array = PackedFloat32Array([1.0, 1.0, 1.0])
+	var lean_high: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+	var grip_in_pauses: float = 1.0
+	var lean_in_pauses: float = 0.0
+	var hauls: int = FinaleDoorScene.HAUL_METRES.size()
+	for k: int in quiet.drag_times.size():
+		var t: float = quiet.drag_times[k]
+		for haul: int in hauls + 1:
+			# The pace of her clawing as each pause (and the drag) ends.
+			var pause_end: float = FinaleDoorScene.HAUL_FROM[haul] if haul < hauls else FinaleDoorScene.FINAL_HAUL_AT
+			if t <= pause_end:
+				rate_before[haul] = quiet.drag_rates[k]
+				break
+
+		for haul: int in hauls:
+			if t > FinaleDoorScene.HAUL_FROM[haul] and t < FinaleDoorScene.HAUL_TO[haul]:
+				grip_low[haul] = minf(grip_low[haul], quiet.drag_gains[k])
+			if t > FinaleDoorScene.HAUL_FROM[haul] and t < FinaleDoorScene.HAUL_TO[haul] + FinaleDoorScene.LEAN_LINGER:
+				lean_high[haul] = maxf(lean_high[haul], quiet.drag_strains[k])
+			# The pause after it, once its lean is over (not the last pause: it is short, and the last haul's lean is still going out in it).
+			if haul + 1 < hauls and t > FinaleDoorScene.HAUL_TO[haul] + FinaleDoorScene.LEAN_LINGER + 0.02 and t < FinaleDoorScene.HAUL_FROM[haul + 1] - 0.02:
+				grip_in_pauses = minf(grip_in_pauses, quiet.drag_gains[k])
+				lean_in_pauses = maxf(lean_in_pauses, quiet.drag_strains[k])
+
+	var strokes: float = quiet.drag_phases[quiet.drag_phases.size() - 1] if quiet.drag_phases.size() > 0 else 0.0
+	_expect(strokes > 3.0, "she claws all through it by herself, hand after hand (%.2f strokes)" % strokes)
+	_expect(rate_before[0] < rate_before[1] and rate_before[1] < rate_before[2] and rate_before[2] < rate_before[3], "faster through every pause (%.2f, %.2f, %.2f and %.2f strokes a second as each ends)" % [rate_before[0], rate_before[1], rate_before[2], rate_before[3]])
+	_expect(grip_low[0] < 0.7 and grip_low[1] < 0.7 and grip_low[2] < 0.6 and grip_in_pauses > 0.99, "her strokes falter in every haul (down to %.2f, %.2f and %.2f of a stroke) and are whole between them" % [grip_low[0], grip_low[1], grip_low[2]])
+	_expect(lean_high[0] > 0.6 and lean_high[1] > 0.6 and lean_high[2] > 0.9 and lean_in_pauses < 0.02, "and she is thrown back with every haul (lean %.2f, %.2f and %.2f), not between them (%.2f)" % [lean_high[0], lean_high[1], lean_high[2], lean_in_pauses])
+	var final_from: float = _travel_near(quiet, FinaleDoorScene.FINAL_HAUL_AT - 0.03)
+	var final_to: float = _travel_near(quiet, FinaleDoorScene.CAUGHT_AT - 0.02)
+	_expect(absf(float(quiet.beats["final_haul"]) - FinaleDoorScene.FINAL_HAUL_AT) < 0.03 and absf(final_to - final_from - 1.4) < 0.01, "the final haul begins %.3f s into the riser and takes her %.3f m" % [float(quiet.beats["final_haul"]), final_to - final_from])
+	_expect(absf(float(quiet.beats["grab"]) - FinaleDoorScene.GRAB_AT) < 0.03, "the hands come %.3f s into it" % float(quiet.beats["grab"]))
+	_expect(float(quiet.beats["captured"]) > FinaleDoorScene.CAUGHT_AT - FinaleDoorScene.DISPLAY_LEAD_SECONDS - 0.01 and float(quiet.beats["captured"]) < FinaleDoorScene.CAUGHT_AT + 0.03, "and the black %.3f s into it" % float(quiet.beats["captured"]))
+	# The riser: playing through its cut, at its own level for its tail's hold, then fading (never cut), and gone by itself at the end of its fade.
+	var held: bool = true
+	var fading: bool = false
+	var last_db: float = 0.0
+	for point: Vector2 in quiet.tail:
+		last_db = point.y
+		if point.x < EndingRiserSound.CUT_AT + EndingRiserSound.TAIL_HOLD - 0.03:
+			held = held and is_equal_approx(point.y, EndingRiserSound.VOLUME_DB)
+		elif point.x > EndingRiserSound.CUT_AT + EndingRiserSound.TAIL_HOLD + 0.2 and point.x < tail_end - 0.2:
+			fading = fading or (point.y < EndingRiserSound.VOLUME_DB - 3.0 and point.y > -59.0)
+
+	var gone: float = float(quiet.beats["riser_gone"])
+	_expect(float(quiet.beats["cut"]) >= 0.0 and held and fading, "the riser plays through its cut (%.3f s), its tail held and then fading out" % float(quiet.beats["cut"]))
+	_expect(gone > tail_end - 0.03 and gone < tail_end + 0.06 and last_db < -50.0, "and it is gone by itself %.2f s into it, at the end of its fade (%.2f s, last heard at %.0f dB): not cut off" % [gone, tail_end, last_db])
+
+	# The plays with presses against the one without, at the same moments of the drag (the one without read between its frames).
+	for run: DoorWatch in runs.slice(1):
+		var label: String = "%d presses a second" % int(run.presses_per_second)
+		var beat_off: float = 0.0
+		for beat: String in ["locked", "drag", "final_haul", "grab", "captured"]:
+			beat_off = maxf(beat_off, absf(float(run.beats[beat]) - float(quiet.beats[beat])))
+
+		_expect(beat_off < 0.025, label + ": the fall, the drag, the final haul, the hands and the black on the same frames of the riser (%.3f s apart at most)" % beat_off)
+		var body_off: float = 0.0
+		var strokes_off: float = 0.0
+		var angles: Vector2 = Vector2(0.0, -INF)
+		var offsets: Vector2 = Vector2(0.0, -INF)
+		var compared: int = 0
+		for k: int in run.drag_times.size():
+			var t: float = run.drag_times[k]
+			var at: Vector2 = _between(quiet.drag_times, t)
+			if at.x < 0.0:
+				continue
+
+			var j: int = int(at.x)
+			body_off = maxf(body_off, absf(run.drag_travel[k] - lerpf(quiet.drag_travel[j], quiet.drag_travel[j + 1], at.y)))
+			strokes_off = maxf(strokes_off, absf(run.drag_phases[k] - lerpf(quiet.drag_phases[j], quiet.drag_phases[j + 1], at.y)))
+			angles = angles.max(_off_between(quiet.drag_times, quiet.drag_angles, t, run.drag_angles[k], 0.5))
+			offsets = offsets.max(_off_between(quiet.drag_times, quiet.drag_offsets, t, run.drag_offsets[k], 0.5))
+			compared += 1
+
+		# (The size of her strokes and her lean are the script's at every frame of every play, see above: the same.)
+		_expect(compared > 100 and body_off < 0.001 and strokes_off < 0.002, "  through the drag (%d frames) the body (%.4f m off at most) and her strokes (%.4f of one) are those of the play without presses" % [compared, body_off, strokes_off])
+		var eyes: Vector2 = Vector2(0.0, -INF)
+		var looks: Vector2 = Vector2(0.0, -INF)
+		var steps: int = 0
+		for k: int in run.camera_times.size():
+			var eye: Vector2 = _off_between(quiet.camera_times, quiet.camera_eyes, run.camera_times[k], run.camera_eyes[k], 1.0)
+			if eye.x < 0.0:
+				continue
+
+			eyes = eyes.max(eye)
+			looks = looks.max(_off_between(quiet.camera_times, quiet.camera_looks, run.camera_times[k], run.camera_looks[k], 1.0))
+			steps += 1
+
+		# (Read at different moments, the view can only be compared to within what it moves about there between two frames, where a hand lands it
+		# turns sharply: half a frame's movement for what the scene sets, a whole one for the camera, which turns a physics step after it and so a
+		# frame later now and then.)
+		_expect(angles.y < 0.1 and offsets.y < 0.001, "  and so is the view it sets, within half a frame's movement of it: its angles %.3f degrees off at most, its offset %.4f m (%.3f degrees and %.4f m past that)" % [angles.x, offsets.x, maxf(angles.y, 0.0), maxf(offsets.y, 0.0)])
+		_expect(steps > 100 and eyes.y < 0.001 and looks.y < 0.002, "  and the camera itself (%d physics steps), within a frame's movement of it: its eye %.4f m off at most, its look %.3f degrees (%.4f m and %.3f degrees past that)" % [steps, eyes.x, rad_to_deg(looks.x), maxf(eyes.y, 0.0), rad_to_deg(maxf(looks.y, 0.0))])
+		var ends_off: float = maxf(absf(run.fall_travel - quiet.fall_travel), absf(_travel_near(run, FinaleDoorScene.CAUGHT_AT - 0.02) - _travel_near(quiet, FinaleDoorScene.CAUGHT_AT - 0.02)))
+		_expect(ends_off < 0.003, "  and she is where the yank left her, and where the final haul leaves her, to %.4f m" % ends_off)
+
+	for run: DoorWatch in runs:
+		run.queue_free()
+
+
+## Where `t` falls in `times` (sorted), within the drag and away from its ends (`DRAG_AT` + 0.02 to `FINAL_HAUL_AT` - 0.04): the index of the sample
+## before it and how far it is towards the next (0 to 1); (-1, 0) if it is outside.
+func _between(times: PackedFloat32Array, t: float) -> Vector2:
+	if t < FinaleDoorScene.DRAG_AT + 0.02 or t > FinaleDoorScene.FINAL_HAUL_AT - 0.04:
+		return Vector2(-1.0, 0.0)
+
+	var j: int = times.bsearch(t)
+	if j <= 0 or j >= times.size():
+		return Vector2(-1.0, 0.0)
+
+	var span: float = times[j] - times[j - 1]
+	return Vector2(float(j - 1), clampf((t - times[j - 1]) / span, 0.0, 1.0) if span > 0.0 else 0.0)
+
+
+## How far `value` (read at `t`) is from another play's `values` (read at `times`) read between their frames there (x), and by how much, on its
+## worst axis, that is more than `frames` of what those move on that axis in a frame about there (y): the plays are read at different moments,
+## and where a hand lands the view turns sharply, so between two frames it is not known any closer. (-1, -1) outside the drag's middle (see `_between`).
+func _off_between(times: PackedFloat32Array, values: PackedVector3Array, t: float, value: Vector3, frames: float) -> Vector2:
+	var at: Vector2 = _between(times, t)
+	if at.x < 0.0:
+		return Vector2(-1.0, -1.0)
+
+	var j: int = int(at.x)
+	var expected: Vector3 = values[j].lerp(values[j + 1], at.y)
+	var beyond: float = -INF
+	for axis: int in 3:
+		var step: float = 0.0
+		for i: int in range(maxi(j - 1, 0), mini(j + 2, values.size() - 1)):
+			step = maxf(step, absf(values[i + 1][axis] - values[i][axis]))
+
+		beyond = maxf(beyond, absf(value[axis] - expected[axis]) - step * frames)
+
+	return Vector2(value.distance_to(expected), beyond)
+
+
+## Her strokes through the drag by the script: the claw rate (`drag_effort`, from `CLAW_SLOW_RATE` to `CLAW_FAST_RATE`) added up from `DRAG_AT`,
+## a value every millisecond to past `FINAL_HAUL_AT` (read with `_strokes_at`).
+func _strokes_table() -> PackedFloat32Array:
+	var table: PackedFloat32Array = PackedFloat32Array([0.0])
+	var strokes: float = 0.0
+	var t: float = FinaleDoorScene.DRAG_AT
+	while t < FinaleDoorScene.FINAL_HAUL_AT + 0.05:
+		for part: int in 4:
+			var middle: float = t + (float(part) + 0.5) * 0.00025
+			strokes += 0.00025 * lerpf(FinaleDoorScene.CLAW_SLOW_RATE, FinaleDoorScene.CLAW_FAST_RATE, FinaleDoorScene.drag_effort(middle))
+
+		t += 0.001
+		table.append(strokes)
+
+	return table
+
+
+## Her strokes by the script `t` seconds into the riser (see `_strokes_table`).
+func _strokes_at(table: PackedFloat32Array, t: float) -> float:
+	var at: float = (t - FinaleDoorScene.DRAG_AT) / 0.001
+	var i: int = clampi(int(floorf(at)), 0, table.size() - 2)
+	return lerpf(table[i], table[i + 1], clampf(at - float(i), 0.0, 1.0))
+
+
+## One play of the door scene alone (see `_check_drag_ignores_input`): the player half a metre past where the scene begins, in the middle of the aisle,
+## looking at the door, as thin as in the wagon; the interact key pressed `presses_per_second` times a second; watched until `until_clock` on the riser.
+func _play_door(presses_per_second: float, until_clock: float) -> DoorWatch:
+	Engine.time_scale = 1.0
+	var root: Node3D = Node3D.new()
+	add_child(root)
+	var wagon: Node3D = (load("res://scenes/objects/train_wagon.tscn") as PackedScene).instantiate()
+	wagon.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(13.86)), Vector3(0.0, 0.3, 0.0))
+	root.add_child(wagon)
+	var player: CharacterBody3D = (load("res://scenes/player/player.tscn") as PackedScene).instantiate()
+	root.add_child(player)
+	# (Its own copy of the capsule: the scene's is shared with every player made after it.)
+	var body: CollisionShape3D = player.find_children("*", "CollisionShape3D", true, false)[0] as CollisionShape3D
+	body.shape = body.shape.duplicate() as Shape3D
+	(body.shape as CapsuleShape3D).radius = 0.12
+	var door: FinaleDoorScene = FinaleDoorScene.new()
+	door.name = "DoorScene"
+	root.add_child(door)
+	door.setup(wagon, player)
+	door.show_doorway(true)
+	player.global_position = wagon.to_global(Vector3(0.0, door.creature.floor_y + 0.9, FinaleDoorScene.TRIGGER_Z + 0.5))
+	var movement: PlayerMovementController = player.movement_controller
+	var to_door: Vector3 = wagon.global_basis * Vector3.BACK
+	movement.look_yaw = -rad_to_deg(atan2(-to_door.x, -to_door.z) - player.global_rotation.y)
+	movement.look_pitch = 0.0
+	for i: int in 20:
+		await get_tree().physics_frame
+
+	var watch: DoorWatch = DoorWatch.new()
+	watch.door = door
+	watch.wagon = wagon
+	watch.player = player
+	watch.movement = movement
+	watch.camera = player.get_node("Head/Camera3D") as Camera3D
+	watch.presses_per_second = presses_per_second
+	watch.until_clock = until_clock
+	watch.prompt_check = _qte_on_screen
+	add_child(watch)
+	var yaw: float = movement.look_yaw
+	door.begin()
+	var waited: float = 0.0
+	while not watch.done and waited < 25.0:
+		# (Held on the door until the hit, when the scene takes the view.)
+		if door.scare_clock() < 0.0:
+			movement.look_yaw = yaw
+			movement.look_pitch = 0.0
+
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+
+	watch.set_process(false)
+	watch.set_physics_process(false)
+	_expect(watch.done, "played through, %d presses a second: %d made" % [int(presses_per_second), watch.presses])
+	door.cleanup()
+	root.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	return watch
+
+
+## How far the body had gone since the hit at `clock` (the frame nearest it).
+func _travel_near(watch: DoorWatch, clock: float) -> float:
+	var nearest: int = clampi(watch.clocks.bsearch(clock), 0, watch.clocks.size() - 1)
+	return watch.travel[nearest]
+
+
+## The drag's travel (metres from where the yank left her, at `times`: the riser's clock as each picture is seen) against the hauls: still before
+## the first, between them and after the last; each haul's distance, the body seen to start and stop within `slack` of its times (a frame's worth,
+## and the first and last millimetre of an eased haul); 1.9 m in all; never faster than `DRAG_SPEED_CAP` from one frame to the next (in the game's own
+## time, `game_times`, if given: the cap's).
+func _check_hauls(times: PackedFloat32Array, travel: PackedFloat32Array, slack: float, game_times: PackedFloat32Array = PackedFloat32Array()) -> void:
+	var hauls: int = FinaleDoorScene.HAUL_METRES.size()
+	var done: float = 0.0
+	var still_off: float = 0.0
+	for haul: int in hauls + 1:
+		var rest_from: float = FinaleDoorScene.HAUL_TO[haul - 1] if haul > 0 else FinaleDoorScene.DRAG_AT
+		var rest_to: float = FinaleDoorScene.HAUL_FROM[haul] if haul < hauls else FinaleDoorScene.FINAL_HAUL_AT
+		for k: int in times.size():
+			if times[k] > rest_from + 0.005 and times[k] < rest_to - 0.005:
+				still_off = maxf(still_off, absf(travel[k] - done))
+
+		if haul == hauls:
+			break
+
+		var began: float = -1.0
+		var ended: float = -1.0
+		var before: float = 0.0
+		var after: float = 0.0
+		for k: int in times.size():
+			if began < 0.0 and travel[k] > done + 0.001:
+				began = times[k]
+			if ended < 0.0 and travel[k] >= done + FinaleDoorScene.HAUL_METRES[haul] - 0.001:
+				ended = times[k]
+			if times[k] < FinaleDoorScene.HAUL_FROM[haul]:
+				before = travel[k]
+			if after == 0.0 and times[k] > FinaleDoorScene.HAUL_TO[haul]:
+				after = travel[k]
+
+		var on_time: bool = began >= FinaleDoorScene.HAUL_FROM[haul] and began < FinaleDoorScene.HAUL_FROM[haul] + slack and ended > FinaleDoorScene.HAUL_TO[haul] - slack and ended < FinaleDoorScene.HAUL_TO[haul] + slack
+		_expect(on_time and absf(after - before - FinaleDoorScene.HAUL_METRES[haul]) < 0.002, "haul %d (%.2f to %.2f s, %.2f m): the body moves from %.3f to %.3f s, %.3f m" % [haul + 1, FinaleDoorScene.HAUL_FROM[haul], FinaleDoorScene.HAUL_TO[haul], FinaleDoorScene.HAUL_METRES[haul], began, ended, after - before])
+		done += FinaleDoorScene.HAUL_METRES[haul]
+
+	var steps: PackedFloat32Array = game_times if game_times.size() == times.size() else times
+	var fastest: float = 0.0
+	for k: int in range(1, times.size()):
+		if steps[k] > steps[k - 1] + 0.001:
+			fastest = maxf(fastest, (travel[k] - travel[k - 1]) / (steps[k] - steps[k - 1]))
+
+	_expect(still_off < 0.001, "she holds her ground before, between and after the hauls (moved %.4f m at most)" % still_off)
+	_expect(times.size() > 0 and absf(travel[travel.size() - 1] - 1.9) < 0.002, "1.9 m in all (%.3f m)" % (travel[travel.size() - 1] if times.size() > 0 else 0.0))
+	_expect(fastest <= FinaleDoorScene.DRAG_SPEED_CAP + 0.01, "never faster than %.1f m/s (%.2f at most, frame to frame)" % [FinaleDoorScene.DRAG_SPEED_CAP, fastest])
+
+
+## Anything of the old button-mash prompt on the screen: its canvas layer or node, a key cap of the interact key, or its words in either language.
+## "" if there is none.
+func _qte_on_screen() -> String:
+	var key: String = InputBindings.get_binding_label(&"interact", -1, true)
+	for layer_node: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		var layer: CanvasLayer = layer_node as CanvasLayer
+		if not layer.visible:
+			continue
+
+		if layer.layer == 105:
+			return "a canvas layer where the prompt was (%s)" % layer.name
+
+		for node: Node in layer.find_children("*", "Control", true, false):
+			var control: Control = node as Control
+			if not control.is_visible_in_tree():
+				continue
+
+			if control.name == &"Struggle":
+				return "the struggle's prompt"
+
+			var text: String = ""
+			if control is Label:
+				text = (control as Label).text
+			elif control is RichTextLabel:
+				text = (control as RichTextLabel).get_parsed_text()
+
+			for words: String in ["again and again", "break free", "várias vezes", "se soltar"]:
+				if text.contains(words):
+					return "'%s'" % text
+
+			if not key.is_empty() and text.strip_edges() == key:
+				return "a key cap '%s' (%s)" % [text, control.get_path()]
+
+	return ""
 
 
 ## Whether any sound is playing under `node` (the girl's crying, which has its own check, is not counted).
@@ -682,6 +1281,60 @@ func _check_early_jump() -> void:
 	_expect(lit, "the wagon's lights are not put out by the opening")
 	_expect(not bool(player.get("flashlight_controller").get("flashlight_on")), "and the flashlight is left for the player to switch on")
 	_expect(finale.stage == DreamFinale.Stage.APPROACH, "nothing else has taken the scene over")
+	level.queue_free()
+	await get_tree().process_frame
+
+
+## A game left for the main menu during the ending, after the call and before the demo's last save (the call saved, the demo not finished),
+## continued on the overlook: the payphone is there again, and making the call again starts the finale as the first call does (the lights go
+## out with the end of the call, then the black and the wagon).
+func _check_retry_call() -> void:
+	print("-- the call made again after an ending left half way")
+	SaveManager.delete_slot(1)
+	SaveManager.create_new_game(1, DREAM_INTRO, "finale_retry_start", "SAVE_LOCATION_DREAM_INTRO")
+	SaveManager.set_state_value(&"puzzles", &"orelhao_fichas", ["juliana_ficha", "lucas_ficha", "sophia_ficha"])
+	SaveManager.set_state_value(&"puzzles", &"orelhao_call_done", true)
+	# Its last save: a manual one on the overlook (so the dream's opening does not play).
+	var overlook: Vector3 = Vector3(170.0, -17.3, 30.0)
+	var snapshot: Dictionary = {"position": [overlook.x, overlook.y, overlook.z], "rotation": [0.0, 1.2, 0.0], "movement": {"look_yaw": 0.0, "look_pitch": 0.0}, "inventory": [], "flashlight": {}}
+	_expect(SaveManager.save_manual_game(DREAM_INTRO, snapshot) == OK, "a game saved on the overlook, the call made, the demo not finished")
+	var level: Node = (load(DREAM_INTRO) as PackedScene).instantiate()
+	add_child(level)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await _wait(0.5)
+	var finale: DreamFinale = level.get_node("Finale") as DreamFinale
+	var phone: OverlookPhoneSequence = finale.phone
+	var player: CharacterBody3D = level.get_node("Player") as CharacterBody3D
+	finale.change_scene_at_end = false
+	_expect(phone.stage == OverlookPhoneSequence.Stage.IDLE and phone.interactable.enabled and phone.model.on_hook and phone.is_payment_complete(), "the payphone is there again: idle, the receiver on its hook, the three fichas still in the slot")
+	_expect(ForestDirector.story_over() and finale.stage == DreamFinale.Stage.IDLE, "the forest's encounters stay over, and the finale waits for the call")
+
+	# She stands at the booth and picks the receiver up: the same call, and the finale takes it over.
+	DevConsole.scene_override = level
+	_expect(DevConsole.execute("tp overlook").contains("Teleported"), "she stands at the booth")
+	DevConsole.scene_override = null
+	for i: int in 6:
+		await get_tree().physics_frame
+	var picks: Array[int] = [0]
+	phone.receiver_picked_up.connect(func() -> void: picks[0] += 1)
+	var lights_out_in_call: Array[bool] = [false]
+	var cut: Array[bool] = [false]
+	phone.line_cut.connect(func() -> void: cut[0] = true)
+	Engine.time_scale = 4.0
+	phone.interactable.interact(player)
+	var waited: float = 0.0
+	while finale.stage != DreamFinale.Stage.APPROACH and waited < 240.0:
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+		if finale.stage == DreamFinale.Stage.BLACKOUT and phone.stage == OverlookPhoneSequence.Stage.CALL and not cut[0]:
+			lights_out_in_call[0] = true
+	Engine.time_scale = 1.0
+	_expect(picks[0] == 1 and phone.call_track == CaptionTracks.OVERLOOK_CALL, "the receiver is picked up and the call is the same one")
+	_expect(lights_out_in_call[0] and cut[0], "the town's lights go out as the call ends, and the line is cut: the finale takes it over")
+	_expect(finale.stage == DreamFinale.Stage.APPROACH and player.global_position.distance_to(finale.wagon.to_global(finale.wagon_start_local)) < 0.6, "then the black and the wagon, as after the first call")
+	_expect(phone.stage == OverlookPhoneSequence.Stage.DONE and player.manual_save_blocked, "the payphone used up, saving blocked to the end")
+	_expect(bool(SaveManager.get_state_value(&"puzzles", &"orelhao_call_done", false)) and not bool(SaveManager.get_state_value(&"puzzles", &"demo_complete", false)), "the call saved, the demo still unfinished (the bedroom's save finishes it)")
 	level.queue_free()
 	await get_tree().process_frame
 
